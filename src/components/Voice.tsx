@@ -154,7 +154,7 @@ export function VoiceNote({ src, seconds, peaks, mine = false }: { src: string; 
       </Pressable>
       <T style={[{ width: 36, textAlign: "right", fontSize: 13, fontWeight: "500", color: C.soft }, num]}>{mmss(on || at ? at : total)}</T>
       <Press onPress={speed} accessibilityLabel={`Speed ${rate}x`} style={{ height: 28, width: 40, borderRadius: 14, backgroundColor: "#fff", alignItems: "center", justifyContent: "center" }}>
-        <T style={[{ fontSize: 12.5, fontWeight: "600", color: C.brandInk }, num]}>{rate}×</T>
+        <T style={[{ fontSize: 12, fontWeight: "600", color: C.brandInk }, num]}>{rate}×</T>
       </Press>
     </View>
   );

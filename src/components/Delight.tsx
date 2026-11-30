@@ -148,7 +148,7 @@ export function SealedDrop({ p, me, onOpen, forNames }: { p: Post; me: Person; o
               ) : (
                 <>
                   <Animated.Text key={final ? secs : "n"} entering={final ? ZoomIn.springify() : undefined} allowFontScaling={false} style={[{ color: "#fff", fontSize: final ? 44 : 30, letterSpacing: -0.5 }, face("700"), num]}>{final ? secs : countdown(left)}</Animated.Text>
-                  <T style={{ marginTop: 2, fontSize: 13.5, color: "rgba(255,255,255,.88)" }}>{final ? "Get ready…" : `Opens ${opensAt(p.unlockAt!).replace(/^T/, "t")}`}</T>
+                  <T style={{ marginTop: 2, fontSize: 13, color: "rgba(255,255,255,.88)" }}>{final ? "Get ready…" : `Opens ${opensAt(p.unlockAt!).replace(/^T/, "t")}`}</T>
                 </>
               )}
             </View>
@@ -172,7 +172,7 @@ export function DropBanner({ unlockAt }: { unlockAt: string }) {
   return (
     <LinearGradient colors={WRAP} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 8, borderRadius: 999, paddingVertical: 4, paddingLeft: 4, paddingRight: 12, marginTop: 10 }}>
       <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: "rgba(255,255,255,.25)", alignItems: "center", justifyContent: "center" }}><T style={{ fontSize: 13 }}>🎁</T></View>
-      <T style={{ color: "#fff", fontSize: 13.5, fontWeight: "600" }}>Opens for them in <T style={[{ color: "#fff", fontSize: 13.5, fontWeight: "600" }, num]}>{countdown(left)}</T></T>
+      <T style={{ color: "#fff", fontSize: 13, fontWeight: "600" }}>Opens for them in <T style={[{ color: "#fff", fontSize: 13, fontWeight: "600" }, num]}>{countdown(left)}</T></T>
     </LinearGradient>
   );
 }
@@ -293,7 +293,7 @@ export function BuzzOverlay({ from, emoji = "❤️", text, onClose, onBack, onN
               <Animated.View entering={ZoomIn.delay(150).springify()} style={{ marginTop: 8 }}><Avatar p={from} size={84} ring={4} /></Animated.View>
             </View>
             <Animated.View entering={FadeIn.delay(200)}>
-              <T style={{ marginTop: 24, fontSize: 29, fontWeight: "700", letterSpacing: -0.5, color: "#4a0f1e", textAlign: "center" }}>{text ? `From ${first(from.name)}` : `${first(from.name)} is thinking of you`}</T>
+              <T style={{ marginTop: 24, fontSize: 28, fontWeight: "700", letterSpacing: -0.5, color: "#4a0f1e", textAlign: "center" }}>{text ? `From ${first(from.name)}` : `${first(from.name)} is thinking of you`}</T>
             </Animated.View>
             {text ? (
               <Animated.View entering={FadeIn.delay(300)} style={{ marginTop: 12, maxWidth: 320, borderRadius: 22, backgroundColor: "rgba(255,255,255,.85)", paddingHorizontal: 20, paddingVertical: 14 }}>
@@ -333,7 +333,7 @@ export function LoveSheet({ to, onClose, onSend }: { to: Person | null; onClose:
             <View><Avatar p={to} size={48} /><T style={{ position: "absolute", right: -6, bottom: -6, fontSize: 20 }}>{emoji}</T></View>
             <View style={{ flex: 1 }}>
               <T style={{ fontSize: 19, fontWeight: "600" }}>Send love to {first(to.name)}</T>
-              <T style={{ fontSize: 13.5, color: C.soft }}>Their phone buzzes with a heartbeat</T>
+              <T style={{ fontSize: 13, color: C.soft }}>Their phone buzzes with a heartbeat</T>
             </View>
           </View>
           <View style={{ marginTop: 16, flexDirection: "row", justifyContent: "space-between", gap: 6 }}>

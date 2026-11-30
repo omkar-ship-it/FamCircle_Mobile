@@ -57,7 +57,7 @@ function PlaceSheet({ open, onClose, circleId, myPos, onSaved }: { open: boolean
         {KINDS.map(({ k, label }) => <Chip key={k} on={kind === k} onPress={() => setKind(k)} label={`${PLACE_ICON[k]} ${label}`} />)}
       </View>
       <Field accessibilityLabel="Place name" style={{ marginTop: 12 }} placeholder={`Name (e.g. ${kind === "school" ? "Riya's school" : kind === "work" ? "Office" : kind === "home" ? "Home" : "Grandma's"})`} value={name} maxLength={40} onChangeText={setName} />
-      <T style={{ marginTop: 16, fontSize: 14.5, fontWeight: "500" }}>How big</T>
+      <T style={{ marginTop: 16, fontSize: 14, fontWeight: "500" }}>How big</T>
       <View style={{ marginTop: 8, flexDirection: "row", gap: 6 }}>
         {SIZES.map((s) => <Chip key={s} on={radius === s} onPress={() => setRadius(s)} label={`${s} m`} style={{ flex: 1, justifyContent: "center", paddingHorizontal: 4 }} />)}
       </View>
@@ -95,7 +95,7 @@ function Invite({ state, onRefresh }: { state: CircleState; onRefresh: () => voi
       {qr ? (
         <Animated.View entering={FadeInDown} style={{ marginTop: 16, alignItems: "center", borderRadius: 20, backgroundColor: C.bg, padding: 20 }}>
           <QRCode value={link} size={180} color={C.brandInk} backgroundColor="transparent" />
-          <T style={{ marginTop: 12, fontSize: 13.5, color: C.soft }}>Scan with their phone camera</T>
+          <T style={{ marginTop: 12, fontSize: 13, color: C.soft }}>Scan with their phone camera</T>
         </Animated.View>
       ) : null}
       <Button title="Invite family" icon={<Share2 size={18} color="#fff" />} onPress={() => Share.share({ message: text })} style={{ marginTop: 16 }} />
@@ -144,7 +144,7 @@ export function CircleTab({ state, meId, circles, myPos, onRefresh, onSwitch, on
         ) : (
           <Press disabled={!admin} onPress={() => setRename(true)} style={{ flex: 1, opacity: 1 }}>
             <T numberOfLines={1} style={{ fontSize: 26, fontWeight: "700", letterSpacing: -0.6 }}>{state.circle.name}</T>
-            <T style={{ fontSize: 14.5, color: C.soft }}>{state.members.length} {state.members.length === 1 ? "person" : "people"}{admin ? " · tap to rename" : ""}</T>
+            <T style={{ fontSize: 14, color: C.soft }}>{state.members.length} {state.members.length === 1 ? "person" : "people"}{admin ? " · tap to rename" : ""}</T>
           </Press>
         )}
         {!rename ? bell : null}
@@ -159,8 +159,8 @@ export function CircleTab({ state, meId, circles, myPos, onRefresh, onSwitch, on
             <Row key={m.id} first={!i}>
               <Avatar p={m} size={44} />
               <View style={{ flex: 1 }}>
-                <T numberOfLines={1} style={{ fontSize: 16.5, fontWeight: "600" }}>{m.id === meId ? `${m.name} (you)` : m.name}</T>
-                <T style={{ fontSize: 13.5, color: C.soft }}>{m.role === "admin" ? "Admin · " : ""}{m.paused ? "Paused" : m.sharing ? (m.location ? "Sharing location" : "Not on the map yet") : "Not sharing"}</T>
+                <T numberOfLines={1} style={{ fontSize: 16, fontWeight: "600" }}>{m.id === meId ? `${m.name} (you)` : m.name}</T>
+                <T style={{ fontSize: 13, color: C.soft }}>{m.role === "admin" ? "Admin · " : ""}{m.paused ? "Paused" : m.sharing ? (m.location ? "Sharing location" : "Not on the map yet") : "Not sharing"}</T>
               </View>
               <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: m.sharing && m.location ? C.brand : C.line }} />
             </Row>
@@ -173,10 +173,10 @@ export function CircleTab({ state, meId, circles, myPos, onRefresh, onSwitch, on
         <Card style={{ borderRadius: 24 }}>
           {state.places.map((p, i) => (
             <Row key={p.id} first={!i}>
-              <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: C.brandSoft, alignItems: "center", justifyContent: "center" }}><T style={{ fontSize: 21 }}>{PLACE_ICON[p.kind]}</T></View>
+              <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: C.brandSoft, alignItems: "center", justifyContent: "center" }}><T style={{ fontSize: 20 }}>{PLACE_ICON[p.kind]}</T></View>
               <View style={{ flex: 1 }}>
-                <T numberOfLines={1} style={{ fontSize: 16.5, fontWeight: "600" }}>{p.name}</T>
-                <T style={{ fontSize: 13.5, color: C.soft }}>{p.radius} m around</T>
+                <T numberOfLines={1} style={{ fontSize: 16, fontWeight: "600" }}>{p.name}</T>
+                <T style={{ fontSize: 13, color: C.soft }}>{p.radius} m around</T>
               </View>
               <Press accessibilityLabel={`Remove ${p.name}`} onPress={() => removePlace(p.id)} style={{ width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" }}><X size={17} color={C.faint} /></Press>
             </Row>
@@ -185,8 +185,8 @@ export function CircleTab({ state, meId, circles, myPos, onRefresh, onSwitch, on
             <Row first={!state.places.length}>
               <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: C.brandSoft, alignItems: "center", justifyContent: "center" }}><Plus size={21} color={C.brand} /></View>
               <View style={{ flex: 1 }}>
-                <T style={{ fontSize: 16.5, fontWeight: "600", color: C.brand }}>Add a place</T>
-                <T style={{ fontSize: 13.5, color: C.soft }}>Home, school, office. Get told when someone arrives.</T>
+                <T style={{ fontSize: 16, fontWeight: "600", color: C.brand }}>Add a place</T>
+                <T style={{ fontSize: 13, color: C.soft }}>Home, school, office. Get told when someone arrives.</T>
               </View>
             </Row>
           </Press>
@@ -198,8 +198,8 @@ export function CircleTab({ state, meId, circles, myPos, onRefresh, onSwitch, on
         <Card style={{ borderRadius: 24 }}>
           <Row first>
             <View style={{ flex: 1 }}>
-              <T style={{ fontSize: 16.5, fontWeight: "600" }}>Share my location</T>
-              <T style={{ fontSize: 13.5, color: C.soft }}>{state.circle.name} sees where you are, and when you reach your places</T>
+              <T style={{ fontSize: 16, fontWeight: "600" }}>Share my location</T>
+              <T style={{ fontSize: 13, color: C.soft }}>{state.circle.name} sees where you are, and when you reach your places</T>
             </View>
             <Toggle on={state.sharing} onChange={setSharing} label="Share my location with this circle" />
           </Row>
@@ -215,7 +215,7 @@ export function CircleTab({ state, meId, circles, myPos, onRefresh, onSwitch, on
             </Press>
           )}
         </Card>
-        {me && !me.sharing && me.paused ? <T style={{ marginTop: 8, paddingHorizontal: 8, fontSize: 13.5, color: C.soft }}>Your location is paused everywhere. Resume it from your profile.</T> : null}
+        {me && !me.sharing && me.paused ? <T style={{ marginTop: 8, paddingHorizontal: 8, fontSize: 13, color: C.soft }}>Your location is paused everywhere. Resume it from your profile.</T> : null}
       </View>
 
       <View>
@@ -226,8 +226,8 @@ export function CircleTab({ state, meId, circles, myPos, onRefresh, onSwitch, on
               <Row first={!i}>
                 <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: C.sunk, alignItems: "center", justifyContent: "center" }}><T style={{ fontSize: 22 }}>{c.emoji}</T></View>
                 <View style={{ flex: 1 }}>
-                  <T numberOfLines={1} style={{ fontSize: 16.5, fontWeight: "600" }}>{c.name}</T>
-                  <T style={{ fontSize: 13.5, color: C.soft }}>{c.members} {c.members === 1 ? "person" : "people"}</T>
+                  <T numberOfLines={1} style={{ fontSize: 16, fontWeight: "600" }}>{c.name}</T>
+                  <T style={{ fontSize: 13, color: C.soft }}>{c.members} {c.members === 1 ? "person" : "people"}</T>
                 </View>
                 {c.id === state.circle.id ? <Check size={20} color={C.brand} /> : <ChevronRight size={19} color={C.faint} />}
               </Row>
@@ -236,7 +236,7 @@ export function CircleTab({ state, meId, circles, myPos, onRefresh, onSwitch, on
           <Press onPress={onAddCircle} scale={0.99}>
             <Row>
               <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: C.brandSoft, alignItems: "center", justifyContent: "center" }}><Plus size={21} color={C.brand} /></View>
-              <T style={{ fontSize: 16.5, fontWeight: "600", color: C.brand }}>Start or join another circle</T>
+              <T style={{ fontSize: 16, fontWeight: "600", color: C.brand }}>Start or join another circle</T>
             </Row>
           </Press>
         </Card>

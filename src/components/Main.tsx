@@ -4,7 +4,7 @@ import { Image } from "expo-image";
 import { Bell, CalendarDays, Camera, Check, ChevronDown, HandHeart, LogOut, Map as MapIcon, MapPinOff, Navigation, Phone, Plus, Sparkles, Users } from "lucide-react-native";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppState, Pressable, View } from "react-native";
-import Animated, { Easing, FadeIn, FadeOut, SlideInUp, SlideOutUp, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from "react-native-reanimated";
+import Animated, { Easing, FadeIn, FadeOut, SlideInUp, SlideOutUp, ZoomIn, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ago, api, first, prefetch, query, upload, useAreaName, usePoll, type CircleState, type CircleSummary, type Me, type Member, type Notice, type Person } from "../lib/api";
 import { feel } from "../lib/feel";
@@ -69,7 +69,7 @@ function CheckinSheet({ open, onClose, circleId, now, state, onDone }: { open: b
       <Card style={{ flexDirection: "row", alignItems: "center", gap: 12, padding: 16, borderRadius: 20 }}>
         <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: C.brandSoft, alignItems: "center", justifyContent: "center" }}><HandHeart size={23} color={C.brand} /></View>
         <View style={{ flex: 1 }}>
-          <T style={{ fontSize: 16.5, fontWeight: "600" }}>Let everyone know you&apos;re okay</T>
+          <T style={{ fontSize: 16, fontWeight: "600" }}>Let everyone know you&apos;re okay</T>
           <T numberOfLines={1} style={{ fontSize: 14, color: C.soft }}>{locating ? "Finding where you are…" : where ? `At ${where}` : pos ? "Your location is attached" : "Without a location"}</T>
         </View>
       </Card>
@@ -123,7 +123,7 @@ function MeSheet({ open, onClose, me, reload, sharing, onSignOut, onBackground }
         </Press>
         <View style={{ flex: 1 }}>
           <Input accessibilityLabel="Your name" value={name} maxLength={40} onChangeText={setName} onEndEditing={() => name.trim() && name !== me.name && patch({ name }, "Name saved")} style={{ fontSize: 20, fontWeight: "600", color: C.ink, padding: 0 }} />
-          <T style={{ fontSize: 14.5, color: C.soft }}>{me.phone.replace(/^\+91(\d{5})(\d{5})$/, "+91 $1 $2")}</T>
+          <T style={{ fontSize: 14, color: C.soft }}>{me.phone.replace(/^\+91(\d{5})(\d{5})$/, "+91 $1 $2")}</T>
         </View>
       </Card>
 
@@ -159,10 +159,10 @@ function MeSheet({ open, onClose, me, reload, sharing, onSignOut, onBackground }
             <Button kind="ghost" title="Send me a test alert" icon={<Bell size={17} color={C.ink} />} busy={busy} onPress={async () => { setBusy(true); await enablePush(false).catch(() => {}); await api("/api/push/test", { body: {} }).then(() => say("Test alert sent")).catch((e) => say(e.message)); setBusy(false); }} style={{ marginTop: 12 }} textStyle={{ fontSize: 15 }} />
           </>
         ) : push === "unsupported" ? (
-          <T style={{ fontSize: 14.5, color: C.soft }}>Alerts need a real phone (not a simulator).</T>
+          <T style={{ fontSize: 14, color: C.soft }}>Alerts need a real phone (not a simulator).</T>
         ) : (
           <>
-            <T style={{ fontSize: 14.5, color: C.soft }}>{push === "denied" ? "Notifications are off for FamCircle. Turn them on in Settings to hear about SOS alerts and arrivals." : "Hear about SOS alerts, arrivals and new moments, even when FamCircle is closed."}</T>
+            <T style={{ fontSize: 14, color: C.soft }}>{push === "denied" ? "Notifications are off for FamCircle. Turn them on in Settings to hear about SOS alerts and arrivals." : "Hear about SOS alerts, arrivals and new moments, even when FamCircle is closed."}</T>
             <Button title={push === "denied" ? "Open Settings" : "Turn on alerts"} icon={<Bell size={18} color="#fff" />} busy={busy} onPress={turnOnPush} style={{ marginTop: 12 }} />
           </>
         )}
@@ -192,14 +192,14 @@ function BackgroundAsk({ open, onClose, circleName }: { open: boolean; onClose: 
       <View style={{ alignItems: "center", paddingTop: 8 }}>
         <View style={{ width: 72, height: 72, borderRadius: 36, backgroundColor: C.brandSoft, alignItems: "center", justifyContent: "center" }}><Navigation size={32} color={C.brand} /></View>
         <T style={{ marginTop: 16, fontSize: 22, fontWeight: "600", textAlign: "center", letterSpacing: -0.4 }}>Let {circleName} know you got there</T>
-        <T style={{ marginTop: 8, fontSize: 15.5, color: C.soft, textAlign: "center", lineHeight: 22 }}>FamCircle collects your location in the background, even when the app is closed or not in use, so your circle sees you arrive at Home, School or Work by themselves.</T>
+        <T style={{ marginTop: 8, fontSize: 15, color: C.soft, textAlign: "center", lineHeight: 22 }}>FamCircle collects your location in the background, even when the app is closed or not in use, so your circle sees you arrive at Home, School or Work by themselves.</T>
       </View>
       <View style={{ marginTop: 20, gap: 10 }}>
         {["Only people in your circles see it", "Pause any time from your profile", "Never sold, never used for ads"].map((l) => (
           <View key={l} style={{ flexDirection: "row", alignItems: "center", gap: 10 }}><Check size={18} color={C.brand} /><T style={{ fontSize: 15 }}>{l}</T></View>
         ))}
       </View>
-      <T style={{ marginTop: 16, fontSize: 13.5, color: C.faint }}>Next, your phone asks. Choose “Allow all the time” on Android, or “Always” on iPhone.</T>
+      <T style={{ marginTop: 16, fontSize: 13, color: C.faint }}>Next, your phone asks. Choose “Allow all the time” on Android, or “Always” on iPhone.</T>
       <Button title="Continue" busy={busy} onPress={go} style={{ marginTop: 16 }} />
       <Button kind="plain" title="Not now" onPress={() => { pref.set("fc_bg_seen", "1"); onClose(); }} textStyle={{ color: C.soft }} />
     </Sheet>
@@ -222,9 +222,9 @@ function SosBanner({ state, onSee, onResolve, top }: { state: CircleState; onSee
         </View>
       </View>
       <View style={{ marginTop: 12, flexDirection: "row", gap: 8 }}>
-        <Press onPress={() => onSee(sos.by)} style={{ flex: 1, borderRadius: 999, backgroundColor: "#fff", paddingVertical: 10, alignItems: "center" }}><T style={{ fontSize: 14.5, fontWeight: "600", color: C.sos }}>See where</T></Press>
-        {who ? <Press onPress={() => Linking.openURL(`tel:${who.phone}`)} style={{ flex: 1, borderRadius: 999, backgroundColor: "rgba(255,255,255,.2)", paddingVertical: 10, flexDirection: "row", gap: 6, alignItems: "center", justifyContent: "center" }}><Phone size={15} color="#fff" /><T style={{ fontSize: 14.5, fontWeight: "600", color: "#fff" }}>Call</T></Press> : null}
-        <Press onPress={onResolve} style={{ flex: 1, borderRadius: 999, backgroundColor: "rgba(255,255,255,.2)", paddingVertical: 10, alignItems: "center" }}><T style={{ fontSize: 14.5, fontWeight: "600", color: "#fff" }}>They&apos;re safe</T></Press>
+        <Press onPress={() => onSee(sos.by)} style={{ flex: 1, borderRadius: 999, backgroundColor: "#fff", paddingVertical: 10, alignItems: "center" }}><T style={{ fontSize: 14, fontWeight: "600", color: C.sos }}>See where</T></Press>
+        {who ? <Press onPress={() => Linking.openURL(`tel:${who.phone}`)} style={{ flex: 1, borderRadius: 999, backgroundColor: "rgba(255,255,255,.2)", paddingVertical: 10, flexDirection: "row", gap: 6, alignItems: "center", justifyContent: "center" }}><Phone size={15} color="#fff" /><T style={{ fontSize: 14, fontWeight: "600", color: "#fff" }}>Call</T></Press> : null}
+        <Press onPress={onResolve} style={{ flex: 1, borderRadius: 999, backgroundColor: "rgba(255,255,255,.2)", paddingVertical: 10, alignItems: "center" }}><T style={{ fontSize: 14, fontWeight: "600", color: "#fff" }}>They&apos;re safe</T></Press>
       </View>
     </Animated.View>
   );
@@ -269,12 +269,12 @@ function AlertsNotice() {
     <View style={{ marginHorizontal: 8, marginBottom: 8, marginTop: 4, flexDirection: "row", alignItems: "center", gap: 12, borderRadius: 18, backgroundColor: C.ink, padding: 14 }}>
       <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: "rgba(255,255,255,.12)", alignItems: "center", justifyContent: "center" }}><Bell size={19} color="#fff" /></View>
       <View style={{ flex: 1 }}>
-        <T style={{ color: "#fff", fontSize: 15.5, fontWeight: "600" }}>Turn on alerts</T>
-        <T style={{ color: "rgba(255,255,255,.7)", fontSize: 13.5 }}>SOS, check-ins and new posts, even when FamCircle is closed</T>
+        <T style={{ color: "#fff", fontSize: 15, fontWeight: "600" }}>Turn on alerts</T>
+        <T style={{ color: "rgba(255,255,255,.7)", fontSize: 13 }}>SOS, check-ins and new posts, even when FamCircle is closed</T>
       </View>
       <View style={{ alignItems: "flex-end", gap: 4 }}>
         <Press disabled={busy} onPress={on} style={{ borderRadius: 999, backgroundColor: "#fff", paddingHorizontal: 16, paddingVertical: 8 }}><T style={{ fontSize: 14, fontWeight: "600" }}>{busy ? "…" : "Turn on"}</T></Press>
-        <Press onPress={() => { pref.set("fc_alerts_seen", "1"); setGone(true); }}><T style={{ fontSize: 12.5, color: "rgba(255,255,255,.6)" }}>Not now</T></Press>
+        <Press onPress={() => { pref.set("fc_alerts_seen", "1"); setGone(true); }}><T style={{ fontSize: 12, color: "rgba(255,255,255,.6)" }}>Not now</T></Press>
       </View>
     </View>
   );
@@ -290,8 +290,8 @@ function BackgroundNotice({ onAsk }: { onAsk: () => void }) {
     <Press onPress={onAsk} scale={0.98} style={{ marginHorizontal: 8, marginBottom: 8, marginTop: 4, flexDirection: "row", alignItems: "center", gap: 12, borderRadius: 18, backgroundColor: "#fff", padding: 14 }}>
       <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: C.brandSoft, alignItems: "center", justifyContent: "center" }}><Navigation size={19} color={C.brand} /></View>
       <View style={{ flex: 1 }}>
-        <T style={{ fontSize: 15.5, fontWeight: "600" }}>Arrivals, by themselves</T>
-        <T style={{ fontSize: 13.5, color: C.soft }}>Share when the app is closed, so they see you reach home</T>
+        <T style={{ fontSize: 15, fontWeight: "600" }}>Arrivals, by themselves</T>
+        <T style={{ fontSize: 13, color: C.soft }}>Share when the app is closed, so they see you reach home</T>
       </View>
       <Press accessibilityLabel="Not now" onPress={() => { pref.set("fc_bg_seen", "1"); setGone(true); }} style={{ width: 32, height: 32, alignItems: "center", justifyContent: "center" }}><T style={{ color: C.faint }}>✕</T></Press>
     </Press>
@@ -455,9 +455,9 @@ export function Main({ me, circles, reload, onAddCircle, onSignOut }: { me: Me; 
             </View>
           ) : null}
         </View>
-        {tab === "space" ? <Space preset={preset} onPresetUsed={() => setPreset(null)} onCheckin={() => setSheet("checkin")} state={state} me={meMember} refreshKey={postKey} bell={inbox.bell()} focusPost={focusPost} onFocused={() => setFocusPost(null)} /> : null}
+        {tab === "space" ? <Animated.View key="space" entering={FadeIn.duration(180)} style={{ flex: 1 }}><Space preset={preset} onPresetUsed={() => setPreset(null)} onCheckin={() => setSheet("checkin")} state={state} me={meMember} refreshKey={postKey} bell={inbox.bell()} focusPost={focusPost} onFocused={() => setFocusPost(null)} /></Animated.View> : null}
         {tab === "calendar" ? (
-          <CalendarTab
+          <Animated.View key="calendar" entering={FadeIn.duration(180)} style={{ flex: 1 }}><CalendarTab
             state={state} me={meMember} plans={planData?.plans ?? null} refresh={refreshPlans} bell={inbox.bell()} focusEvent={focusEvent} onFocused={() => setFocusEvent(null)}
             onSurprise={(when, plan) => {
               // All-day: open at 8 in the morning of the day; if that's already gone, in five minutes.
@@ -467,9 +467,9 @@ export function Main({ me, circles, reload, onAddCircle, onSignOut }: { me: Me; 
               setPreset({ unlock, text: `${plan.emoji} `, n: Date.now() });
               setTab("space");
             }}
-          />
+          /></Animated.View>
         ) : null}
-        {tab === "circle" ? <CircleTab bell={inbox.bell()} state={state} meId={me.id} circles={circles} myPos={share.pos} onRefresh={() => { refresh(); reload(); }} onSwitch={setCid} onAddCircle={onAddCircle} onLeft={() => { pref.set("fc_circle", null); reload(); }} /> : null}
+        {tab === "circle" ? <Animated.View key="circle" entering={FadeIn.duration(180)} style={{ flex: 1 }}><CircleTab bell={inbox.bell()} state={state} meId={me.id} circles={circles} myPos={share.pos} onRefresh={() => { refresh(); reload(); }} onSwitch={setCid} onAddCircle={onAddCircle} onLeft={() => { pref.set("fc_circle", null); reload(); }} /></Animated.View> : null}
         {state.sos && state.sos.by !== me.id ? <SosBanner key="sos" state={state} top={top} onSee={(id) => { setTab("map"); setFocus(id); }} onResolve={resolve} /> : null}
       </View>
 
@@ -478,11 +478,12 @@ export function Main({ me, circles, reload, onAddCircle, onSignOut }: { me: Me; 
           const on = tab === t;
           return (
             <Pressable key={t} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={n ? `${label}, ${n} new` : label} onPress={() => { if (!on) feel.tap(); setTab(t); if (t === "space") reload(); if (t === "calendar") refreshPlans(); }} style={{ flex: 1, minHeight: 54, alignItems: "center", justifyContent: "center", gap: 2 }}>
-              <View style={{ height: 32, width: 64, borderRadius: 16, alignItems: "center", justifyContent: "center", backgroundColor: on ? C.brandSoft : "transparent" }}>
+              <View style={{ height: 32, width: 64, alignItems: "center", justifyContent: "center" }}>
+                {on ? <Animated.View entering={ZoomIn.springify().damping(16).stiffness(260)} style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, borderRadius: 16, backgroundColor: C.brandSoft }} /> : null}
                 <Icon size={21} strokeWidth={on ? 2.4 : 2} color={on ? C.brand : C.faint} />
                 {n > 0 ? <View style={{ position: "absolute", right: 8, top: 0, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: C.warm, paddingHorizontal: 4, alignItems: "center", justifyContent: "center" }}><T allowFontScaling={false} style={{ fontSize: 11, fontWeight: "700", color: "#fff" }}>{n}</T></View> : null}
               </View>
-              <T allowFontScaling={false} style={{ fontSize: 12.5, fontWeight: "600", color: on ? C.brand : C.faint }}>{label}</T>
+              <T allowFontScaling={false} style={{ fontSize: 12, fontWeight: "600", color: on ? C.brand : C.faint }}>{label}</T>
             </Pressable>
           );
         })}
@@ -494,8 +495,8 @@ export function Main({ me, circles, reload, onAddCircle, onSignOut }: { me: Me; 
             <Press key={c.id} scale={0.99} onPress={() => { setCid(c.id); setSheet(null); }} style={{ flexDirection: "row", alignItems: "center", gap: 14, paddingHorizontal: 16, paddingVertical: 14, borderTopWidth: i ? 1 : 0, borderColor: C.line }}>
               <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: C.sunk, alignItems: "center", justifyContent: "center" }}><T style={{ fontSize: 22 }}>{c.emoji}</T></View>
               <View style={{ flex: 1 }}>
-                <T numberOfLines={1} style={{ fontSize: 16.5, fontWeight: "600" }}>{c.name}</T>
-                <T style={{ fontSize: 13.5, color: C.soft }}>{c.members} {c.members === 1 ? "person" : "people"}{c.unread && c.id !== current.id ? ` · ${c.unread} new` : ""}</T>
+                <T numberOfLines={1} style={{ fontSize: 16, fontWeight: "600" }}>{c.name}</T>
+                <T style={{ fontSize: 13, color: C.soft }}>{c.members} {c.members === 1 ? "person" : "people"}{c.unread && c.id !== current.id ? ` · ${c.unread} new` : ""}</T>
               </View>
               {c.id === current.id ? <Check size={20} color={C.brand} /> : null}
             </Press>

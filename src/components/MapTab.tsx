@@ -25,7 +25,7 @@ function InviteCard({ state }: { state: CircleState }) {
   const message = `Join ${state.circle.name} on FamCircle, so we can see everyone got home and share our day. Code: ${state.invite.code}\n${link}`;
   return (
     <View style={{ marginHorizontal: 8, marginTop: 8, borderRadius: 22, backgroundColor: "#fff", padding: 16 }}>
-      <T style={{ fontSize: 16.5, fontWeight: "600" }}>Bring your family in</T>
+      <T style={{ fontSize: 16, fontWeight: "600" }}>Bring your family in</T>
       <T style={{ marginTop: 2, fontSize: 14, color: C.soft }}>It&apos;s just you so far. Share the link, or let them scan this.</T>
       <View style={{ marginTop: 14, flexDirection: "row", alignItems: "center", gap: 16 }}>
         <View style={{ borderRadius: 16, backgroundColor: C.bg, padding: 10 }}>
@@ -37,7 +37,7 @@ function InviteCard({ state }: { state: CircleState }) {
             <T style={[{ fontSize: 28, fontWeight: "700", letterSpacing: 4 }, num]}>{state.invite.code}</T>
           </Press>
           <Press onPress={async () => { await Clipboard.setStringAsync(link); feel.tap(); say("Link copied"); }} style={{ marginTop: 6, flexDirection: "row", alignItems: "center", gap: 6 }}>
-            <Copy size={14} color={C.brand} /><T style={{ fontSize: 13.5, fontWeight: "600", color: C.brand }}>Copy link</T>
+            <Copy size={14} color={C.brand} /><T style={{ fontSize: 13, fontWeight: "600", color: C.brand }}>Copy link</T>
           </Press>
         </View>
       </View>
@@ -53,7 +53,7 @@ export function Battery({ level, charging }: { level: number | null; charging: b
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
       <Icon size={15} color={color} />
-      <T style={[{ fontSize: 12.5, color }, num]}>{level}%</T>
+      <T style={[{ fontSize: 12, color }, num]}>{level}%</T>
     </View>
   );
 }
@@ -98,8 +98,8 @@ function MemberRow({ m, meId, onPick, now, sos, onBuzz, onLove }: { m: Member; m
         <View style={{ flex: 1, minWidth: 0 }}>
           <T numberOfLines={1} style={{ fontSize: 16, fontWeight: "600", letterSpacing: -0.2 }}>{me ? "You" : m.nickname ?? m.name}</T>
           <View style={{ marginTop: 1, flexDirection: "row", alignItems: "center", gap: 6 }}>
-            <T numberOfLines={1} style={{ flexShrink: 1, fontSize: 13.5, color: sos ? C.sos : w.tone === "brand" ? C.brand : w.tone === "soft" ? C.faint : C.soft, fontWeight: sos || w.tone === "brand" ? "600" : "400" }}>
-              {sos ? "Needs help" : w.line.replace(/ · since .*/, "")}{!sos && w.when && w.when !== "now" ? <T style={{ fontSize: 13.5, color: C.faint, fontWeight: "400" }}>{` · ${w.when}`}</T> : null}
+            <T numberOfLines={1} style={{ flexShrink: 1, fontSize: 13, color: sos ? C.sos : w.tone === "brand" ? C.brand : w.tone === "soft" ? C.faint : C.soft, fontWeight: sos || w.tone === "brand" ? "600" : "400" }}>
+              {sos ? "Needs help" : w.line.replace(/ · since .*/, "")}{!sos && w.when && w.when !== "now" ? <T style={{ fontSize: 13, color: C.faint, fontWeight: "400" }}>{` · ${w.when}`}</T> : null}
             </T>
             {low ? <Battery level={m.location!.battery} charging={false} /> : null}
           </View>
@@ -154,9 +154,9 @@ function MemberBody({ m, meId, myPos, onNudge, onCheckin, now }: { m: Member; me
       {m.nickname && !mine ? <T style={{ fontSize: 14, color: C.faint }}>{m.nickname}</T> : null}
       <T style={{ marginTop: 6, fontSize: 16, color: w.tone === "brand" ? C.brand : C.soft, fontWeight: w.tone === "brand" ? "600" : "400", textAlign: "center" }}>{w.line}</T>
       <View style={{ marginTop: 12, flexDirection: "row", alignItems: "center", gap: 16 }}>
-        {m.location ? <T style={{ fontSize: 13.5, color: C.soft }}>Updated {w.when === "now" ? "just now" : w.when}</T> : null}
+        {m.location ? <T style={{ fontSize: 13, color: C.soft }}>Updated {w.when === "now" ? "just now" : w.when}</T> : null}
         {m.location ? <Battery level={m.location.battery} charging={m.location.charging} /> : null}
-        {dist ? <T style={{ fontSize: 13.5, color: C.soft }}>{dist}</T> : null}
+        {dist ? <T style={{ fontSize: 13, color: C.soft }}>{dist}</T> : null}
       </View>
       {mine ? (
         <Button title="Check in: I'm okay" icon={<HandHeart size={19} color="#fff" />} onPress={onCheckin} style={{ marginTop: 24, alignSelf: "stretch" }} />
@@ -302,7 +302,7 @@ export function MapTab({ state, meId, myPos, share, onShare, onCheckin, onSos, o
         {state.places.map((p) => (
           <MarkerView key={`l${p.id}`} coordinate={[p.lng, p.lat - p.radius / 110_540]} anchor={{ x: 0.5, y: 0.5 }} allowOverlap>
             <View style={[{ flexDirection: "row", alignItems: "center", gap: 4, borderRadius: 999, backgroundColor: "rgba(255,255,255,.96)", paddingHorizontal: 10, paddingVertical: 4 }, shadow(2, 4, 0.1)]}>
-              <T style={{ fontSize: 12.5, fontWeight: "600", color: C.brandInk }}>{PLACE_ICON[p.kind]} {p.name}</T>
+              <T style={{ fontSize: 12, fontWeight: "600", color: C.brandInk }}>{PLACE_ICON[p.kind]} {p.name}</T>
             </View>
           </MarkerView>
         ))}
@@ -319,7 +319,7 @@ export function MapTab({ state, meId, myPos, share, onShare, onCheckin, onSos, o
       <Animated.View pointerEvents="box-none" style={[{ position: "absolute", left: 16, right: 16, flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", zIndex: 10 }, controlsSt]}>
         <Press onPress={onCheckin} style={[{ minHeight: 50, borderRadius: 999, backgroundColor: "#fff", paddingHorizontal: 20, flexDirection: "row", alignItems: "center", gap: 8 }, shadow(8, 24, 0.25)]}>
           <HandHeart size={19} color={C.brand} />
-          <T style={{ fontSize: 15.5, fontWeight: "600", color: C.brandInk }}>Check in</T>
+          <T style={{ fontSize: 15, fontWeight: "600", color: C.brandInk }}>Check in</T>
         </Press>
         <View style={{ alignItems: "center", gap: 12 }}>
           <Press accessibilityLabel="Show everyone" onPress={() => fitAll()} style={[{ width: 48, height: 48, borderRadius: 24, backgroundColor: "#fff", alignItems: "center", justifyContent: "center" }, shadow(8, 24, 0.25)]}><Crosshair size={21} color={C.ink} /></Press>
@@ -335,7 +335,7 @@ export function MapTab({ state, meId, myPos, share, onShare, onCheckin, onSos, o
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 20, paddingTop: 8, paddingBottom: 4 }}>
           <Press onPress={onSwitch} style={{ flexShrink: 1 }}><T numberOfLines={1} style={{ fontSize: 18, fontWeight: "600", letterSpacing: -0.3 }}>{state.circle.emoji} {state.circle.name}</T></Press>
           <Press onPress={() => setTall(!tall)} style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-            <T style={{ fontSize: 13.5, fontWeight: "500", color: C.soft }}>{members.length} {members.length === 1 ? "person" : "people"}</T>
+            <T style={{ fontSize: 13, fontWeight: "500", color: C.soft }}>{members.length} {members.length === 1 ? "person" : "people"}</T>
             <View style={{ transform: [{ rotate: tall ? "180deg" : "0deg" }] }}><ChevronUp size={17} color={C.soft} /></View>
           </Press>
         </View>
@@ -345,8 +345,8 @@ export function MapTab({ state, meId, myPos, share, onShare, onCheckin, onSos, o
             <Press onPress={onShare} scale={0.98} style={{ marginHorizontal: 8, marginBottom: 8, marginTop: 4, flexDirection: "row", alignItems: "center", gap: 12, borderRadius: 18, backgroundColor: C.brand, padding: 14 }}>
               <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: "rgba(255,255,255,.15)", alignItems: "center", justifyContent: "center" }}><LocateFixed size={20} color="#fff" /></View>
               <View style={{ flex: 1 }}>
-                <T style={{ color: "#fff", fontSize: 15.5, fontWeight: "600" }}>{share === "denied" ? "Location is off for FamCircle" : share === "asking" ? "Finding you…" : "Share your location"}</T>
-                <T style={{ color: "rgba(255,255,255,.75)", fontSize: 13.5 }}>{share === "denied" ? "Tap to open Settings and allow it" : `So ${state.circle.name} can see you're safe`}</T>
+                <T style={{ color: "#fff", fontSize: 15, fontWeight: "600" }}>{share === "denied" ? "Location is off for FamCircle" : share === "asking" ? "Finding you…" : "Share your location"}</T>
+                <T style={{ color: "rgba(255,255,255,.75)", fontSize: 13 }}>{share === "denied" ? "Tap to open Settings and allow it" : `So ${state.circle.name} can see you're safe`}</T>
               </View>
             </Press>
           ) : null}

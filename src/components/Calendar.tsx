@@ -47,12 +47,12 @@ export function TodayStrip({ plans, onOpen }: { plans: Plan[] | null; onOpen: ()
   const next = today.find((o) => o.plan.allDay || o.at.getTime() > now - 3600e3) ?? today[0];
   return (
     <Press onPress={onOpen} scale={0.98} style={{ marginHorizontal: 8, marginBottom: 8, marginTop: 4, flexDirection: "row", alignItems: "center", gap: 12, borderRadius: 18, backgroundColor: "#fff", padding: 12 }}>
-      <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: "#eef3ff", alignItems: "center", justifyContent: "center" }}><T style={{ fontSize: 21 }}>{next.plan.emoji}</T></View>
+      <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: "#eef3ff", alignItems: "center", justifyContent: "center" }}><T style={{ fontSize: 20 }}>{next.plan.emoji}</T></View>
       <View style={{ flex: 1 }}>
         <T style={{ fontSize: 12, fontWeight: "600", letterSpacing: 1, textTransform: "uppercase", color: C.faint }}>Today</T>
         <T numberOfLines={1} style={{ fontSize: 15, fontWeight: "600" }}>{next.plan.title}<T style={{ fontSize: 15, fontWeight: "400", color: C.soft }}> · {next.plan.allDay ? "all day" : time(next.at)}</T></T>
       </View>
-      {today.length > 1 ? <View style={{ borderRadius: 999, backgroundColor: C.sunk, paddingHorizontal: 10, paddingVertical: 4 }}><T style={{ fontSize: 12.5, fontWeight: "600", color: C.soft }}>+{today.length - 1}</T></View> : null}
+      {today.length > 1 ? <View style={{ borderRadius: 999, backgroundColor: C.sunk, paddingHorizontal: 10, paddingVertical: 4 }}><T style={{ fontSize: 12, fontWeight: "600", color: C.soft }}>+{today.length - 1}</T></View> : null}
     </Press>
   );
 }
@@ -64,7 +64,7 @@ function WhenField({ label, value, mode, disabled, onChange }: { label: string; 
   const text = mode === "date" ? value.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", ...(value.getFullYear() !== new Date().getFullYear() ? { year: "numeric" } : {}) }) : time(value);
   return (
     <View style={{ flex: 1 }}>
-      <T style={{ marginBottom: 4, paddingHorizontal: 4, fontSize: 12.5, fontWeight: "600", color: C.faint }}>{label}</T>
+      <T style={{ marginBottom: 4, paddingHorizontal: 4, fontSize: 12, fontWeight: "600", color: C.faint }}>{label}</T>
       {Platform.OS === "ios" ? (
         <View style={{ minHeight: 48, borderRadius: 16, backgroundColor: "#fff", borderWidth: 1.5, borderColor: C.line, alignItems: "flex-start", justifyContent: "center", paddingHorizontal: 4 }}>
           <DateTimePicker value={value} mode={mode} display="compact" disabled={disabled} accentColor={C.brand} onChange={(_, d) => d && onChange(d)} />
@@ -85,7 +85,7 @@ const REMIND_DAY = [{ v: null, l: "None" }, { v: -480, l: "Morning of, 8 am" }, 
 const REPEATS: { v: Repeat; l: string }[] = [{ v: "none", l: "Once" }, { v: "weekly", l: "Every week" }, { v: "monthly", l: "Every month" }, { v: "yearly", l: "Every year" }];
 
 function SmallLabel({ icon, text }: { icon: React.ReactNode; text: string }) {
-  return <View style={{ marginTop: 16, marginBottom: 6, paddingHorizontal: 4, flexDirection: "row", alignItems: "center", gap: 6 }}>{icon}<T style={{ fontSize: 12.5, fontWeight: "600", color: C.faint }}>{text}</T></View>;
+  return <View style={{ marginTop: 16, marginBottom: 6, paddingHorizontal: 4, flexDirection: "row", alignItems: "center", gap: 6 }}>{icon}<T style={{ fontSize: 12, fontWeight: "600", color: C.faint }}>{text}</T></View>;
 }
 
 function PlanSheet({ open, onClose, state, me, plan, day, onSaved, preset }: { open: boolean; onClose: () => void; state: CircleState; me: Person; plan: Plan | null; day: Date; onSaved: () => void; preset?: string | null }) {
@@ -146,7 +146,7 @@ function PlanSheet({ open, onClose, state, me, plan, day, onSaved, preset }: { o
         <WhenField label="Date" mode="date" value={when} disabled={!mine} onChange={setDate} />
         {allDay ? (
           <View style={{ flex: 1 }}>
-            <T style={{ marginBottom: 4, paddingHorizontal: 4, fontSize: 12.5, fontWeight: "600", color: C.faint }}>Time</T>
+            <T style={{ marginBottom: 4, paddingHorizontal: 4, fontSize: 12, fontWeight: "600", color: C.faint }}>Time</T>
             <View style={{ minHeight: 48, borderRadius: 16, backgroundColor: "#fff", borderWidth: 1.5, borderColor: C.line, alignItems: "center", justifyContent: "center" }}><T style={{ fontSize: 15, color: C.soft }}>All day</T></View>
           </View>
         ) : (
@@ -178,10 +178,10 @@ function PlanSheet({ open, onClose, state, me, plan, day, onSaved, preset }: { o
       <SmallLabel icon={<Bell size={13} color={C.faint} />} text="Remind" />
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>{reminders.map((r) => <Chip key={String(r.v)} on={remind === r.v} onPress={mine ? () => setRemind(r.v) : undefined} label={r.l} />)}</View>
 
-      <Input accessibilityLabel="Notes" editable={mine} multiline maxLength={500} value={notes} onChangeText={setNotes} placeholder="Notes (optional): bring the gift, carpool with Ravi…" placeholderTextColor={C.faint} style={{ marginTop: 16, minHeight: 72, borderRadius: 16, borderWidth: 1.5, borderColor: C.line, backgroundColor: "#fff", padding: 14, fontSize: 15.5, color: C.ink, textAlignVertical: "top" }} />
+      <Input accessibilityLabel="Notes" editable={mine} multiline maxLength={500} value={notes} onChangeText={setNotes} placeholder="Notes (optional): bring the gift, carpool with Ravi…" placeholderTextColor={C.faint} style={{ marginTop: 16, minHeight: 72, borderRadius: 16, borderWidth: 1.5, borderColor: C.line, backgroundColor: "#fff", padding: 14, fontSize: 15, color: C.ink, textAlignVertical: "top" }} />
       {mine ? <Button title={plan ? "Save changes" : "Add to calendar"} disabled={!title.trim()} onPress={save} style={{ marginTop: 16 }} /> : null}
       {plan && mine ? <Button kind="plain" title={sure ? "Tap again to delete" : "Delete plan"} icon={<Trash2 size={17} color={C.sos} />} textStyle={{ color: C.sos }} onPress={del} style={{ marginTop: 8 }} /> : null}
-      {plan && !mine ? <T style={{ marginTop: 16, textAlign: "center", fontSize: 13.5, color: C.faint }}>Added by {plan.createdBy.name}. Only they can change it.</T> : null}
+      {plan && !mine ? <T style={{ marginTop: 16, textAlign: "center", fontSize: 13, color: C.faint }}>Added by {plan.createdBy.name}. Only they can change it.</T> : null}
     </Sheet>
   );
 }
@@ -201,14 +201,14 @@ function PlanCard({ o, state, me, onOpen, onRsvp, onSurprise, now }: { o: Occ; s
         <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 12 }}>
           <View style={{ width: 48, height: 48, borderRadius: 16, alignItems: "center", justifyContent: "center", backgroundColor: celebrate ? "#ffe1d0" : "#eef3ff" }}><T style={{ fontSize: 24 }}>{p.emoji}</T></View>
           <View style={{ flex: 1 }}>
-            <T style={{ fontSize: 16.5, fontWeight: "600" }}>{p.title}</T>
+            <T style={{ fontSize: 16, fontWeight: "600" }}>{p.title}</T>
             <View style={{ marginTop: 2, flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 10 }}>
-              <T style={[{ fontSize: 13.5, fontWeight: "500" }, num]}>{p.allDay ? "All day" : time(o.at)}</T>
-              {p.placeName ? <View style={{ flexDirection: "row", alignItems: "center", gap: 3 }}><MapPin size={12} color={C.soft} /><T style={{ fontSize: 13.5, color: C.soft }}>{p.placeName}</T></View> : null}
-              {p.repeat !== "none" ? <View style={{ flexDirection: "row", alignItems: "center", gap: 3 }}><RepeatIcon size={12} color={C.soft} /><T style={{ fontSize: 13.5, color: C.soft }}>{REPEATS.find((r) => r.v === p.repeat)?.l.replace("Every ", "")}</T></View> : null}
-              {forWho ? <View style={{ flexDirection: "row", alignItems: "center", gap: 3 }}><Lock size={11} color={C.soft} /><T style={{ fontSize: 13.5, color: C.soft }}>{forWho}</T></View> : null}
+              <T style={[{ fontSize: 13, fontWeight: "500" }, num]}>{p.allDay ? "All day" : time(o.at)}</T>
+              {p.placeName ? <View style={{ flexDirection: "row", alignItems: "center", gap: 3 }}><MapPin size={12} color={C.soft} /><T style={{ fontSize: 13, color: C.soft }}>{p.placeName}</T></View> : null}
+              {p.repeat !== "none" ? <View style={{ flexDirection: "row", alignItems: "center", gap: 3 }}><RepeatIcon size={12} color={C.soft} /><T style={{ fontSize: 13, color: C.soft }}>{REPEATS.find((r) => r.v === p.repeat)?.l.replace("Every ", "")}</T></View> : null}
+              {forWho ? <View style={{ flexDirection: "row", alignItems: "center", gap: 3 }}><Lock size={11} color={C.soft} /><T style={{ fontSize: 13, color: C.soft }}>{forWho}</T></View> : null}
             </View>
-            {p.notes ? <T numberOfLines={2} style={{ marginTop: 4, fontSize: 13.5, color: C.soft }}>{p.notes}</T> : null}
+            {p.notes ? <T numberOfLines={2} style={{ marginTop: 4, fontSize: 13, color: C.soft }}>{p.notes}</T> : null}
           </View>
         </View>
         {!past ? (
@@ -225,7 +225,7 @@ function PlanCard({ o, state, me, onOpen, onRsvp, onSurprise, now }: { o: Occ; s
             {going.length ? (
               <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
                 <View style={{ flexDirection: "row" }}>{going.slice(0, 4).map((m, i) => <View key={m.id} style={{ marginLeft: i ? -6 : 0 }}><Avatar p={m} size={22} ring={2} /></View>)}</View>
-                <T style={{ fontSize: 12.5, color: C.soft }}>{going.length} in</T>
+                <T style={{ fontSize: 12, color: C.soft }}>{going.length} in</T>
               </View>
             ) : null}
           </View>
@@ -284,13 +284,13 @@ export function CalendarTab({ state, me, plans, refresh, bell, focusEvent, onFoc
         <View style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 20 }}>
           <View style={{ flex: 1 }}>
             <T style={{ fontSize: 24, fontWeight: "600", letterSpacing: -0.7 }}>Calendar</T>
-            <T numberOfLines={1} style={{ fontSize: 13.5, color: C.soft }}>{state.circle.emoji} {state.circle.name} · plans, birthdays, reminders</T>
+            <T numberOfLines={1} style={{ fontSize: 13, color: C.soft }}>{state.circle.emoji} {state.circle.name} · plans, birthdays, reminders</T>
           </View>
           {bell}
         </View>
         <View style={{ paddingHorizontal: 12, paddingTop: 8, paddingBottom: 12 }}>
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 8 }}>
-            <T style={{ fontSize: 14.5, fontWeight: "600" }}>{month}</T>
+            <T style={{ fontSize: 14, fontWeight: "600" }}>{month}</T>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
               {!sameDay(week, startOfWeek(new Date(now))) ? <Chip label="Today" onPress={() => { setWeek(startOfWeek(new Date())); setDay(today); }} style={{ minHeight: 28, backgroundColor: C.brandSoft }} /> : null}
               <Press accessibilityLabel="Previous week" onPress={prev} style={{ width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" }}><ChevronLeft size={19} color={C.ink} /></Press>
@@ -304,7 +304,7 @@ export function CalendarTab({ state, me, plans, refresh, bell, focusEvent, onFoc
                 const has = weekOcc.filter((o) => sameDay(o.at, d));
                 return (
                   <Press key={d.toISOString()} onPress={() => setDay(d)} accessibilityLabel={d.toDateString()} accessibilityState={{ selected: on }} style={{ flex: 1, alignItems: "center", gap: 2, borderRadius: 16, paddingVertical: 8, backgroundColor: on ? C.brand : isToday ? C.brandSoft : "transparent" }}>
-                    <T style={{ fontSize: 11.5, fontWeight: "600", textTransform: "uppercase", opacity: 0.7, color: on ? "#fff" : C.ink }}>{d.toLocaleDateString("en-IN", { weekday: "short" }).slice(0, 2)}</T>
+                    <T style={{ fontSize: 11, fontWeight: "600", textTransform: "uppercase", opacity: 0.7, color: on ? "#fff" : C.ink }}>{d.toLocaleDateString("en-IN", { weekday: "short" }).slice(0, 2)}</T>
                     <T style={[{ fontSize: 17, fontWeight: "600", color: on ? "#fff" : C.ink }, num]}>{d.getDate()}</T>
                     <View style={{ height: 6, flexDirection: "row", gap: 2 }}>{has.slice(0, 3).map((o, i) => <View key={i} style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: on ? "#fff" : isCelebration(o.plan) ? "#e0577a" : C.brand }} />)}</View>
                   </Press>
@@ -315,13 +315,13 @@ export function CalendarTab({ state, me, plans, refresh, bell, focusEvent, onFoc
         </View>
       </View>
 
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 12, paddingTop: 12, paddingBottom: 110 }}>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 14, paddingBottom: 110 }}>
         {!plans ? <View style={{ paddingVertical: 64, alignItems: "center" }}><Spinner /></View> : null}
         {plans && !groups.length ? (
           <View style={{ paddingHorizontal: 24, paddingTop: 40, alignItems: "center" }}>
             <T style={{ fontSize: 40 }}>🗓️</T>
             <T style={{ marginTop: 8, fontSize: 17, fontWeight: "600" }}>Nothing planned yet</T>
-            <T style={{ marginTop: 4, fontSize: 14.5, color: C.soft, textAlign: "center" }}>Birthdays, school events, dinners, doctor visits. Everyone sees them and gets a reminder.</T>
+            <T style={{ marginTop: 4, fontSize: 14, color: C.soft, textAlign: "center" }}>Birthdays, school events, dinners, doctor visits. Everyone sees them and gets a reminder.</T>
             <View style={{ marginTop: 20, flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 8 }}>
               {[{ e: "🎂", t: "Add a birthday" }, { e: "🍕", t: "Family dinner" }, { e: "🏫", t: "School event" }].map((x) => <Chip key={x.t} label={`${x.e} ${x.t}`} onPress={() => setEdit({ plan: null, n: Date.now(), preset: x.e })} style={{ minHeight: 42 }} />)}
             </View>

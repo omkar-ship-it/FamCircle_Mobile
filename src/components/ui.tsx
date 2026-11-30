@@ -6,6 +6,7 @@ import { Gesture, GestureDetector, GestureHandlerRootView } from "react-native-g
 import Animated, { FadeInUp, FadeOutUp, runOnJS, useAnimatedStyle, useSharedValue, withSpring, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { abs } from "../lib/api";
+import { feel } from "../lib/feel";
 import { useKeyboard } from "../lib/keyboard";
 import { C, MAX_SCALE, face, shadow } from "../lib/theme";
 
@@ -13,10 +14,25 @@ export const SPRING = { damping: 36, stiffness: 420, mass: 1 };
 
 /* ------------------------------------------------------------------ text */
 
+/** Inside another T: inherit size, weight and rhythm from the parent line. */
+const InText = createContext(false);
+
 /** Text with the app's defaults. */
-export function T({ style, ...p }: React.ComponentProps<typeof Text>) {
+export function T({ style, children, ...p }: React.ComponentProps<typeof Text>) {
+  const nested = useContext(InText);
   const flat = StyleSheet.flatten(style) as TextStyle | undefined;
-  return <Text {...p} allowFontScaling maxFontSizeMultiplier={MAX_SCALE} style={[{ color: C.ink, fontSize: 16 }, style, face(flat?.fontWeight)]} />;
+  if (nested) {
+    // A span (an @name, a bold word): only what it changes; a weight swaps the face.
+    return <Text {...p} style={[style, flat?.fontWeight ? face(flat.fontWeight) : null]}>{children}</Text>;
+  }
+  // One rhythm for every line: roomy for reading sizes, tight for headings.
+  const size = flat?.fontSize ?? 16;
+  const lh = flat?.lineHeight ?? Math.round(size * (size >= 22 ? 1.18 : 1.36));
+  return (
+    <Text {...p} allowFontScaling maxFontSizeMultiplier={MAX_SCALE} style={[{ color: C.ink, fontSize: 16 }, style, { lineHeight: lh }, face(flat?.fontWeight)]}>
+      <InText.Provider value>{children}</InText.Provider>
+    </Text>
+  );
 }
 
 /** Every text box, in the app's typeface. */
@@ -65,8 +81,8 @@ export function Button({ title, onPress, kind = "primary", disabled, busy, icon,
   const bg = color ?? { primary: C.brand, soft: C.brandSoft, ghost: C.sunk, danger: C.sos, plain: "transparent" }[kind];
   const fg = kind === "primary" || kind === "danger" || color ? "#fff" : kind === "soft" ? C.brandInk : C.ink;
   return (
-    <Press onPress={onPress} disabled={disabled || busy} accessibilityRole="button" style={[{ minHeight: 52, borderRadius: 999, paddingHorizontal: 22, backgroundColor: bg, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 }, style]}>
-      {busy ? <ActivityIndicator color={fg} /> : <>{icon}{typeof title === "string" ? <T style={[{ color: fg, fontSize: 16.5, fontWeight: "600" }, textStyle]}>{title}</T> : title}</>}
+    <Press onPress={onPress ? () => { feel.tap(); onPress(); } : undefined} disabled={disabled || busy} accessibilityRole="button" style={[{ minHeight: 52, borderRadius: 999, paddingHorizontal: 22, backgroundColor: bg, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 }, style]}>
+      {busy ? <ActivityIndicator color={fg} /> : <>{icon}{typeof title === "string" ? <T style={[{ color: fg, fontSize: 16, fontWeight: "600" }, textStyle]}>{title}</T> : title}</>}
     </Press>
   );
 }
@@ -87,7 +103,7 @@ export function Chip({ label, on, onPress, icon, style }: { label: ReactNode; on
   return (
     <Press onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: on }} style={[{ minHeight: 38, borderRadius: 999, paddingHorizontal: 14, backgroundColor: on ? C.brand : C.card, flexDirection: "row", alignItems: "center", gap: 6 }, style]}>
       {icon}
-      {typeof label === "string" ? <T style={{ fontSize: 14.5, fontWeight: "500", color: on ? "#fff" : C.ink }}>{label}</T> : label}
+      {typeof label === "string" ? <T style={{ fontSize: 14, fontWeight: "500", color: on ? "#fff" : C.ink }}>{label}</T> : label}
     </Press>
   );
 }

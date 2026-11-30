@@ -50,7 +50,7 @@ export function LinkCard({ link }: { link: Link }) {
         <View style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: "#fff", alignItems: "center", justifyContent: "center" }}><Link2 size={18} color={C.brand} /></View>
         <View style={{ flex: 1 }}>
           <T numberOfLines={2} style={{ fontSize: 15, fontWeight: "600" }}>{link.title ?? link.url.replace(/^https?:\/\/(www\.)?/, "")}</T>
-          <T numberOfLines={1} style={{ fontSize: 12.5, color: C.soft }}>{link.site}</T>
+          <T numberOfLines={1} style={{ fontSize: 12, color: C.soft }}>{link.site}</T>
         </View>
       </View>
     </Press>
@@ -221,7 +221,7 @@ function Composer({ open, onClose, circleId, onPosted, seedText = "", seedLocal 
         <Chip on={Boolean(who)} onPress={() => setShowWho(!showWho)} icon={who ? <Lock size={14} color="#fff" /> : <Users size={15} color={C.ink} />} label={who ? (who.length === 1 ? `Only ${first(others.find((m) => m.id === who[0])?.name)}` : `${who.length} people`) : "Everyone"} />
         {unlock ? (
           <LinearGradient colors={["#f6b07a", "#e08a9c"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ minHeight: 38, borderRadius: 999, paddingLeft: 14, paddingRight: 6, flexDirection: "row", alignItems: "center", gap: 6 }}>
-            <T style={{ color: "#fff", fontSize: 14.5, fontWeight: "600" }}>🎁 {opensAt(unlock.toISOString())}</T>
+            <T style={{ color: "#fff", fontSize: 14, fontWeight: "600" }}>🎁 {opensAt(unlock.toISOString())}</T>
             <Press accessibilityLabel="Change when it opens" onPress={() => { setUnlock(null); setShowWhen(true); }} style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: "rgba(255,255,255,.25)", alignItems: "center", justifyContent: "center" }}><X size={14} color="#fff" /></Press>
           </LinearGradient>
         ) : (
@@ -240,12 +240,12 @@ function Composer({ open, onClose, circleId, onPosted, seedText = "", seedLocal 
               </Press>
             );
           })}
-          <T style={{ width: "100%", paddingTop: 4, fontSize: 12.5, color: C.faint }}>{who ? "Only they will see it, its replies, and get notified." : "Everyone in the circle sees it."}</T>
+          <T style={{ width: "100%", paddingTop: 4, fontSize: 12, color: C.faint }}>{who ? "Only they will see it, its replies, and get notified." : "Everyone in the circle sees it."}</T>
         </Animated.View>
       )}
       {showWhen && !unlock && (
         <Animated.View entering={FadeInDown.duration(200)} style={{ marginTop: 8, borderRadius: 18, backgroundColor: "#fff", padding: 12 }}>
-          <T style={{ fontSize: 12.5, fontWeight: "600", letterSpacing: 1, textTransform: "uppercase", color: C.faint }}>Opens in</T>
+          <T style={{ fontSize: 12, fontWeight: "600", letterSpacing: 1, textTransform: "uppercase", color: C.faint }}>Opens in</T>
           <View style={{ marginTop: 6, flexDirection: "row", gap: 6 }}>
             {choices.soon.map((x) => (
               <Press key={x.label} onPress={() => { setUnlock(x.t); setShowWhen(false); }} style={{ flex: 1, borderRadius: 12, backgroundColor: C.warmSoft, paddingVertical: 10, alignItems: "center" }}>
@@ -253,7 +253,7 @@ function Composer({ open, onClose, circleId, onPosted, seedText = "", seedLocal 
               </Press>
             ))}
           </View>
-          <T style={{ marginTop: 12, fontSize: 12.5, fontWeight: "600", letterSpacing: 1, textTransform: "uppercase", color: C.faint }}>Or on</T>
+          <T style={{ marginTop: 12, fontSize: 12, fontWeight: "600", letterSpacing: 1, textTransform: "uppercase", color: C.faint }}>Or on</T>
           <View style={{ marginTop: 6, flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
             {choices.later.map((x) => <Chip key={x.label} label={x.label} onPress={() => { setUnlock(x.t); setShowWhen(false); }} style={{ backgroundColor: C.warmSoft }} />)}
           </View>
@@ -263,7 +263,7 @@ function Composer({ open, onClose, circleId, onPosted, seedText = "", seedLocal 
       {err ? <T style={{ marginTop: 8, fontSize: 14, color: C.sos }}>{err}</T> : null}
       <Press onPress={post} disabled={!ready} style={{ marginTop: 16 }}>
         <LinearGradient colors={unlock ? ["#f08a5d", "#e0577a"] : [C.brand, C.brand]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ minHeight: 52, borderRadius: 999, alignItems: "center", justifyContent: "center", paddingHorizontal: 20 }}>
-          {busy === "post" ? <Spinner light /> : <T style={{ color: "#fff", fontSize: 16.5, fontWeight: "600" }}>{busy === "photo" ? "Adding your photo…" : unlock ? `Wrap it 🎁 · opens ${opensAt(unlock.toISOString()).toLowerCase()}` : showWhen ? "Pick when it opens" : "Post"}</T>}
+          {busy === "post" ? <Spinner light /> : <T style={{ color: "#fff", fontSize: 16, fontWeight: "600" }}>{busy === "photo" ? "Adding your photo…" : unlock ? `Wrap it 🎁 · opens ${opensAt(unlock.toISOString()).toLowerCase()}` : showWhen ? "Pick when it opens" : "Post"}</T>}
         </LinearGradient>
       </Press>
     </Sheet>
@@ -281,7 +281,7 @@ function Reactions({ p, meId, onReact }: { p: Post; meId: string; onReact: (e: s
       {used.map((e) => (
         <Press key={e} scale={1.1} accessibilityLabel={`React ${e}`} accessibilityState={{ selected: mine === e }} onPress={() => onReact(e)} style={{ height: 30, borderRadius: 15, paddingHorizontal: 9, flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: mine === e ? C.brandSoft : C.bg, borderWidth: 1, borderColor: mine === e ? "rgba(29,90,69,.35)" : "transparent" }}>
           <T allowFontScaling={false} style={{ fontSize: 14 }}>{e}</T>
-          <T style={{ fontSize: 12.5, fontWeight: "600", color: mine === e ? C.brandInk : C.soft }}>{p.reactions.filter((r) => r.emoji === e).length}</T>
+          <T style={{ fontSize: 12, fontWeight: "600", color: mine === e ? C.brandInk : C.soft }}>{p.reactions.filter((r) => r.emoji === e).length}</T>
         </Press>
       ))}
       {picking ? (
@@ -311,7 +311,7 @@ function Body({ p, me, clamp }: { p: Post; me: Person; clamp: boolean }) {
   const contents = (
     <>
       {p.text ? <Rich text={p.text} members={people} numberOfLines={clamp && long && !more ? 6 : undefined} style={{ marginTop: p.unlockAt ? 0 : 12, fontSize: 16, lineHeight: 23, color: C.ink }} /> : null}
-      {clamp && long && !more ? <Press onPress={() => setMore(true)} style={{ marginTop: 4 }}><T style={{ fontSize: 14.5, fontWeight: "600", color: C.soft }}>Show more</T></Press> : null}
+      {clamp && long && !more ? <Press onPress={() => setMore(true)} style={{ marginTop: 4 }}><T style={{ fontSize: 14, fontWeight: "600", color: C.soft }}>Show more</T></Press> : null}
       {p.audioUrl ? <VoiceNote src={p.audioUrl} seconds={p.audioSeconds} peaks={p.audioPeaks} mine={p.author.id === me.id} /> : null}
       {p.photoUrl ? (p.unlockAt ? <Image source={{ uri: abs(p.photoUrl)! }} style={{ marginTop: 12, width: "100%", aspectRatio: 4 / 3, borderRadius: 14, backgroundColor: C.sunk }} contentFit="cover" /> : <Photo src={p.photoUrl} />) : null}
       {p.link ? <LinkCard link={p.link} /> : null}
@@ -325,7 +325,7 @@ function Body({ p, me, clamp }: { p: Post; me: Person; clamp: boolean }) {
         <View style={{ borderRadius: 17, backgroundColor: "#fffaf6", paddingHorizontal: 14, paddingBottom: 14, paddingTop: 11, overflow: "hidden" }}>
           <View style={{ marginBottom: 10, flexDirection: "row", alignItems: "center", gap: 7 }}>
             <T style={{ fontSize: 14 }}>🎁</T>
-            <T style={{ flex: 1, fontSize: 12.5, fontWeight: "600", color: "#9a4434", letterSpacing: 0.1 }}>
+            <T style={{ flex: 1, fontSize: 12, fontWeight: "600", color: "#9a4434", letterSpacing: 0.1 }}>
               {mineDrop ? `Your surprise · opens for them ${opensAt(p.unlockAt).toLowerCase()}` : opened ? `Surprise from ${p.author.id === me.id ? "you" : first(p.author.name)} · opened ${clock(p.unlockAt)}` : "Surprise drop"}
             </T>
           </View>
@@ -363,8 +363,8 @@ function Header({ p, me, onDelete }: { p: Post; me: Person; onDelete?: () => voi
       <View style={{ flex: 1, minWidth: 0 }}>
         <T numberOfLines={1} style={{ fontSize: 15, fontWeight: "600", letterSpacing: -0.1 }}>{mine ? "You" : p.author.name}</T>
         <View style={{ marginTop: 1, flexDirection: "row", alignItems: "center", gap: 6 }}>
-          <T style={{ fontSize: 12.5, color: C.faint }}>{ago(p.createdAt)}</T>
-          {aud ? <View style={{ flexDirection: "row", alignItems: "center", gap: 3 }}><Lock size={10} color={C.faint} /><T numberOfLines={1} style={{ fontSize: 12.5, color: C.faint }}>{aud}</T></View> : null}
+          <T style={{ fontSize: 12, color: C.faint }}>{ago(p.createdAt)}</T>
+          {aud ? <View style={{ flexDirection: "row", alignItems: "center", gap: 3 }}><Lock size={10} color={C.faint} /><T numberOfLines={1} style={{ fontSize: 12, color: C.faint }}>{aud}</T></View> : null}
         </View>
       </View>
       {mine && onDelete ? (
@@ -397,7 +397,7 @@ function OpenCard({ p, me, onOpen, onReact, onDelete }: { p: Post; me: Person; o
           <View style={{ flexDirection: "row", alignItems: "center", gap: 7 }}>
             {repliers.length ? <View style={{ flexDirection: "row" }}>{repliers.map((a, i) => <View key={a.id} style={{ marginLeft: i ? -6 : 0 }}><Avatar p={a} size={20} ring={1.5} /></View>)}</View> : null}
             <MessageCircle size={16} color={p.comments.length ? C.brand : C.faint} />
-            <T style={{ fontSize: 13.5, fontWeight: "600", color: p.comments.length ? C.brand : C.faint }}>{p.comments.length ? p.comments.length : "Reply"}</T>
+            <T style={{ fontSize: 13, fontWeight: "600", color: p.comments.length ? C.brand : C.faint }}>{p.comments.length ? p.comments.length : "Reply"}</T>
           </View>
         </View>
       </Pressable>
@@ -420,17 +420,17 @@ function Activity({ items, me }: { items: Post[]; me: Person }) {
       {items.map((p, i) => {
         const who = p.author.id === me.id ? "You" : first(p.author.name);
         const line =
-          p.kind === "arrived" ? <>arrived at <T style={{ fontSize: 13.5, fontWeight: "600", color: C.brand }}>{p.placeName}</T></>
+          p.kind === "arrived" ? <>arrived at <T style={{ fontSize: 13, fontWeight: "600", color: C.brand }}>{p.placeName}</T></>
           : p.kind === "left" ? `left ${p.placeName}`
           : p.kind === "joined" ? p.text ?? "joined"
-          : <>sent an SOS{p.placeName ? ` near ${p.placeName}` : ""} · <T style={{ fontSize: 13.5, fontWeight: "600", color: p.resolvedAt ? C.brand : C.sos }}>{p.resolvedAt ? "safe now" : "open"}</T></>;
+          : <>sent an SOS{p.placeName ? ` near ${p.placeName}` : ""} · <T style={{ fontSize: 13, fontWeight: "600", color: p.resolvedAt ? C.brand : C.sos }}>{p.resolvedAt ? "safe now" : "open"}</T></>;
         return (
           <View key={p.id} style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 7 }}>
             <View style={{ width: 22, alignItems: "center" }}>
               <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: p.kind === "sos" ? C.sos : p.kind === "left" ? C.faint : C.brand, opacity: 0.85 }} />
               {i < items.length - 1 ? <View style={{ position: "absolute", top: 14, width: 1.5, height: 22, backgroundColor: C.line }} /> : null}
             </View>
-            <T numberOfLines={1} style={{ flex: 1, fontSize: 13.5, color: C.soft }}><T style={{ fontSize: 13.5, fontWeight: "600", color: C.ink }}>{who}</T> {line}</T>
+            <T numberOfLines={1} style={{ flex: 1, fontSize: 13, color: C.soft }}><T style={{ fontSize: 13, fontWeight: "600", color: C.ink }}>{who}</T> {line}</T>
             <T style={{ fontSize: 12, color: C.faint }}>{clock(p.createdAt)}</T>
           </View>
         );
@@ -522,7 +522,7 @@ function Reveal({ p, me, onClose, onReact, onReply }: { p: Post | null; me: Pers
               <Animated.View entering={FadeInDown.springify()} style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingRight: 48 }}>
                 <Avatar p={p.author} size={52} ring={3} />
                 <View style={{ flex: 1 }}>
-                  <T style={{ fontSize: 12.5, fontWeight: "600", letterSpacing: 1.5, textTransform: "uppercase", color: "#8a3346" }}>{p.author.id === me.id ? "Your surprise just opened" : "A surprise from"}</T>
+                  <T style={{ fontSize: 12, fontWeight: "600", letterSpacing: 1.5, textTransform: "uppercase", color: "#8a3346" }}>{p.author.id === me.id ? "Your surprise just opened" : "A surprise from"}</T>
                   <T numberOfLines={1} style={{ fontSize: 22, fontWeight: "700", color: "#3d0f1b" }}>{p.author.id === me.id ? "Everyone can see it now" : p.author.name}</T>
                 </View>
               </Animated.View>
@@ -594,7 +594,7 @@ function Thread({ p, me, onClose, onReact, onReply, onDelete }: { p: Post | null
               const n = p.reactions.filter((r) => r.emoji === e).length;
               return (
                 <Press key={e} scale={1.15} accessibilityLabel={`React ${e}`} accessibilityState={{ selected: mine === e }} onPress={() => onReact(e)} style={{ height: 40, borderRadius: 999, paddingHorizontal: 12, flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: mine === e ? C.brandSoft : C.card, borderWidth: 1.5, borderColor: mine === e ? C.brand : "transparent" }}>
-                  <T allowFontScaling={false} style={{ fontSize: 17 }}>{e}</T>{n > 0 ? <T style={{ fontSize: 13.5, fontWeight: "600" }}>{n}</T> : null}
+                  <T allowFontScaling={false} style={{ fontSize: 17 }}>{e}</T>{n > 0 ? <T style={{ fontSize: 13, fontWeight: "600" }}>{n}</T> : null}
                 </Press>
               );
             })}
@@ -604,7 +604,7 @@ function Thread({ p, me, onClose, onReact, onReply, onDelete }: { p: Post | null
             <Animated.View key={c.id} entering={FadeInDown.duration(200)} style={{ flexDirection: "row", alignItems: "flex-start", gap: 10, paddingVertical: 8 }}>
               <Avatar p={c.author} size={32} />
               <View style={{ flex: 1 }}>
-                <T style={{ fontSize: 13.5 }}><T style={{ fontSize: 13.5, fontWeight: "600" }}>{c.author.id === me.id ? "You" : c.author.name}</T><T style={{ fontSize: 13.5, color: C.faint }}> · {ago(c.createdAt).replace(" ago", "")}</T></T>
+                <T style={{ fontSize: 13 }}><T style={{ fontSize: 13, fontWeight: "600" }}>{c.author.id === me.id ? "You" : c.author.name}</T><T style={{ fontSize: 13, color: C.faint }}> · {ago(c.createdAt).replace(" ago", "")}</T></T>
                 <Rich text={c.text} members={people} style={{ marginTop: 2, fontSize: 16, lineHeight: 22 }} />
               </View>
             </Animated.View>
@@ -795,11 +795,11 @@ export function Space({ state, me, refreshKey, bell, focusPost, onFocused, onChe
         <View style={{ paddingTop: Math.max(insets.top, 14) + 4, paddingHorizontal: 20, paddingBottom: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: C.line, flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: C.bg }}>
           <View style={{ flex: 1 }}>
             <T style={{ fontSize: 28, fontWeight: "700", letterSpacing: -0.9 }}>Space</T>
-            <T numberOfLines={1} style={{ marginTop: 1, fontSize: 13.5, color: C.soft }}>{state.circle.emoji} {state.circle.name} · {state.members.length > 1 ? `just the ${state.members.length} of you` : "just you, for now"}</T>
+            <T numberOfLines={1} style={{ marginTop: 1, fontSize: 13, color: C.soft }}>{state.circle.emoji} {state.circle.name} · {state.members.length > 1 ? `just the ${state.members.length} of you` : "just you, for now"}</T>
           </View>
           {bell}
         </View>
-        <ScrollView ref={scroller} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 14, paddingTop: 6, paddingBottom: 32 }} refreshControl={<RefreshControl refreshing={pulling} tintColor={C.brand} onRefresh={async () => { setPulling(true); await refresh(); setPulling(false); }} />}>
+        <ScrollView ref={scroller} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 6, paddingBottom: 32 }} refreshControl={<RefreshControl refreshing={pulling} tintColor={C.brand} onRefresh={async () => { setPulling(true); await refresh(); setPulling(false); }} />}>
           {!data && [0, 1, 2].map((i) => (
             <Card key={i} style={{ padding: 16, marginBottom: 10, opacity: 0.7 }}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}><View style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: C.sunk }} /><View style={{ width: 128, height: 14, borderRadius: 7, backgroundColor: C.sunk }} /></View>

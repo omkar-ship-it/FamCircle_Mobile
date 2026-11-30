@@ -117,7 +117,7 @@ export function useInbox(meId: string, onGo: (n: Notice) => void, onBuzz?: (n: N
               <Face n={banner} />
               <View style={{ flex: 1 }}>
                 <Line n={banner} me={meId} lines={2} />
-                <T style={{ marginTop: 2, fontSize: 12.5, color: C.faint }}>{banner.circle ? `${banner.circle.emoji} ${banner.circle.name} · ` : ""}just now</T>
+                <T style={{ marginTop: 2, fontSize: 12, color: C.faint }}>{banner.circle ? `${banner.circle.emoji} ${banner.circle.name} · ` : ""}just now</T>
               </View>
             </Press>
           </Animated.View>
@@ -129,7 +129,7 @@ export function useInbox(meId: string, onGo: (n: Notice) => void, onBuzz?: (n: N
           <View style={{ paddingHorizontal: 24, paddingVertical: 48, alignItems: "center" }}>
             <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: "#fff", alignItems: "center", justifyContent: "center" }}><Bell size={24} color={C.brand} /></View>
             <T style={{ marginTop: 12, fontSize: 16, fontWeight: "600" }}>Nothing yet</T>
-            <T style={{ marginTop: 4, fontSize: 14.5, color: C.soft, textAlign: "center" }}>Check-ins, arrivals, new posts and anyone tagging you will show up here.</T>
+            <T style={{ marginTop: 4, fontSize: 14, color: C.soft, textAlign: "center" }}>Check-ins, arrivals, new posts and anyone tagging you will show up here.</T>
           </View>
         ) : null}
         {groups.map((g) => (
@@ -141,7 +141,7 @@ export function useInbox(meId: string, onGo: (n: Notice) => void, onBuzz?: (n: N
                   <Face n={n} />
                   <View style={{ flex: 1 }}>
                     <Line n={n} me={meId} lines={3} />
-                    <T style={{ marginTop: 2, fontSize: 12.5, color: C.faint }}>{n.circle ? `${n.circle.emoji} ${n.circle.name} · ` : ""}{ago(n.createdAt)}</T>
+                    <T style={{ marginTop: 2, fontSize: 12, color: C.faint }}>{n.circle ? `${n.circle.emoji} ${n.circle.name} · ` : ""}{ago(n.createdAt)}</T>
                   </View>
                   {!n.read ? <View accessibilityLabel="New" style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: C.brand }} /> : null}
                 </Press>

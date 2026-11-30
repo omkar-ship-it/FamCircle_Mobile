@@ -98,13 +98,13 @@ function DropMini() {
       <View style={{ position: "absolute", left: 0, right: 0, top: "44%", height: 16, backgroundColor: "rgba(255,255,255,.25)" }} />
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
         <Face name="Papa" hue={200} size={26} />
-        <View><T style={{ fontSize: 10, fontWeight: "600", letterSpacing: 1, color: "rgba(255,255,255,.8)" }}>SURPRISE DROP</T><T style={{ fontSize: 12.5, fontWeight: "700", color: "#fff" }}>From Papa, just for you</T></View>
+        <View><T style={{ fontSize: 10, fontWeight: "600", letterSpacing: 1, color: "rgba(255,255,255,.8)" }}>SURPRISE DROP</T><T style={{ fontSize: 12, fontWeight: "700", color: "#fff" }}>From Papa, just for you</T></View>
       </View>
       <View style={{ marginTop: 16, flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between" }}>
         <T style={{ fontSize: 44 }}>🎁</T>
         <View style={{ alignItems: "flex-end" }}>
           <T style={[{ fontSize: 24, fontWeight: "700", color: "#fff" }, num]}>{countdown(target - now)}</T>
-          <T style={{ fontSize: 11.5, color: "rgba(255,255,255,.85)" }}>Opens on your birthday</T>
+          <T style={{ fontSize: 11, color: "rgba(255,255,255,.85)" }}>Opens on your birthday</T>
         </View>
       </View>
     </LinearGradient>
@@ -119,7 +119,7 @@ function MapMini() {
       </View>
       <View style={{ position: "absolute", right: "14%", top: 70 }}><Face name="Papa" hue={200} size={30} /></View>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8, borderRadius: 12, backgroundColor: "rgba(255,255,255,.95)", paddingHorizontal: 12, paddingVertical: 8 }}>
-        <T style={{ fontSize: 12.5 }}>📍</T><T style={{ fontSize: 12.5 }}><T style={{ fontSize: 12.5, fontWeight: "700" }}>Riya</T> arrived at School · 8:12 am</T>
+        <T style={{ fontSize: 12 }}>📍</T><T style={{ fontSize: 12 }}><T style={{ fontSize: 12, fontWeight: "700" }}>Riya</T> arrived at School · 8:12 am</T>
       </View>
     </View>
   );
@@ -128,7 +128,7 @@ function MapMini() {
 function MomentMini() {
   return (
     <View style={{ height: 150, borderRadius: 18, backgroundColor: "#fff", padding: 12 }}>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}><Face name="Amma" hue={12} size={26} /><T style={{ fontSize: 12.5, fontWeight: "700" }}>Amma</T><T style={{ fontSize: 12.5, color: C.faint }}>· 2m</T></View>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}><Face name="Amma" hue={12} size={26} /><T style={{ fontSize: 12, fontWeight: "700" }}>Amma</T><T style={{ fontSize: 12, color: C.faint }}>· 2m</T></View>
       <T style={{ marginTop: 6, fontSize: 13 }}>Made your favourite payasam 😋 Come home early!</T>
       <View style={{ marginTop: 8, flexDirection: "row", alignItems: "center", gap: 8, borderRadius: 12, backgroundColor: C.brandSoft, paddingHorizontal: 8, paddingVertical: 6 }}>
         <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: C.brand, alignItems: "center", justifyContent: "center" }}><T style={{ fontSize: 10, color: "#fff" }}>▶</T></View>
@@ -152,7 +152,7 @@ function BuzzMini() {
     <LinearGradient colors={["#ffe0a8", "#f6a878", "#e58ca6"]} style={{ height: 150, borderRadius: 18, alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
       <Animated.Text allowFontScaling={false} style={[{ position: "absolute", fontSize: 86 }, st]}>💛</Animated.Text>
       <Face name="Arjun" hue={148} size={40} />
-      <View style={{ position: "absolute", bottom: 10, borderRadius: 999, backgroundColor: "rgba(255,255,255,.9)", paddingHorizontal: 12, paddingVertical: 4 }}><T style={{ fontSize: 12.5, fontWeight: "600", color: "#7a2f3a" }}>Arjun is thinking of you</T></View>
+      <View style={{ position: "absolute", bottom: 10, borderRadius: 999, backgroundColor: "rgba(255,255,255,.9)", paddingHorizontal: 12, paddingVertical: 4 }}><T style={{ fontSize: 12, fontWeight: "600", color: "#7a2f3a" }}>Arjun is thinking of you</T></View>
     </LinearGradient>
   );
 }
@@ -162,8 +162,8 @@ function SafeMini() {
     <View style={{ height: 150, borderRadius: 18, backgroundColor: "#fff", padding: 16, flexDirection: "row", alignItems: "center", gap: 16 }}>
       <View style={{ width: 70, height: 70, borderRadius: 35, backgroundColor: C.sos, alignItems: "center", justifyContent: "center" }}><T style={{ color: "#fff", fontSize: 16, fontWeight: "700" }}>SOS</T></View>
       <View style={{ flex: 1, gap: 8 }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 8, borderRadius: 12, backgroundColor: C.brandSoft, paddingHorizontal: 10, paddingVertical: 8 }}><View style={{ width: 20, height: 20, borderRadius: 10, backgroundColor: C.brand, alignItems: "center", justifyContent: "center" }}><T style={{ fontSize: 10, color: "#fff" }}>✓</T></View><T style={{ fontSize: 12.5, fontWeight: "600", color: C.brandInk }}>Riya is okay · Home</T></View>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 8, borderRadius: 12, backgroundColor: C.sunk, paddingHorizontal: 10, paddingVertical: 8 }}><T style={{ fontSize: 12.5 }}>🤍 <T style={{ fontSize: 12.5, fontWeight: "700" }}>Papa</T> is checking on you</T></View>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8, borderRadius: 12, backgroundColor: C.brandSoft, paddingHorizontal: 10, paddingVertical: 8 }}><View style={{ width: 20, height: 20, borderRadius: 10, backgroundColor: C.brand, alignItems: "center", justifyContent: "center" }}><T style={{ fontSize: 10, color: "#fff" }}>✓</T></View><T style={{ fontSize: 12, fontWeight: "600", color: C.brandInk }}>Riya is okay · Home</T></View>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8, borderRadius: 12, backgroundColor: C.sunk, paddingHorizontal: 10, paddingVertical: 8 }}><T style={{ fontSize: 12 }}>🤍 <T style={{ fontSize: 12, fontWeight: "700" }}>Papa</T> is checking on you</T></View>
       </View>
     </View>
   );
@@ -197,7 +197,7 @@ function Cards() {
           <View key={c.title} accessibilityLabel={`${i + 1} of ${CARDS.length}: ${c.title}. ${c.line}`} style={{ width: w, borderRadius: 26, padding: 14, backgroundColor: c.tint }}>
             {c.visual}
             <T style={{ marginTop: 14, paddingHorizontal: 4, fontSize: 19, fontWeight: "600", letterSpacing: -0.3 }}>{c.title}</T>
-            <T style={{ marginTop: 4, paddingHorizontal: 4, paddingBottom: 4, fontSize: 14.5, color: C.soft, lineHeight: 20 }}>{c.line}</T>
+            <T style={{ marginTop: 4, paddingHorizontal: 4, paddingBottom: 4, fontSize: 14, color: C.soft, lineHeight: 20 }}>{c.line}</T>
           </View>
         ))}
       </ScrollView>
@@ -219,7 +219,7 @@ function Landing({ joining, onStart, onCode }: { joining: { name: string; emoji:
         </View>
         <Hero />
         <T style={{ textAlign: "center", fontSize: 36, fontWeight: "600", lineHeight: 40, letterSpacing: -1.2 }}>{joining ? `You're invited to\n${joining.emoji} ${joining.name}` : "Bringing families\ncloser."}</T>
-        <T style={{ marginTop: 12, textAlign: "center", fontSize: 16.5, lineHeight: 24, color: C.soft }}>One private space for your family: know everyone got home, share the little moments, and feel close from anywhere.</T>
+        <T style={{ marginTop: 12, textAlign: "center", fontSize: 16, lineHeight: 24, color: C.soft }}>One private space for your family: know everyone got home, share the little moments, and feel close from anywhere.</T>
         <Cards />
         <T style={{ marginTop: 32, paddingHorizontal: 4, fontSize: 13, fontWeight: "600", letterSpacing: 1, textTransform: "uppercase", color: C.faint }}>Start in a minute</T>
         <View style={{ marginTop: 10, borderRadius: 22, backgroundColor: "#fff", overflow: "hidden" }}>
@@ -230,7 +230,7 @@ function Landing({ joining, onStart, onCode }: { joining: { name: string; emoji:
           ].map((s, i) => (
             <View key={s.title} style={{ flexDirection: "row", alignItems: "center", gap: 14, paddingHorizontal: 16, paddingVertical: 14, borderTopWidth: i ? 1 : 0, borderColor: C.line }}>
               <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: C.brandSoft, alignItems: "center", justifyContent: "center" }}><T style={{ fontSize: 20 }}>{s.icon}</T></View>
-              <View style={{ flex: 1 }}><T style={{ fontSize: 15.5, fontWeight: "600" }}>{s.title}</T><T style={{ fontSize: 13.5, color: C.soft }}>{s.line}</T></View>
+              <View style={{ flex: 1 }}><T style={{ fontSize: 15, fontWeight: "600" }}>{s.title}</T><T style={{ fontSize: 13, color: C.soft }}>{s.line}</T></View>
               <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: C.sunk, alignItems: "center", justifyContent: "center" }}><T style={{ fontSize: 12, fontWeight: "600", color: C.soft }}>{i + 1}</T></View>
             </View>
           ))}
@@ -239,7 +239,7 @@ function Landing({ joining, onStart, onCode }: { joining: { name: string; emoji:
           {[{ Icon: Lock, line: "Only your circle sees you" }, { Icon: MapPinOff, line: "Pause location any time" }, { Icon: ShieldCheck, line: "No ads. Ever." }].map(({ Icon, line }) => (
             <View key={line} style={{ flex: 1, borderRadius: 18, backgroundColor: "#fff", paddingHorizontal: 8, paddingVertical: 14, alignItems: "center" }}>
               <Icon size={20} color={C.brand} />
-              <T style={{ marginTop: 6, fontSize: 12.5, fontWeight: "500", textAlign: "center" }}>{line}</T>
+              <T style={{ marginTop: 6, fontSize: 12, fontWeight: "500", textAlign: "center" }}>{line}</T>
             </View>
           ))}
         </View>
@@ -248,7 +248,7 @@ function Landing({ joining, onStart, onCode }: { joining: { name: string; emoji:
         <Button title={joining ? `Join ${joining.name}` : "Get started, it's free"} icon={null} onPress={onStart} style={shadow(14, 30, 0.3)} />
         {!joining ? (
           <Press onPress={onCode} style={{ marginTop: 8, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, paddingVertical: 8 }}>
-            <KeyRound size={16} color={C.brand} /><T style={{ fontSize: 14.5, fontWeight: "600", color: C.brand }}>I have an invite code</T>
+            <KeyRound size={16} color={C.brand} /><T style={{ fontSize: 14, fontWeight: "600", color: C.brand }}>I have an invite code</T>
           </Press>
         ) : null}
       </LinearGradient>
@@ -307,9 +307,9 @@ export function Welcome({ onDone, joining }: { onDone: () => void; joining: { na
         <Sub>We&apos;ll text you a code. Your family finds you by name, never by number.</Sub>
         <View style={{ marginTop: 32, flexDirection: "row", alignItems: "center", gap: 12, borderRadius: 18, borderWidth: 1.5, borderColor: C.brand, backgroundColor: "#fff", paddingHorizontal: 16 }}>
           <T style={{ fontSize: 19, fontWeight: "500", color: C.soft }}>+91</T>
-          <Input accessibilityLabel="Mobile number" autoFocus keyboardType="number-pad" textContentType="telephoneNumber" autoComplete="tel-national" value={phone} onChangeText={(v) => setPhone(v.replace(/[^\d ]/g, "").slice(0, 11))} onSubmitEditing={() => digits.length === 10 && send()} placeholder="98765 43210" placeholderTextColor={C.faint} style={[{ flex: 1, minHeight: 60, fontSize: 21, letterSpacing: 1, color: C.ink }, num]} />
+          <Input accessibilityLabel="Mobile number" autoFocus keyboardType="number-pad" textContentType="telephoneNumber" autoComplete="tel-national" value={phone} onChangeText={(v) => setPhone(v.replace(/[^\d ]/g, "").slice(0, 11))} onSubmitEditing={() => digits.length === 10 && send()} placeholder="98765 43210" placeholderTextColor={C.faint} style={[{ flex: 1, minHeight: 60, fontSize: 20, letterSpacing: 1, color: C.ink }, num]} />
         </View>
-        {err ? <T style={{ marginTop: 12, fontSize: 14.5, color: C.sos }}>{err}</T> : null}
+        {err ? <T style={{ marginTop: 12, fontSize: 14, color: C.sos }}>{err}</T> : null}
         <Button title="Send code" busy={busy} disabled={digits.length !== 10} onPress={send} style={{ marginTop: 24 }} />
       </Animated.View>
     </Screen>
@@ -323,7 +323,7 @@ export function Welcome({ onDone, joining }: { onDone: () => void; joining: { na
         <Sub>Sent to <T style={[{ fontSize: 16, fontWeight: "500" }, num]}>+91 {digits.slice(0, 5)} {digits.slice(5)}</T></Sub>
         {hint ? (
           <Press onPress={() => { setCode(hint); verify(hint); }} style={{ marginTop: 20, flexDirection: "row", alignItems: "center", gap: 12, borderRadius: 16, backgroundColor: C.warmSoft, paddingHorizontal: 16, paddingVertical: 12 }}>
-            <T style={{ flex: 1, fontSize: 14.5 }}><T style={{ fontSize: 14.5, fontWeight: "600" }}>Test mode.</T> SMS isn&apos;t switched on yet, so here&apos;s your code: <T style={[{ fontSize: 14.5, fontWeight: "600", letterSpacing: 2 }, num]}>{hint}</T></T>
+            <T style={{ flex: 1, fontSize: 14 }}><T style={{ fontSize: 14, fontWeight: "600" }}>Test mode.</T> SMS isn&apos;t switched on yet, so here&apos;s your code: <T style={[{ fontSize: 14, fontWeight: "600", letterSpacing: 2 }, num]}>{hint}</T></T>
             <T style={{ fontSize: 14, fontWeight: "600", color: C.brand }}>Use it</T>
           </Press>
         ) : null}
@@ -337,7 +337,7 @@ export function Welcome({ onDone, joining }: { onDone: () => void; joining: { na
             ))}
           </View>
         </Pressable>
-        {err ? <T style={{ marginTop: 12, fontSize: 14.5, color: C.sos }}>{err}</T> : null}
+        {err ? <T style={{ marginTop: 12, fontSize: 14, color: C.sos }}>{err}</T> : null}
         <View style={{ marginTop: 24, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
           {busy ? <Spinner /> : <View />}
           <Press disabled={wait > 0 || busy} onPress={send}><T style={[{ fontSize: 15, fontWeight: "600", color: C.brand }, num]}>{wait > 0 ? `Resend in ${wait}s` : "Resend code"}</T></Press>
@@ -378,9 +378,9 @@ export function Profile({ me, onDone }: { me: Me; onDone: () => void }) {
         </Press>
         <T style={{ marginTop: 12, textAlign: "center", fontSize: 14, color: C.faint }}>{photo ? "Looking good" : "Add a photo (optional)"}</T>
         <Field accessibilityLabel="Your name" style={{ marginTop: 32, textAlign: "center", fontSize: 20 }} placeholder="Your name" value={name} maxLength={40} onChangeText={setName} onSubmitEditing={() => name.trim() && save()} returnKeyType="done" textContentType="name" autoComplete="name" />
-        {err ? <T style={{ marginTop: 12, textAlign: "center", fontSize: 14.5, color: C.sos }}>{err}</T> : null}
+        {err ? <T style={{ marginTop: 12, textAlign: "center", fontSize: 14, color: C.sos }}>{err}</T> : null}
         <View style={{ flex: 1, minHeight: 32 }} />
-        <Button title={<View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}><T style={{ color: "#fff", fontSize: 16.5, fontWeight: "600" }}>Continue</T><ArrowRight size={19} color="#fff" /></View>} busy={busy === "save"} disabled={!name.trim() || busy !== null} onPress={save} />
+        <Button title={<View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}><T style={{ color: "#fff", fontSize: 16, fontWeight: "600" }}>Continue</T><ArrowRight size={19} color="#fff" /></View>} busy={busy === "save"} disabled={!name.trim() || busy !== null} onPress={save} />
       </Animated.View>
     </Screen>
   );
@@ -430,12 +430,12 @@ export function CircleSetup({ me, onDone, onBack, presetCode, startWithCode = fa
         <View style={{ marginTop: 32, gap: 12 }}>
           <Press onPress={() => setMode("make")} scale={0.98} style={{ flexDirection: "row", alignItems: "center", gap: 16, borderRadius: 22, backgroundColor: C.brand, padding: 20 }}>
             <View style={{ width: 48, height: 48, borderRadius: 16, backgroundColor: "rgba(255,255,255,.15)", alignItems: "center", justifyContent: "center" }}><T style={{ fontSize: 26 }}>🏡</T></View>
-            <View style={{ flex: 1 }}><T style={{ color: "#fff", fontSize: 18, fontWeight: "600" }}>Start a circle</T><T style={{ color: "rgba(255,255,255,.75)", fontSize: 14.5 }}>Then invite them with a code</T></View>
+            <View style={{ flex: 1 }}><T style={{ color: "#fff", fontSize: 18, fontWeight: "600" }}>Start a circle</T><T style={{ color: "rgba(255,255,255,.75)", fontSize: 14 }}>Then invite them with a code</T></View>
             <ArrowRight size={20} color="#fff" />
           </Press>
           <Press onPress={() => setMode("join")} scale={0.98} style={{ flexDirection: "row", alignItems: "center", gap: 16, borderRadius: 22, backgroundColor: "#fff", padding: 20 }}>
             <View style={{ width: 48, height: 48, borderRadius: 16, backgroundColor: C.brandSoft, alignItems: "center", justifyContent: "center" }}><T style={{ fontSize: 26 }}>🔑</T></View>
-            <View style={{ flex: 1 }}><T style={{ fontSize: 18, fontWeight: "600" }}>I have a code</T><T style={{ fontSize: 14.5, color: C.soft }}>Someone invited you</T></View>
+            <View style={{ flex: 1 }}><T style={{ fontSize: 18, fontWeight: "600" }}>I have a code</T><T style={{ fontSize: 14, color: C.soft }}>Someone invited you</T></View>
             <ArrowRight size={20} color={C.soft} />
           </Press>
         </View>
@@ -460,9 +460,9 @@ export function CircleSetup({ me, onDone, onBack, presetCode, startWithCode = fa
           ))}
         </View>
         <View style={{ marginTop: 24, flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-          {["Family", "Parents", "Siblings", "Flatmates"].map((s) => <Press key={s} onPress={() => setName(s)} style={{ borderRadius: 999, backgroundColor: C.sunk, paddingHorizontal: 16, paddingVertical: 8 }}><T style={{ fontSize: 14.5 }}>{s}</T></Press>)}
+          {["Family", "Parents", "Siblings", "Flatmates"].map((s) => <Press key={s} onPress={() => setName(s)} style={{ borderRadius: 999, backgroundColor: C.sunk, paddingHorizontal: 16, paddingVertical: 8 }}><T style={{ fontSize: 14 }}>{s}</T></Press>)}
         </View>
-        {err ? <T style={{ marginTop: 16, fontSize: 14.5, color: C.sos }}>{err}</T> : null}
+        {err ? <T style={{ marginTop: 16, fontSize: 14, color: C.sos }}>{err}</T> : null}
         <View style={{ flex: 1, minHeight: 32 }} />
         <Button title="Create circle" busy={busy} disabled={!name.trim()} onPress={make} />
       </Animated.View>
@@ -483,7 +483,7 @@ export function CircleSetup({ me, onDone, onBack, presetCode, startWithCode = fa
             <Check size={22} color={C.brand} />
           </Animated.View>
         ) : null}
-        {err && clean.length === 6 ? <T style={{ marginTop: 16, fontSize: 14.5, color: C.sos }}>{err}</T> : null}
+        {err && clean.length === 6 ? <T style={{ marginTop: 16, fontSize: 14, color: C.sos }}>{err}</T> : null}
         <View style={{ flex: 1, minHeight: 32 }} />
         <Button title={peek ? `Join ${peek.name}` : "Join"} busy={busy} disabled={!peek || clean.length !== 6} onPress={join} />
       </Animated.View>

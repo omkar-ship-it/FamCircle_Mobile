@@ -60,7 +60,7 @@ export function MentionList({ open, matches, onPick }: { open: boolean; matches:
       {matches.map((m) => (
         <Press key={m.id} onPress={() => onPick(m)} accessibilityRole="button" style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 8 }}>
           <Avatar p={m} size={32} />
-          <T numberOfLines={1} style={{ flex: 1, fontSize: 15.5, fontWeight: "500" }}>{m.name}</T>
+          <T numberOfLines={1} style={{ flex: 1, fontSize: 15, fontWeight: "500" }}>{m.name}</T>
           {m.nickname ? <T style={{ fontSize: 13, color: C.faint }}>{m.nickname}</T> : null}
         </Press>
       ))}
