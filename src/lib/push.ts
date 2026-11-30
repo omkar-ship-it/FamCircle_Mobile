@@ -24,8 +24,10 @@ export async function setupChannels() {
 Notifications.setNotificationHandler({
   handleNotification: async (n) => {
     const kind = (n.request.content.data as { kind?: string } | undefined)?.kind;
+    // A buzz shows as the full-screen heart, so no banner or sound on top. It still goes in the
+    // notification list: Android lowers the priority of apps whose urgent pushes never appear.
     const inApp = kind === "buzz";
-    return { shouldShowBanner: !inApp, shouldShowList: !inApp, shouldPlaySound: !inApp, shouldSetBadge: false };
+    return { shouldShowBanner: !inApp, shouldShowList: true, shouldPlaySound: !inApp, shouldSetBadge: false };
   },
 });
 

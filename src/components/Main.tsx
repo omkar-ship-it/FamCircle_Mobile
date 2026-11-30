@@ -361,7 +361,9 @@ export function Main({ me, circles, reload, onAddCircle, onSignOut }: { me: Me; 
 
   // Alerts that land while the app is open: refresh, and a buzz shows full-screen.
   const refreshInbox = inbox.refresh;
-  const personFor = useCallback(async (actorId: string | null): Promise<Person | null> => {
+  /** The sender, as fast as possible: from the notification itself, then the circle, then the server. */
+  const personFor = useCallback(async (actorId: string | null, from?: Person | null): Promise<Person | null> => {
+    if (from?.id) return from;
     if (!actorId) return null;
     const m = membersRef.current.find((x) => x.id === actorId);
     if (m) return m;
@@ -371,8 +373,8 @@ export function Main({ me, circles, reload, onAddCircle, onSignOut }: { me: Me; 
   useEffect(() => {
     const sub = Notifications.addNotificationReceivedListener(async (n) => {
       refreshInbox();
-      const d = n.request.content.data as { kind?: string; url?: string; actorId?: string; circleId?: string } | undefined;
-      if (d?.kind === "buzz") { const p = await personFor(d.actorId ?? null); if (p) showBuzz(p, d.url ?? null, d.circleId ?? null); }
+      const d = n.request.content.data as { kind?: string; url?: string; actorId?: string; circleId?: string; from?: Person | null } | undefined;
+      if (d?.kind === "buzz") { const p = await personFor(d.actorId ?? null, d.from); if (p) showBuzz(p, d.url ?? null, d.circleId ?? null); }
       if (d?.kind === "sos") refresh();
     });
     return () => sub.remove();
@@ -384,10 +386,10 @@ export function Main({ me, circles, reload, onAddCircle, onSignOut }: { me: Me; 
   useEffect(() => {
     if (!last || handledTap.current === last.notification.request.identifier) return;
     handledTap.current = last.notification.request.identifier;
-    const d = last.notification.request.content.data as { kind?: string; url?: string; actorId?: string; circleId?: string; postId?: string } | undefined;
+    const d = last.notification.request.content.data as { kind?: string; url?: string; actorId?: string; circleId?: string; postId?: string; from?: Person | null } | undefined;
     if (!d) return;
     (async () => {
-      const actor = await personFor(d.actorId ?? null);
+      const actor = await personFor(d.actorId ?? null, d.from);
       if (d.kind === "buzz" && actor) showBuzz(actor, d.url ?? null, d.circleId ?? null);
       else goTo({ url: d.url ?? null, circleId: d.circleId ?? null, postId: d.postId ?? null, kind: d.kind ?? "", actor });
     })();
