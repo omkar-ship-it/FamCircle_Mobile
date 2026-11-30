@@ -413,24 +413,43 @@ function PostCard({ p, me, onOpen, onReact, onDelete, onUnwrap, wrapped }: { p: 
   return <OpenCard p={p} me={me} onOpen={onOpen} onReact={onReact} onDelete={onDelete} />;
 }
 
-/** Arrivals, departures, joins, SOS history: a quiet timeline between the cards, not cards. */
+/** How each kind of event looks: a tinted badge, so the row reads at a glance. */
+const EVENT: Record<string, { icon: string; bg: string }> = {
+  arrived: { icon: "📍", bg: C.brandSoft },
+  left: { icon: "👋", bg: C.sunk },
+  joined: { icon: "🎉", bg: C.warmSoft },
+  sos: { icon: "🚨", bg: C.sosSoft },
+};
+
+/**
+ * Arrivals, departures, joins and SOS history, gathered on one soft card:
+ * lighter than a post, but with a surface of its own so it reads cleanly.
+ */
 function Activity({ items, me }: { items: Post[]; me: Person }) {
   return (
-    <View style={{ paddingHorizontal: 10, paddingVertical: 2 }}>
+    <View style={{ borderRadius: 20, backgroundColor: "rgba(255,255,255,.72)", borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(22,32,27,.08)", paddingHorizontal: 14, paddingVertical: 4 }}>
       {items.map((p, i) => {
         const who = p.author.id === me.id ? "You" : first(p.author.name);
+        const e = EVENT[p.kind] ?? EVENT.joined;
+        const sos = p.kind === "sos";
         const line =
-          p.kind === "arrived" ? <>arrived at <T style={{ fontSize: 13, fontWeight: "600", color: C.brand }}>{p.placeName}</T></>
-          : p.kind === "left" ? `left ${p.placeName}`
+          p.kind === "arrived" ? <>arrived at <T style={{ fontWeight: "600", color: C.brand }}>{p.placeName}</T></>
+          : p.kind === "left" ? <>left <T style={{ fontWeight: "600" }}>{p.placeName}</T></>
           : p.kind === "joined" ? p.text ?? "joined"
-          : <>sent an SOS{p.placeName ? ` near ${p.placeName}` : ""} · <T style={{ fontSize: 13, fontWeight: "600", color: p.resolvedAt ? C.brand : C.sos }}>{p.resolvedAt ? "safe now" : "open"}</T></>;
+          : <>sent an SOS{p.placeName ? ` near ${p.placeName}` : ""}</>;
         return (
-          <View key={p.id} style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 7 }}>
-            <View style={{ width: 22, alignItems: "center" }}>
-              <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: p.kind === "sos" ? C.sos : p.kind === "left" ? C.faint : C.brand, opacity: 0.85 }} />
-              {i < items.length - 1 ? <View style={{ position: "absolute", top: 14, width: 1.5, height: 22, backgroundColor: C.line }} /> : null}
+          <View key={p.id} style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10, borderTopWidth: i ? StyleSheet.hairlineWidth : 0, borderColor: C.line }}>
+            <View style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: e.bg, alignItems: "center", justifyContent: "center" }}>
+              <T allowFontScaling={false} style={{ fontSize: 14 }}>{e.icon}</T>
             </View>
-            <T numberOfLines={1} style={{ flex: 1, fontSize: 13, color: C.soft }}><T style={{ fontSize: 13, fontWeight: "600", color: C.ink }}>{who}</T> {line}</T>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <T numberOfLines={2} style={{ fontSize: 14, color: C.soft }}><T style={{ fontWeight: "600", color: C.ink }}>{who}</T> {line}</T>
+              {sos ? (
+                <View style={{ marginTop: 4, alignSelf: "flex-start", borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, backgroundColor: p.resolvedAt ? C.brandSoft : C.sosSoft }}>
+                  <T style={{ fontSize: 12, fontWeight: "600", color: p.resolvedAt ? C.brand : C.sos }}>{p.resolvedAt ? "Safe now" : "Still open"}</T>
+                </View>
+              ) : null}
+            </View>
             <T style={{ fontSize: 12, color: C.faint }}>{clock(p.createdAt)}</T>
           </View>
         );
