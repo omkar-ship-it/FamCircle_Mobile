@@ -1,0 +1,47 @@
+{
+  "cli": {
+    "version": ">= 16.0.0",
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "development": {
+      "developmentClient": true,
+      "distribution": "internal",
+      "channel": "development",
+      "environment": "development",
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://www.famcircle.in"
+      }
+    },
+    "preview": {
+      "distribution": "internal",
+      "channel": "preview",
+      "environment": "preview",
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://www.famcircle.in"
+      }
+    },
+    "production": {
+      "autoIncrement": true,
+      "channel": "production",
+      "environment": "production",
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://www.famcircle.in"
+      }
+    }
+  },
+  "submit": {
+    "production": {
+      "ios": {
+        "ascAppId": "6840991289",
+        "appleTeamId": "UAKTX7ADU4",
+        "ascApiKeyPath": "/Users/omkarramubandi/.famcircle-keys/AuthKey_696A32MW7R.p8",
+        "ascApiKeyIssuerId": "e3de36f0-a92a-45f1-8ee5-dd925b07e90d",
+        "ascApiKeyId": "696A32MW7R"
+      }
+    }
+  }
+}

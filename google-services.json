@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "186631134953",
+    "project_id": "famcircle-10e82",
+    "storage_bucket": "famcircle-10e82.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:186631134953:android:f0fa079aa547c3fdc39a78",
+        "android_client_info": {
+          "package_name": "in.famcircle.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDdakAQkiuUJ1xw_Mt7U9-UfhdtW_Zw3Ss"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

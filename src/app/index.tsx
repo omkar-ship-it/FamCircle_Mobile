@@ -1,0 +1,76 @@
+import { useLocalSearchParams } from "expo-router";
+import * as SplashScreen from "expo-splash-screen";
+import { useCallback, useEffect, useState } from "react";
+import { View } from "react-native";
+import { CircleSetup, Profile, Welcome } from "../components/Auth";
+import { Main } from "../components/Main";
+import { Spinner } from "../components/ui";
+import { ApiError, api, clearCache, getToken, setToken, type CircleSummary, type Me } from "../lib/api";
+import { stopBackground } from "../lib/location";
+import { loadPrefs, pref } from "../lib/prefs";
+import { disablePush } from "../lib/push";
+import { C } from "../lib/theme";
+
+type MeData = { me: Me | null; circles?: CircleSummary[] };
+
+export default function Root() {
+  const params = useLocalSearchParams<{ join?: string }>();
+  const [ready, setReady] = useState(false);
+  const [data, setData] = useState<MeData | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [code, setCode] = useState<string | null>(null);
+  const [joining, setJoining] = useState<{ name: string; emoji: string } | null>(null);
+
+  const load = useCallback(async () => {
+    if (!(await getToken())) { setData({ me: null }); return; }
+    try {
+      setData(await api<MeData>("/api/me"));
+    } catch (e) {
+      // A session that ended elsewhere: start again at sign-in.
+      if (e instanceof ApiError && e.status === 401) { await setToken(null); setData({ me: null }); }
+      else setData((d) => d ?? { me: null });
+    }
+  }, []);
+
+  useEffect(() => { loadPrefs().then(() => setReady(true)); }, []);
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useEffect(() => { if (ready) load(); }, [ready, load]);
+  useEffect(() => { if (data) SplashScreen.hideAsync().catch(() => {}); }, [data]);
+
+  // An invite link: show which circle is waiting, and join it after sign-in.
+  useEffect(() => {
+    if (!ready) return;
+    const c = params.join ?? pref.get("fc_join");
+    if (!c) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setCode(c);
+    api<{ circle: { name: string; emoji: string } }>(`/api/circles/join?code=${c}`).then((r) => setJoining(r.circle)).catch(() => { pref.set("fc_join", null); setCode(null); });
+  }, [ready, params.join]);
+
+  const signOut = useCallback(async () => {
+    await disablePush();
+    await stopBackground();
+    await api("/api/auth/logout", { body: {} }).catch(() => {});
+    await setToken(null);
+    clearCache();
+    pref.set("fc_circle", null);
+    setData({ me: null });
+  }, []);
+
+  if (!data) return <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: C.bg }}><Spinner size="large" /></View>;
+  if (!data.me) return <Welcome joining={joining} onDone={load} />;
+  if (!data.me.name) return <Profile me={data.me} onDone={load} />;
+  const alreadyIn = joining && data.circles?.some((c) => c.name === joining.name);
+  if (!data.circles?.length || adding || (code && joining && !alreadyIn)) {
+    return (
+      <CircleSetup
+        me={data.me}
+        presetCode={code}
+        startWithCode={pref.get("fc_want_code") === "1"}
+        onBack={data.circles?.length ? () => { setAdding(false); setCode(null); pref.set("fc_join", null); } : undefined}
+        onDone={(id) => { pref.set("fc_circle", id); pref.set("fc_join", null); pref.set("fc_want_code", null); setCode(null); setAdding(false); load(); }}
+      />
+    );
+  }
+  return <Main me={data.me} circles={data.circles} reload={load} onAddCircle={() => setAdding(true)} onSignOut={signOut} />;
+}
