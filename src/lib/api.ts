@@ -147,7 +147,10 @@ export function prefetch(path: string) {
 }
 
 /** Polls a path while the app is in front; refresh() fetches now. */
-export function usePoll<T>(path: string | null, every: number) {
+export function usePoll<T>(path: string | null, every: number, merge?: (fresh: T) => T) {
+  // Fresh data from the server is laid under what's still on its way there.
+  const mergeRef = useRef(merge);
+  useEffect(() => { mergeRef.current = merge; }, [merge]);
   const [data, setDataRaw] = useState<T | null>(() => (path ? ((cache.get(path) as T) ?? null) : null));
   const [error, setError] = useState<string | null>(null);
   const live = useRef(path);
@@ -161,7 +164,8 @@ export function usePoll<T>(path: string | null, every: number) {
   const refresh = useCallback(async () => {
     if (!path) return;
     try {
-      const d = await api<T>(path);
+      const fresh = await api<T>(path);
+      const d = mergeRef.current ? mergeRef.current(fresh) : fresh;
       cache.set(path, d);
       if (live.current === path) { setDataRaw(d); setError(null); }
     } catch (e) {

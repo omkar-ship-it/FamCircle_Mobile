@@ -363,7 +363,7 @@ function Header({ p, me, onDelete }: { p: Post; me: Person; onDelete?: () => voi
       <View style={{ flex: 1, minWidth: 0 }}>
         <T numberOfLines={1} style={{ fontSize: 15, fontWeight: "600", letterSpacing: -0.1 }}>{mine ? "You" : p.author.name}</T>
         <View style={{ marginTop: 1, flexDirection: "row", alignItems: "center", gap: 6 }}>
-          <T style={{ fontSize: 12, color: C.faint }}>{ago(p.createdAt)}</T>
+          <T style={{ fontSize: 12, color: C.faint }}>{p.id.startsWith("tmp-") ? "Sending…" : ago(p.createdAt)}</T>
           {aud ? <View style={{ flexDirection: "row", alignItems: "center", gap: 3 }}><Lock size={10} color={C.faint} /><T numberOfLines={1} style={{ fontSize: 12, color: C.faint }}>{aud}</T></View> : null}
         </View>
       </View>
@@ -410,6 +410,8 @@ function PostCard({ p, me, onOpen, onReact, onDelete, onUnwrap, wrapped }: { p: 
   const forNames = p.audience ? p.audience.map((id) => first(people.find((m) => m.id === id)?.name)).join(", ") : null;
   // Wrapped for everyone until the moment, the writer included.
   if (p.locked || wrapped) return <SealedDrop p={p} me={me} onOpen={onUnwrap} forNames={forNames} />;
+  // Still on its way to the server: shown, but not tappable for a moment.
+  if (p.id.startsWith("tmp-")) return <View style={{ opacity: 0.75 }}><OpenCard p={p} me={me} onOpen={() => {}} onReact={() => {}} onDelete={() => {}} /></View>;
   return <OpenCard p={p} me={me} onOpen={onOpen} onReact={onReact} onDelete={onDelete} />;
 }
 
@@ -666,7 +668,26 @@ export function Space({ state, me, refreshKey, bell, focusPost, onFocused, onChe
   const unrevealed = (p: Post) => Boolean(p.unlockAt && !revealed.has(p.id));
   const markRevealed = (id: string) => setRevealed((s) => { const n = new Set(s).add(id); pref.set("fc_revealed", JSON.stringify([...n].slice(-300))); return n; });
 
-  const { data, refresh, setData } = usePoll<Feed>(`/api/circles/${state.circle.id}/posts`, 12_000);
+  /**
+   * What you've just done, kept on screen until the server has it: new posts, your reaction,
+   * your reply, a deletion. Everything answers the tap at once; the network catches up behind.
+   */
+  const local = useRef({ posts: [] as Post[], rx: new Map<string, { list: Post["reactions"]; until: number }>(), cm: new Map<string, Post["comments"]>(), gone: new Map<string, number>() });
+  const merge = useCallback((fresh: Feed): Feed => {
+    const L = local.current, now = Date.now();
+    for (const [id, until] of L.gone) if (until < now) L.gone.delete(id);
+    for (const [id, o] of L.rx) if (o.until < now) L.rx.delete(id);
+    // A post being sent shows until the server returns it.
+    L.posts = L.posts.filter((t) => !fresh.posts.some((p) => p.author.id === t.author.id && p.text === t.text && Math.abs(new Date(p.createdAt).getTime() - new Date(t.createdAt).getTime()) < 120_000));
+    const posts = fresh.posts.filter((p) => !L.gone.has(p.id)).map((p) => {
+      const rx = L.rx.get(p.id);
+      const pending = (L.cm.get(p.id) ?? []).filter((c) => !p.comments.some((s) => s.author.id === c.author.id && s.text === c.text));
+      if (pending.length) L.cm.set(p.id, pending); else L.cm.delete(p.id);
+      return rx || pending.length ? { ...p, reactions: rx ? rx.list : p.reactions, comments: [...p.comments, ...pending] } : p;
+    });
+    return { ...fresh, posts: [...L.posts, ...posts] };
+  }, []);
+  const { data, refresh, setData } = usePoll<Feed>(`/api/circles/${state.circle.id}/posts`, 12_000, merge);
   const [older, setOlder] = useState<Post[]>([]);
   const [loadingMore, setLoadingMore] = useState(false);
   const [end, setEnd] = useState(false);
@@ -710,38 +731,56 @@ export function Space({ state, me, refreshKey, bell, focusPost, onFocused, onChe
     const mine = p.reactions.find((r) => r.userId === me.id)?.emoji;
     const next = mine === emoji ? null : emoji;
     feel.tap();
-    edit(p.id, (x) => ({ ...x, reactions: [...x.reactions.filter((r) => r.userId !== me.id), ...(next ? [{ userId: me.id, emoji: next }] : [])] }));
-    await api(`/api/posts/${p.id}/react`, { body: { emoji: next } }).catch(() => say("Couldn't save that"));
-    refresh();
+    const list = [...p.reactions.filter((r) => r.userId !== me.id), ...(next ? [{ userId: me.id, emoji: next }] : [])];
+    local.current.rx.set(p.id, { list, until: Date.now() + 15_000 });
+    edit(p.id, (x) => ({ ...x, reactions: list }));
+    // No reload: the next regular refresh confirms it, and until then yours stays put.
+    await api(`/api/posts/${p.id}/react`, { body: { emoji: next } }).catch(() => { local.current.rx.delete(p.id); say("Couldn't save that"); refresh(); });
   }, [edit, me.id, refresh, say]);
 
   const reply = useCallback(async (p: Post, text: string, mentions: string[]) => {
     const temp = { id: `tmp-${Date.now()}`, text, createdAt: new Date().toISOString(), author: me };
+    local.current.cm.set(p.id, [...(local.current.cm.get(p.id) ?? []), temp]);
     edit(p.id, (x) => ({ ...x, comments: [...x.comments, temp] }));
-    await api(`/api/posts/${p.id}/comments`, { body: { text, mentions } }).catch(() => say("Couldn't send that"));
-    await refresh();
+    const ok = await api(`/api/posts/${p.id}/comments`, { body: { text, mentions } }).then(() => true).catch(() => false);
+    if (!ok) {
+      local.current.cm.set(p.id, (local.current.cm.get(p.id) ?? []).filter((c) => c.id !== temp.id));
+      edit(p.id, (x) => ({ ...x, comments: x.comments.filter((c) => c.id !== temp.id) }));
+      say("Couldn't send that. Try again.");
+      return;
+    }
+    refresh();
   }, [edit, me, refresh, say]);
 
   const remove = useCallback(async (p: Post) => {
+    local.current.gone.set(p.id, Date.now() + 30_000);
     edit(p.id, () => null);
-    await api(`/api/posts/${p.id}`, { method: "DELETE" }).then(() => say("Deleted")).catch(() => { say("Couldn't delete"); refresh(); });
+    await api(`/api/posts/${p.id}`, { method: "DELETE" }).then(() => say("Deleted")).catch(() => { local.current.gone.delete(p.id); say("Couldn't delete"); refresh(); });
   }, [edit, refresh, say]);
 
   const tag = useMentions(state.members, me.id);
   /** Text-only updates go straight out from the bar, like a message. */
   const quick = async () => {
     const t = draft.trim();
-    if (!t || sending) return;
-    setSending(true);
+    if (!t) return;
+    // On screen at once, like a message; the server catches up behind it.
+    const mentions = tag.ids(t);
+    const temp: Post = { id: `tmp-${Date.now()}`, kind: "moment", text: t, photoUrl: null, audioUrl: null, audioSeconds: null, audioPeaks: null, prompt: null, placeName: null, lat: null, lng: null, resolvedAt: null, createdAt: new Date().toISOString(), author: me, unlockAt: null, locked: false, audience: null, link: null, reactions: [], comments: [] };
+    local.current.posts = [temp, ...local.current.posts];
+    setData((d) => (d ? { ...d, posts: [temp, ...d.posts] } : d));
+    feel.light();
+    setDraft("");
+    tag.reset();
+    toTop();
     try {
-      await api(`/api/circles/${state.circle.id}/posts`, { body: { kind: "moment", text: t, mentions: tag.ids(t) } });
-      feel.light();
-      setDraft("");
-      tag.reset();
-      await refresh();
-      toTop();
-    } catch (e) { say((e as Error).message); }
-    setSending(false);
+      await api(`/api/circles/${state.circle.id}/posts`, { body: { kind: "moment", text: t, mentions } });
+      refresh();
+    } catch (e) {
+      local.current.posts = local.current.posts.filter((x) => x.id !== temp.id);
+      setData((d) => (d ? { ...d, posts: d.posts.filter((x) => x.id !== temp.id) } : d));
+      setDraft((cur) => cur || t);
+      say((e as Error).message);
+    }
   };
   const voice = useRecorder(say);
   const sendVoice = async () => {
