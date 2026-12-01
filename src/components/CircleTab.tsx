@@ -1,16 +1,17 @@
 import * as Clipboard from "expo-clipboard";
-import { Check, ChevronRight, Copy, LocateFixed, LogOut, Plus, QrCode, RefreshCw, Share2, X } from "lucide-react-native";
-import { useRef, useState, type ReactNode } from "react";
-import { ScrollView, Share, View } from "react-native";
+import { Check, ChevronRight, Copy, LocateFixed, LogOut, MapPin, Plus, QrCode, RefreshCw, Search, Share2, X } from "lucide-react-native";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Keyboard, ScrollView, Share, View } from "react-native";
 import { Camera, FillLayer, LineLayer, MapView, ShapeSource } from "@rnmapbox/maps";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import QRCode from "react-native-qrcode-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { api, useNow, type CircleState, type CircleSummary, type PlaceKind } from "../lib/api";
+import { api, searchPlaces, useNow, type CircleState, type CircleSummary, type Found, type PlaceKind } from "../lib/api";
+import { feel } from "../lib/feel";
 import type { Pos } from "../lib/location";
 import { STYLE, ring } from "../lib/mapbox";
 import { C } from "../lib/theme";
-import { Avatar, Button, Card, Chip, Field, Label, PLACE_ICON, Press, Sheet, T, Toggle, useToast, Input } from "./ui";
+import { Avatar, Button, Card, Chip, Field, Input, Label, PLACE_ICON, Press, Sheet, Spinner, T, Toggle, useToast } from "./ui";
 
 const KINDS: { k: PlaceKind; label: string }[] = [{ k: "home", label: "Home" }, { k: "school", label: "School" }, { k: "work", label: "Work" }, { k: "gym", label: "Gym" }, { k: "other", label: "Other" }];
 const SIZES = [100, 150, 250, 400, 600];
@@ -25,6 +26,27 @@ function PlaceSheet({ open, onClose, circleId, myPos, onSaved }: { open: boolean
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const say = useToast();
+  // Search: find the office or school by name instead of dragging the map across town.
+  const [q, setQ] = useState("");
+  const [found, setFound] = useState<Found[]>([]);
+  const [searching, setSearching] = useState(false);
+  useEffect(() => {
+    const text = q.trim();
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- clearing results when the query is cleared
+    if (text.length < 2) { setFound([]); return; }
+    let on = true;
+    setSearching(true);
+    const t = setTimeout(() => { searchPlaces(text, myPos ?? center).then((r) => { if (on) { setFound(r); setSearching(false); } }); }, 300);
+    return () => { on = false; clearTimeout(t); };
+  }, [q]); // eslint-disable-line react-hooks/exhaustive-deps
+  const choose = (f: Found) => {
+    Keyboard.dismiss();
+    feel.tap();
+    setCenter({ lat: f.lat, lng: f.lng });
+    cam.current?.setCamera({ centerCoordinate: [f.lng, f.lat], zoomLevel: 16.5, animationDuration: 800 });
+    if (!name.trim()) setName(f.name);
+    setQ(""); setFound([]);
+  };
   const save = async () => {
     setBusy(true); setErr(null);
     try {
@@ -34,6 +56,24 @@ function PlaceSheet({ open, onClose, circleId, myPos, onSaved }: { open: boolean
   };
   return (
     <Sheet open={open} onClose={onClose} title="Add a place" tall>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 8, borderRadius: 16, backgroundColor: "#fff", borderWidth: 1.5, borderColor: q ? C.brand : C.line, paddingHorizontal: 12, marginBottom: 10 }}>
+        <Search size={18} color={C.soft} />
+        <Input accessibilityLabel="Search an address or place" value={q} onChangeText={setQ} placeholder="Search an address or place" returnKeyType="search" autoCorrect={false} style={{ flex: 1, minHeight: 48, fontSize: 16, color: C.ink }} />
+        {searching ? <Spinner /> : q ? <Press accessibilityLabel="Clear search" onPress={() => { setQ(""); setFound([]); }} style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: C.sunk, alignItems: "center", justifyContent: "center" }}><X size={14} color={C.ink} /></Press> : null}
+      </View>
+      {found.length ? (
+        <Card style={{ marginBottom: 10, borderRadius: 18 }}>
+          {found.map((f, i) => (
+            <Press key={f.id} onPress={() => choose(f)} scale={0.99} style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 14, paddingVertical: 11, borderTopWidth: i ? 1 : 0, borderColor: C.line }}>
+              <MapPin size={18} color={C.brand} />
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <T numberOfLines={1} style={{ fontSize: 15, fontWeight: "600" }}>{f.name}</T>
+                <T numberOfLines={1} style={{ fontSize: 13, color: C.soft }}>{f.address}</T>
+              </View>
+            </Press>
+          ))}
+        </Card>
+      ) : q.trim().length >= 2 && !searching ? <T style={{ marginBottom: 10, paddingHorizontal: 4, fontSize: 13, color: C.faint }}>No matches. Try a shorter name, or move the map.</T> : null}
       <View style={{ height: 260, borderRadius: 22, overflow: "hidden", backgroundColor: C.sunk }}>
         <MapView style={{ flex: 1 }} styleURL={STYLE} logoPosition={{ top: 8, left: 8 }} attributionPosition={{ top: 8, right: 8 }} scaleBarEnabled={false} compassEnabled={false} rotateEnabled={false} pitchEnabled={false} onCameraChanged={(e) => { const [lng, lat] = e.properties.center; setCenter({ lat, lng }); }}>
           <Camera ref={cam} defaultSettings={{ centerCoordinate: [center.lng, center.lat], zoomLevel: 15.5 }} />
@@ -52,7 +92,7 @@ function PlaceSheet({ open, onClose, circleId, myPos, onSaved }: { open: boolean
           </Press>
         ) : null}
       </View>
-      <T style={{ marginTop: 8, textAlign: "center", fontSize: 13, color: C.faint }}>Move the map to put the pin on the spot</T>
+      <T style={{ marginTop: 8, textAlign: "center", fontSize: 13, color: C.faint }}>Search above, or move the map to put the pin on the spot</T>
       <View style={{ marginTop: 16, flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
         {KINDS.map(({ k, label }) => <Chip key={k} on={kind === k} onPress={() => setKind(k)} label={`${PLACE_ICON[k]} ${label}`} />)}
       </View>

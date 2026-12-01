@@ -266,6 +266,17 @@ export function useAreaName(lat?: number | null, lng?: number | null) {
   }, [lat, lng]);
   return lat == null ? null : name;
 }
+export type Found = { id: string; name: string; address: string; lat: number; lng: number };
+/** Offices, schools, malls and street addresses, nearest first. */
+export async function searchPlaces(q: string, near?: { lat: number; lng: number } | null): Promise<Found[]> {
+  if (!MAPBOX || q.trim().length < 2) return [];
+  const url = `https://api.mapbox.com/search/searchbox/v1/forward?q=${encodeURIComponent(q.trim())}&limit=6&language=en${near ? `&proximity=${near.lng},${near.lat}` : ""}&access_token=${MAPBOX}`;
+  const d = await fetch(url).then((r) => r.json()).catch(() => null);
+  return ((d?.features ?? []) as { properties: { mapbox_id?: string; name?: string; place_formatted?: string; full_address?: string; coordinates?: { latitude: number; longitude: number } } }[])
+    .filter((f) => f.properties.coordinates)
+    .map((f, i) => ({ id: f.properties.mapbox_id ?? String(i), name: f.properties.name ?? "", address: f.properties.place_formatted ?? f.properties.full_address ?? "", lat: f.properties.coordinates!.latitude, lng: f.properties.coordinates!.longitude }));
+}
+
 export const staticMap = (lat: number, lng: number) =>
   MAPBOX ? `https://api.mapbox.com/styles/v1/mapbox/light-v11/static/pin-l+1d5a45(${lng},${lat})/${lng},${lat},14.5,0/640x260@2x?access_token=${MAPBOX}` : null;
 

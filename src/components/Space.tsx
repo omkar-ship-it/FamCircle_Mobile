@@ -3,7 +3,7 @@ import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
 import { LinearGradient } from "expo-linear-gradient";
 import * as Linking from "expo-linking";
-import { ArrowUp, Camera, ImagePlus, Link2, Lock, MessageCircle, Mic, MoreHorizontal, Paperclip, SmilePlus, Trash2, Users, X } from "lucide-react-native";
+import { ArrowUp, Camera, Check, ImagePlus, Link2, Lock, MessageCircle, Mic, MoreHorizontal, Paperclip, SmilePlus, Trash2, Users, X } from "lucide-react-native";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, View, type ScrollViewInstance, type TextInputInstance } from "react-native";
 import Animated, { Easing, FadeIn, FadeInDown, FadeOut, LinearTransition, ZoomIn, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withSpring, withTiming } from "react-native-reanimated";
@@ -105,8 +105,19 @@ function Composer({ open, onClose, circleId, onPosted, seedText = "", seedLocal 
   const [photo, setPhoto] = useState<string | null>(null);
   /** What's on screen while it uploads: the photo straight from the phone. */
   const [preview, setPreview] = useState<string | null>(seedLocal);
-  const [busy, setBusy] = useState<"photo" | "post" | null>(null);
+  const [busy, setBusy] = useState<"photo" | "voice" | "post" | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  /** A voice note to go with it (or inside the surprise). */
+  const [audio, setAudio] = useState<{ url: string; seconds: number; peaks: string } | null>(null);
+  const rec = useRecorder((m) => setErr(m));
+  const stopVoice = async () => {
+    const r = await rec.stop();
+    if (!r) { setErr("Too short. Hold on a little longer."); return; }
+    setBusy("voice"); setErr(null);
+    try { setAudio({ url: await upload(r.uri, "voice"), seconds: r.seconds, peaks: r.peaks }); feel.done(); }
+    catch (e) { setErr((e as Error).message); }
+    setBusy((b) => (b === "voice" ? null : b));
+  };
   const say = useToast();
   const people = useContext(People);
   const tag = useMentions(people, meId);
@@ -161,20 +172,20 @@ function Composer({ open, onClose, circleId, onPosted, seedText = "", seedLocal 
   const post = async () => {
     setBusy("post"); setErr(null);
     try {
-      await api(`/api/circles/${circleId}/posts`, { body: { kind: "moment", text, photoUrl: photo, link: link?.url ?? (linkText.trim() || null), mentions: tag.ids(text), audience: who, unlockAt: unlock?.toISOString() ?? null } });
+      await api(`/api/circles/${circleId}/posts`, { body: { kind: "moment", text, photoUrl: photo, audioUrl: audio?.url ?? null, audioSeconds: audio?.seconds ?? null, audioPeaks: audio?.peaks ?? null, link: link?.url ?? (linkText.trim() || null), mentions: tag.ids(text), audience: who, unlockAt: unlock?.toISOString() ?? null } });
       feel.done();
-      setText(""); setPhoto(null); setLinkText(""); setLink(null); setBusy(null); onClose(); onPosted();
+      setText(""); setPhoto(null); setAudio(null); setLinkText(""); setLink(null); setBusy(null); onClose(); onPosted();
       say(unlock ? `Surprise set. It opens ${opensAt(unlock.toISOString()).toLowerCase()} 🎁` : who ? `Shared with ${who.length === 1 ? first(others.find((m) => m.id === who[0])?.name) : `${who.length} people`}` : "Shared");
     } catch (e) { setErr((e as Error).message); setBusy(null); }
   };
-  const ready = Boolean((text.trim() || photo || linkText.trim()) && busy === null && !(showWhen && !unlock));
+  const ready = Boolean((text.trim() || photo || audio || linkText.trim()) && busy === null && !rec.recording && !(showWhen && !unlock));
   const surprise = Boolean(unlock) || showWhen;
 
   return (
     <Sheet open={open} onClose={onClose} title={surprise ? "Surprise drop 🎁" : "New post"} tall>
       {surprise && !unlock && (
         <LinearGradient colors={["#f6b07a", "#e08a9c"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: 16, paddingHorizontal: 16, paddingVertical: 12, marginBottom: 12 }}>
-          <T style={{ color: "#fff", fontSize: 14 }}>Put a note, a photo or a link in the box. It stays wrapped with a countdown, and opens by itself at the time you pick.</T>
+          <T style={{ color: "#fff", fontSize: 14 }}>Put a note, a voice message, a photo or a link in the box. It stays wrapped with a countdown, and opens by itself at the time you pick.</T>
         </LinearGradient>
       )}
       <View style={{ zIndex: 10 }}>
@@ -203,6 +214,22 @@ function Composer({ open, onClose, circleId, onPosted, seedText = "", seedLocal 
           <Press accessibilityLabel="Remove photo" onPress={() => { setPhoto(null); setPreview(null); }} style={{ position: "absolute", right: 10, top: 10, width: 32, height: 32, borderRadius: 16, backgroundColor: "rgba(0,0,0,.55)", alignItems: "center", justifyContent: "center" }}><X size={16} color="#fff" /></Press>
         </View>
       ) : null}
+      {rec.recording ? (
+        <Animated.View entering={FadeIn.duration(150)} style={{ marginTop: 10, flexDirection: "row", alignItems: "center", gap: 10, borderRadius: 20, backgroundColor: "#fff", borderWidth: StyleSheet.hairlineWidth, borderColor: C.line, paddingHorizontal: 12, paddingVertical: 8 }}>
+          <Press accessibilityLabel="Discard voice note" onPress={() => rec.cancel()} style={{ width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center", backgroundColor: C.sunk }}><Trash2 size={17} color={C.soft} /></Press>
+          <RecDot />
+          <T style={{ width: 40, fontSize: 15, fontWeight: "600" }}>{mmss(rec.seconds)}</T>
+          <LiveBars levels={rec.live} />
+          <Press accessibilityLabel="Done recording" onPress={stopVoice} style={{ width: 38, height: 38, borderRadius: 19, alignItems: "center", justifyContent: "center", backgroundColor: C.brand }}><Check size={18} color="#fff" /></Press>
+        </Animated.View>
+      ) : busy === "voice" ? (
+        <View style={{ marginTop: 10, flexDirection: "row", alignItems: "center", gap: 10, borderRadius: 20, backgroundColor: C.sunk, paddingHorizontal: 14, paddingVertical: 12 }}><Spinner /><T style={{ fontSize: 14, color: C.soft }}>Adding your voice note…</T></View>
+      ) : audio ? (
+        <View style={{ marginTop: 2 }}>
+          <VoiceNote src={audio.url} seconds={audio.seconds} peaks={audio.peaks} mine />
+          <Press onPress={() => setAudio(null)} style={{ marginTop: 6, alignSelf: "flex-end", flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 6 }}><X size={14} color={C.soft} /><T style={{ fontSize: 13, fontWeight: "600", color: C.soft }}>Remove voice note</T></Press>
+        </View>
+      ) : null}
       {showLink || linkText ? (
         <View style={{ marginTop: 8 }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8, borderRadius: 14, backgroundColor: "#fff", paddingHorizontal: 12, borderWidth: 1, borderColor: C.line }}>
@@ -217,6 +244,7 @@ function Composer({ open, onClose, circleId, onPosted, seedText = "", seedLocal 
       {/* What goes in, who sees it, and when */}
       <View style={{ marginTop: 12, flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
         <Chip onPress={pick} icon={busy === "photo" ? <Spinner /> : <ImagePlus size={16} color={C.brand} />} label={preview ? "Change photo" : "Photo"} />
+        <Chip on={Boolean(audio) || rec.recording} onPress={() => { if (rec.recording || busy === "voice") return; if (audio) { setAudio(null); } rec.start(); }} icon={<Mic size={16} color={audio || rec.recording ? "#fff" : C.brand} />} label={audio ? "Re-record" : rec.recording ? "Recording…" : "Voice"} />
         <Chip on={showLink || Boolean(linkText)} onPress={() => { if (showLink) { setShowLink(false); setLinkText(""); setLink(null); } else setShowLink(true); }} icon={<Link2 size={16} color={showLink || linkText ? "#fff" : C.ink} />} label="Link" />
         <Chip on={Boolean(who)} onPress={() => setShowWho(!showWho)} icon={who ? <Lock size={14} color="#fff" /> : <Users size={15} color={C.ink} />} label={who ? (who.length === 1 ? `Only ${first(others.find((m) => m.id === who[0])?.name)}` : `${who.length} people`) : "Everyone"} />
         {unlock ? (
