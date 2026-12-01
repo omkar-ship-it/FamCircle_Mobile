@@ -139,7 +139,7 @@ export const PLACE_ICON: Record<string, string> = { home: "🏠", school: "🎒"
  * A bottom sheet: slides up, drags down to close, sits above the keyboard.
  * It stays mounted through its closing slide, so closing feels as good as opening.
  */
-export function Sheet({ open, onClose, title, children, scroll = true, footer, tall }: { open: boolean; onClose: () => void; title?: string; children: ReactNode; scroll?: boolean; footer?: ReactNode; tall?: boolean }) {
+export function Sheet({ open, onClose, title, children, scroll = true, footer, tall, scrollLocked = false }: { open: boolean; onClose: () => void; title?: string; children: ReactNode; scroll?: boolean; footer?: ReactNode; tall?: boolean; scrollLocked?: boolean }) {
   const [shown, setShown] = useState(open);
   const insets = useSafeAreaInsets();
   const kb = useKeyboard();
@@ -195,7 +195,7 @@ export function Sheet({ open, onClose, title, children, scroll = true, footer, t
               </View>
             </GestureDetector>
             {scroll ? (
-              <ScrollView keyboardShouldPersistTaps="handled" style={{ flexShrink: 1 }} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 8, paddingBottom: 16 }}>{children}</ScrollView>
+              <ScrollView keyboardShouldPersistTaps="handled" scrollEnabled={!scrollLocked} style={{ flexShrink: 1 }} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 8, paddingBottom: 16 }}>{children}</ScrollView>
             ) : (
               <View style={{ paddingHorizontal: 20, paddingTop: 8, flexShrink: 1 }}>{children}</View>
             )}

@@ -10,11 +10,13 @@ import { api, searchPlaces, useNow, type CircleState, type CircleSummary, type F
 import { feel } from "../lib/feel";
 import type { Pos } from "../lib/location";
 import { STYLE, ring } from "../lib/mapbox";
-import { C } from "../lib/theme";
+import { C, shadow } from "../lib/theme";
 import { Avatar, Button, Card, Chip, Field, Input, Label, PLACE_ICON, Press, Sheet, Spinner, T, Toggle, useToast } from "./ui";
 
 const KINDS: { k: PlaceKind; label: string }[] = [{ k: "home", label: "Home" }, { k: "school", label: "School" }, { k: "work", label: "Work" }, { k: "gym", label: "Gym" }, { k: "other", label: "Other" }];
-const SIZES = [100, 150, 250, 400, 600];
+const SIZES = [20, 50, 100, 150, 250, 400, 600];
+/** Close enough to see the whole ring with a little room around it. */
+const zoomFor = (r: number) => Math.max(13.5, Math.min(19, 16.3 - Math.log2(r / 100)));
 const SITE = "https://www.famcircle.in";
 
 function PlaceSheet({ open, onClose, circleId, myPos, onSaved }: { open: boolean; onClose: () => void; circleId: string; myPos: Pos | null; onSaved: () => void }) {
@@ -25,6 +27,7 @@ function PlaceSheet({ open, onClose, circleId, myPos, onSaved }: { open: boolean
   const [radius, setRadius] = useState(150);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [dragging, setDragging] = useState(false);
   const say = useToast();
   // Search: find the office or school by name instead of dragging the map across town.
   const [q, setQ] = useState("");
@@ -43,7 +46,7 @@ function PlaceSheet({ open, onClose, circleId, myPos, onSaved }: { open: boolean
     Keyboard.dismiss();
     feel.tap();
     setCenter({ lat: f.lat, lng: f.lng });
-    cam.current?.setCamera({ centerCoordinate: [f.lng, f.lat], zoomLevel: 16.5, animationDuration: 800 });
+    cam.current?.setCamera({ centerCoordinate: [f.lng, f.lat], zoomLevel: zoomFor(radius), animationDuration: 800 });
     if (!name.trim()) setName(f.name);
     setQ(""); setFound([]);
   };
@@ -55,7 +58,7 @@ function PlaceSheet({ open, onClose, circleId, myPos, onSaved }: { open: boolean
     } catch (e) { setErr((e as Error).message); setBusy(false); }
   };
   return (
-    <Sheet open={open} onClose={onClose} title="Add a place" tall>
+    <Sheet open={open} onClose={onClose} title="Add a place" tall scrollLocked={dragging}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8, borderRadius: 16, backgroundColor: "#fff", borderWidth: 1.5, borderColor: q ? C.brand : C.line, paddingHorizontal: 12, marginBottom: 10 }}>
         <Search size={18} color={C.soft} />
         <Input accessibilityLabel="Search an address or place" value={q} onChangeText={setQ} placeholder="Search an address or place" returnKeyType="search" autoCorrect={false} style={{ flex: 1, minHeight: 48, fontSize: 16, color: C.ink }} />
@@ -74,33 +77,44 @@ function PlaceSheet({ open, onClose, circleId, myPos, onSaved }: { open: boolean
           ))}
         </Card>
       ) : q.trim().length >= 2 && !searching ? <T style={{ marginBottom: 10, paddingHorizontal: 4, fontSize: 13, color: C.faint }}>No matches. Try a shorter name, or move the map.</T> : null}
-      <View style={{ height: 260, borderRadius: 22, overflow: "hidden", backgroundColor: C.sunk }}>
-        <MapView style={{ flex: 1 }} styleURL={STYLE} logoPosition={{ top: 8, left: 8 }} attributionPosition={{ top: 8, right: 8 }} scaleBarEnabled={false} compassEnabled={false} rotateEnabled={false} pitchEnabled={false} onCameraChanged={(e) => { const [lng, lat] = e.properties.center; setCenter({ lat, lng }); }}>
-          <Camera ref={cam} defaultSettings={{ centerCoordinate: [center.lng, center.lat], zoomLevel: 15.5 }} />
+      {/* While a finger is on the map, the sheet holds still: the drag moves the map, not the page. */}
+      <View onTouchStart={() => setDragging(true)} onTouchEnd={() => setDragging(false)} onTouchCancel={() => setDragging(false)} style={{ height: 300, borderRadius: 22, overflow: "hidden", backgroundColor: C.sunk }}>
+        <MapView
+          style={{ flex: 1 }} styleURL={STYLE} logoPosition={{ top: 8, left: 8 }} attributionPosition={{ top: 8, right: 8 }} scaleBarEnabled={false} compassEnabled={false} rotateEnabled={false} pitchEnabled={false}
+          onCameraChanged={(e) => { const [lng, lat] = e.properties.center; setCenter({ lat, lng }); }}
+          // Tap a spot and the pin goes there.
+          onPress={(f) => { const [lng, lat] = (f.geometry as GeoJSON.Point).coordinates; feel.tap(); cam.current?.setCamera({ centerCoordinate: [lng, lat], animationDuration: 350 }); }}
+        >
+          <Camera ref={cam} defaultSettings={{ centerCoordinate: [center.lng, center.lat], zoomLevel: zoomFor(150) }} />
           <ShapeSource id="pick" shape={{ type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [ring(center.lat, center.lng, radius)] } }}>
             <FillLayer id="pick-fill" style={{ fillColor: "#1d5a45", fillOpacity: 0.12 }} />
             <LineLayer id="pick-line" style={{ lineColor: "#1d5a45", lineWidth: 2 }} />
           </ShapeSource>
         </MapView>
-        <View pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, alignItems: "center", justifyContent: "center" }}>
-          <T style={{ fontSize: 30, marginBottom: 36 }}>{PLACE_ICON[kind]}</T>
-          <View style={{ position: "absolute", width: 10, height: 10, borderRadius: 5, backgroundColor: C.brand, borderWidth: 2, borderColor: "#fff" }} />
+        {/* The pin: its tip is the exact centre of the map and of the ring. */}
+        <View pointerEvents="none" style={{ position: "absolute", left: "50%", top: "50%", width: 0, height: 0 }}>
+          <View style={[{ position: "absolute", left: -20, top: -58, width: 40, height: 40, borderRadius: 20, backgroundColor: "#fff", alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: C.brand }, shadow(4, 10, 0.25)]}>
+            <T allowFontScaling={false} style={{ fontSize: 20 }}>{PLACE_ICON[kind]}</T>
+          </View>
+          <View style={{ position: "absolute", left: -1.5, top: -19, width: 3, height: 14, backgroundColor: C.brand, borderRadius: 2 }} />
+          <View style={{ position: "absolute", left: -6, top: -6, width: 12, height: 12, borderRadius: 6, backgroundColor: C.brand, borderWidth: 2.5, borderColor: "#fff" }} />
         </View>
         {myPos ? (
-          <Press onPress={() => cam.current?.setCamera({ centerCoordinate: [myPos.lng, myPos.lat], zoomLevel: 16, animationDuration: 600 })} style={{ position: "absolute", right: 12, bottom: 12, flexDirection: "row", alignItems: "center", gap: 6, borderRadius: 999, backgroundColor: "#fff", paddingHorizontal: 14, paddingVertical: 8 }}>
+          <Press onPress={() => cam.current?.setCamera({ centerCoordinate: [myPos.lng, myPos.lat], zoomLevel: zoomFor(radius), animationDuration: 600 })} style={{ position: "absolute", right: 12, bottom: 12, flexDirection: "row", alignItems: "center", gap: 6, borderRadius: 999, backgroundColor: "#fff", paddingHorizontal: 14, paddingVertical: 8 }}>
             <LocateFixed size={16} color={C.ink} /><T style={{ fontSize: 14, fontWeight: "600" }}>Where I am</T>
           </Press>
         ) : null}
       </View>
-      <T style={{ marginTop: 8, textAlign: "center", fontSize: 13, color: C.faint }}>Search above, or move the map to put the pin on the spot</T>
+      <T style={{ marginTop: 8, textAlign: "center", fontSize: 13, color: C.faint }}>Search, drag the map or tap a spot. The pin stays at the centre.</T>
       <View style={{ marginTop: 16, flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
         {KINDS.map(({ k, label }) => <Chip key={k} on={kind === k} onPress={() => setKind(k)} label={`${PLACE_ICON[k]} ${label}`} />)}
       </View>
       <Field accessibilityLabel="Place name" style={{ marginTop: 12 }} placeholder={`Name (e.g. ${kind === "school" ? "Riya's school" : kind === "work" ? "Office" : kind === "home" ? "Home" : "Grandma's"})`} value={name} maxLength={40} onChangeText={setName} />
       <T style={{ marginTop: 16, fontSize: 14, fontWeight: "500" }}>How big</T>
-      <View style={{ marginTop: 8, flexDirection: "row", gap: 6 }}>
-        {SIZES.map((s) => <Chip key={s} on={radius === s} onPress={() => setRadius(s)} label={`${s} m`} style={{ flex: 1, justifyContent: "center", paddingHorizontal: 4 }} />)}
+      <View style={{ marginTop: 8, flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+        {SIZES.map((s) => <Chip key={s} on={radius === s} onPress={() => { setRadius(s); cam.current?.setCamera({ zoomLevel: zoomFor(s), animationDuration: 400 }); }} label={`${s} m`} style={{ minWidth: 64, justifyContent: "center", paddingHorizontal: 10 }} />)}
       </View>
+      <T style={{ marginTop: 6, paddingHorizontal: 2, fontSize: 12, color: C.faint }}>{radius <= 50 ? "Small places work best when the phone has a clear view of the sky." : "Arrivals count anywhere inside the ring."}</T>
       {err ? <T style={{ marginTop: 8, fontSize: 14, color: C.sos }}>{err}</T> : null}
       <Button title="Save place" busy={busy} onPress={save} style={{ marginTop: 16 }} />
       <T style={{ marginTop: 12, textAlign: "center", fontSize: 13, color: C.faint }}>Everyone in the circle sees arrivals and departures here.</T>
