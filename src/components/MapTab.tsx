@@ -79,7 +79,6 @@ function MemberRow({ m, meId, onPick, now, sos, onBuzz, onLove }: { m: Member; m
   const me = m.id === meId;
   const [sent, setSent] = useState(false);
   const [holding, setHolding] = useState(false);
-  const low = m.location?.battery != null && m.location.battery < 20 && !m.location.charging;
   return (
     <View style={{ flexDirection: "row", alignItems: "center", borderRadius: 16, backgroundColor: holding ? C.loveSoft : "transparent" }}>
       <Pressable
@@ -101,9 +100,9 @@ function MemberRow({ m, meId, onPick, now, sos, onBuzz, onLove }: { m: Member; m
             <T numberOfLines={1} style={{ flexShrink: 1, fontSize: 13, color: sos ? C.sos : w.tone === "brand" ? C.brand : w.tone === "soft" ? C.faint : C.soft, fontWeight: sos || w.tone === "brand" ? "600" : "400" }}>
               {sos ? "Needs help" : w.line.replace(/ · since .*/, "")}{!sos && w.when && w.when !== "now" ? <T style={{ fontSize: 13, color: C.faint, fontWeight: "400" }}>{` · ${w.when}`}</T> : null}
             </T>
-            {low ? <Battery level={m.location!.battery} charging={false} /> : null}
           </View>
         </View>
+        {m.location?.battery != null ? <Battery level={m.location.battery} charging={m.location.charging} /> : null}
       </Pressable>
       {!me ? <Press accessibilityLabel={`Send love to ${m.name}`} onPress={() => onLove(m)} style={{ marginRight: 2, width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" }}><Heart size={19} color="rgba(226,48,79,.65)" /></Press> : null}
     </View>
