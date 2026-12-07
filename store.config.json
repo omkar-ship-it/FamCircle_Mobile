@@ -1,29 +1,8 @@
 {
   "configVersion": 0,
   "apple": {
+    "version": "1.0.0",
     "copyright": "2026 FamCircle",
-    "primaryCategory": "LIFESTYLE",
-    "secondaryCategory": "SOCIAL_NETWORKING",
-    "advisory": {
-      "alcoholTobaccoOrDrugUseOrReferences": "NONE",
-      "contests": "NONE",
-      "gamblingSimulated": "NONE",
-      "horrorOrFearThemes": "NONE",
-      "matureOrSuggestiveThemes": "NONE",
-      "medicalOrTreatmentInformation": "NONE",
-      "profanityOrCrudeHumor": "NONE",
-      "sexualContentGraphicAndNudity": "NONE",
-      "sexualContentOrNudity": "NONE",
-      "violenceCartoonOrFantasy": "NONE",
-      "violenceRealistic": "NONE",
-      "violenceRealisticProlongedGraphicOrSadistic": "NONE",
-      "gambling": false,
-      "unrestrictedWebAccess": false,
-      "kidsAgeBand": null,
-      "ageRatingOverride": "NONE",
-      "koreaAgeRatingOverride": "NONE",
-      "lootBox": false
-    },
     "info": {
       "en-US": {
         "title": "FamCircle Family",
@@ -57,6 +36,10 @@
       "demoPassword": "REPLACE_REVIEW_CODE",
       "demoRequired": true,
       "notes": "FamCircle signs in with a mobile number and a one-time SMS code. For review, enter the number 6000000001 on the sign-in screen and the code given as the password; no SMS is sent for this number.\n\nThe demo account already has a circle (\"Review Family\") with a saved place and a welcome post. The map, Space (posts, photos, voice notes), Calendar and SOS all work with one person; to see two people, invite a second device with the link or QR code on the Circle tab.\n\nBackground location: FamCircle is a family safety app. While location sharing is on, it shares the user's position with their family circle in the background so that arrivals and departures at saved places (e.g. Home, School) are announced automatically, even when the app is closed. Users see a clear explanation before we ask for \"Always\" permission, can choose \"Only while the app is open\", and can pause or turn off sharing per circle at any time.\n\nUser content: circles are private and invite-only. Any post can be reported from its ••• menu (it is hidden for the reporter and the circle's admins are notified); admins can delete any post and remove members; any user can leave a circle. Account deletion: You (tap your photo) → Delete account."
-    }
+    },
+    "categories": [
+      "LIFESTYLE",
+      "SOCIAL_NETWORKING"
+    ]
   }
 }
