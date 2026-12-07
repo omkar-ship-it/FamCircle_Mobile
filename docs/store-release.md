@@ -16,7 +16,7 @@ Everything to paste into App Store Connect and Google Play Console. The App Stor
 
 - Phone: `6000000001`
 - Code: set as `REVIEW_CODE` in Vercel production settings; never texted.
-- Demo family to join: invite code `REVU26` ("The Sharma Family": Priya, Arjun and Meera in Cupertino; places, posts, replies and plans; valid until 31 Dec 2027). The demo people use 6000000002-4 and can't sign in.
+- Demo family to join: invite code `REVU26` ("The Sharma Family": Priya, Arjun and Meera in Hyderabad; places, posts, replies and plans; valid until 31 Dec 2027). The demo people use 6000000002-4 and can't sign in.
 - Paste the review notes from `store.config.json → apple.review.notes` into Play's "App access" section as well.
 
 ## Google Play listing
