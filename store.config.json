@@ -1,0 +1,50 @@
+{
+  "configVersion": 0,
+  "apple": {
+    "copyright": "2026 FamCircle",
+    "primaryCategory": "LIFESTYLE",
+    "secondaryCategory": "SOCIAL_NETWORKING",
+    "advisory": {
+      "alcoholTobaccoOrDrugUseOrReferences": "NONE",
+      "contests": "NONE",
+      "gamblingSimulated": "NONE",
+      "horrorOrFearThemes": "NONE",
+      "matureOrSuggestiveThemes": "NONE",
+      "medicalOrTreatmentInformation": "NONE",
+      "profanityOrCrudeHumor": "NONE",
+      "sexualContentGraphicAndNudity": "NONE",
+      "sexualContentOrNudity": "NONE",
+      "violenceCartoonOrFantasy": "NONE",
+      "violenceRealistic": "NONE",
+      "violenceRealisticProlongedGraphicOrSadistic": "NONE",
+      "gambling": false,
+      "unrestrictedWebAccess": false,
+      "kidsAgeBand": null,
+      "ageRatingOverride": "NONE",
+      "koreaAgeRatingOverride": "NONE",
+      "lootBox": false
+    },
+    "info": {
+      "en-US": {
+        "title": "FamCircle Family",
+        "subtitle": "Family location and moments",
+        "description": "FamCircle keeps your family close. See that everyone got home, and share the little moments of the day, in one calm, private space just for your family.\n\nKNOW EVERYONE GOT THERE\n• A live family map, with battery level next to each person\n• Places like Home, School and Office: get told when someone arrives or leaves\n• Check in with one tap: \"Reached safely\"\n• SOS sends your location to your whole family at once\n\nA SPACE FOR YOUR FAMILY\n• Share photos, voice notes, links and little updates\n• React and reply, and tag someone with @\n• Surprise drops: a note, photo or voice message that stays wrapped until the moment you choose\n• Thinking of you: send a gentle buzz to someone's phone\n\nPLAN TOGETHER\n• A shared family calendar for birthdays, trips and school days\n• Reminders so nobody forgets\n\nPRIVATE BY DESIGN\n• Only the people in your circle see what you share\n• Pause location sharing for an hour, until morning, or turn it off any time\n• No ads. We never sell your data.\n• Delete your account and everything in it from the app at any time\n\nFamCircle uses your location in the background, only while sharing is on, so your family can see you arrived safely even when the app is closed.",
+        "keywords": ["family", "location", "locator", "safety", "kids", "parents", "map", "sos", "check in", "family circle", "share"],
+        "releaseNotes": "The first release of FamCircle on the App Store.",
+        "privacyPolicyUrl": "https://www.famcircle.in/privacy",
+        "supportUrl": "https://www.famcircle.in/support",
+        "marketingUrl": "https://www.famcircle.in"
+      }
+    },
+    "review": {
+      "firstName": "REPLACE_FIRST_NAME",
+      "lastName": "REPLACE_LAST_NAME",
+      "email": "REPLACE_REVIEW_CONTACT_EMAIL",
+      "phone": "REPLACE_REVIEW_CONTACT_PHONE",
+      "demoUsername": "6000000001",
+      "demoPassword": "REPLACE_REVIEW_CODE",
+      "demoRequired": true,
+      "notes": "FamCircle signs in with a mobile number and a one-time SMS code. For review, enter the number 6000000001 on the sign-in screen and the code given as the password; no SMS is sent for this number.\n\nAfter signing in, create a circle (any name). To see the family features, invite a second device with the link or QR code on the Circle tab, or explore on your own: the map, Space (posts, photos, voice notes), Calendar and SOS all work with one person.\n\nBackground location: FamCircle is a family safety app. While location sharing is on, it shares the user's position with their family circle in the background so that arrivals and departures at saved places (e.g. Home, School) are announced automatically, even when the app is closed. Users see a clear explanation before we ask for \"Always\" permission, can choose \"Only while the app is open\", and can pause or turn off sharing per circle at any time.\n\nUser content: circles are private and invite-only. Any post can be reported from its ••• menu (it is hidden for the reporter and the circle's admins are notified); admins can delete any post and remove members; any user can leave a circle. Account deletion: You (tap your photo) → Delete account."
+    }
+  }
+}
