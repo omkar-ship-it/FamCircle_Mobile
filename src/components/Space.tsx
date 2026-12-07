@@ -25,6 +25,8 @@ const ACTIVITY = new Set<Post["kind"]>(["arrived", "left", "joined", "sos"]);
 type Feed = { posts: Post[]; prompt: string };
 /** The circle, for @-tags: who can be tagged, and whose names light up in text. */
 const People = createContext<Member[]>([]);
+/** Whether you run this circle, and how to report a post: for the ••• menu on every post. */
+const Mod = createContext<{ admin: boolean; report: (p: Post) => void }>({ admin: false, report: () => {} });
 
 /* ------------------------------------------------------------------ photos */
 
@@ -382,9 +384,12 @@ function Body({ p, me, clamp }: { p: Post; me: Person; clamp: boolean }) {
 /** Who and when, in two quiet lines. */
 function Header({ p, me, onDelete }: { p: Post; me: Person; onDelete?: () => void }) {
   const aud = audienceLabel(p, me.id, useContext(People));
+  const { admin, report } = useContext(Mod);
   const [menu, setMenu] = useState(false);
-  const [sure, setSure] = useState(false);
+  const [sure, setSure] = useState<"delete" | "report" | null>(null);
   const mine = p.author.id === me.id;
+  const canDelete = Boolean(onDelete) && (mine || admin);
+  const canReport = !mine && Boolean(onDelete) && !p.id.startsWith("tmp-");
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 11, zIndex: 5 }}>
       <Avatar p={p.author} size={38} />
@@ -395,14 +400,21 @@ function Header({ p, me, onDelete }: { p: Post; me: Person; onDelete?: () => voi
           {aud ? <View style={{ flexDirection: "row", alignItems: "center", gap: 3 }}><Lock size={10} color={C.faint} /><T numberOfLines={1} style={{ fontSize: 12, color: C.faint }}>{aud}</T></View> : null}
         </View>
       </View>
-      {mine && onDelete ? (
+      {canDelete || canReport ? (
         <View>
-          <Press accessibilityLabel="More" onPress={() => { setMenu(!menu); setSure(false); }} style={{ width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center", marginRight: -6 }}><MoreHorizontal size={19} color={C.faint} /></Press>
+          <Press accessibilityLabel="More" onPress={() => { setMenu(!menu); setSure(null); }} style={{ width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center", marginRight: -6 }}><MoreHorizontal size={19} color={C.faint} /></Press>
           {menu ? (
-            <Animated.View entering={ZoomIn.duration(150)} style={[{ position: "absolute", right: 0, top: 38, width: 190, borderRadius: 14, backgroundColor: "#fff", borderWidth: StyleSheet.hairlineWidth, borderColor: C.line }, shadow(12, 32, 0.18)]}>
-              <Press onPress={() => { if (sure) { setMenu(false); onDelete(); } else { feel.warn(); setSure(true); } }} style={{ paddingHorizontal: 16, paddingVertical: 13 }}>
-                <T style={{ fontSize: 15, fontWeight: "500", color: C.sos }}>{sure ? "Tap again to delete" : "Delete post"}</T>
-              </Press>
+            <Animated.View entering={ZoomIn.duration(150)} style={[{ position: "absolute", right: 0, top: 38, width: 210, borderRadius: 14, backgroundColor: "#fff", borderWidth: StyleSheet.hairlineWidth, borderColor: C.line }, shadow(12, 32, 0.18)]}>
+              {canReport ? (
+                <Press onPress={() => { if (sure === "report") { setMenu(false); report(p); } else { feel.warn(); setSure("report"); } }} style={{ paddingHorizontal: 16, paddingVertical: 13 }}>
+                  <T style={{ fontSize: 15, fontWeight: "500", color: C.ink }}>{sure === "report" ? "Tap again to report" : "Report post"}</T>
+                </Press>
+              ) : null}
+              {canDelete ? (
+                <Press onPress={() => { if (sure === "delete") { setMenu(false); onDelete!(); } else { feel.warn(); setSure("delete"); } }} style={{ paddingHorizontal: 16, paddingVertical: 13, borderTopWidth: canReport ? StyleSheet.hairlineWidth : 0, borderTopColor: C.line }}>
+                  <T style={{ fontSize: 15, fontWeight: "500", color: C.sos }}>{sure === "delete" ? "Tap again to delete" : mine ? "Delete post" : "Delete for everyone"}</T>
+                </Press>
+              ) : null}
             </Animated.View>
           ) : null}
         </View>
@@ -786,6 +798,15 @@ export function Space({ state, me, refreshKey, bell, focusPost, onFocused, onChe
     await api(`/api/posts/${p.id}`, { method: "DELETE" }).then(() => say("Deleted")).catch(() => { local.current.gone.delete(p.id); say("Couldn't delete"); refresh(); });
   }, [edit, refresh, say]);
 
+  /** Reporting hides it for you at once; the circle's admins are told. */
+  const report = useCallback(async (p: Post) => {
+    local.current.gone.set(p.id, Date.now() + 30_000);
+    edit(p.id, () => null);
+    setOpen(null);
+    await api(`/api/posts/${p.id}/report`, { body: {} }).then(() => say("Reported. You won't see it again.")).catch(() => { local.current.gone.delete(p.id); say("Couldn't report"); refresh(); });
+  }, [edit, refresh, say]);
+  const mod = useMemo(() => ({ admin: state.role === "admin", report }), [state.role, report]);
+
   const tag = useMentions(state.members, me.id);
   /** Text-only updates go straight out from the bar, like a message. */
   const quick = async () => {
@@ -877,6 +898,7 @@ export function Space({ state, me, refreshKey, bell, focusPost, onFocused, onChe
 
   return (
     <People.Provider value={state.members}>
+    <Mod.Provider value={mod}>
       <View style={{ flex: 1, paddingBottom: kb }}>
         <View style={{ paddingTop: Math.max(insets.top, 14) + 4, paddingHorizontal: 20, paddingBottom: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: C.line, flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: C.bg }}>
           <View style={{ flex: 1 }}>
@@ -974,6 +996,7 @@ export function Space({ state, me, refreshKey, bell, focusPost, onFocused, onChe
       <Reveal p={revealId ? posts.find((x) => x.id === revealId) ?? null : null} me={me} onClose={() => { if (revealId) markRevealed(revealId); setRevealId(null); }} onReact={(e) => { const x = posts.find((y) => y.id === revealId); if (x) react(x, e); }} onReply={() => { const id = revealId; if (id) { markRevealed(id); setRevealId(null); setTimeout(() => setOpen(id), 350); } }} />
       <Thread p={opened} me={me} onClose={() => setOpen(null)} onReact={(e) => opened && react(opened, e)} onReply={(t, ids) => (opened ? reply(opened, t, ids) : Promise.resolve())} onDelete={() => opened && remove(opened)} />
       <Composer key={compose.n} meId={me.id} open={composing} onClose={() => setComposing(false)} circleId={state.circle.id} seedText={compose.text} seedLocal={compose.local ?? null} start={compose.start ?? null} seedUnlock={compose.unlock ?? null} onPosted={() => { refresh(); toTop(); }} />
+    </Mod.Provider>
     </People.Provider>
   );
 }

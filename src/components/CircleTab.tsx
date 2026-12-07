@@ -175,6 +175,7 @@ export function CircleTab({ state, meId, circles, myPos, onRefresh, onSwitch, on
   const [rename, setRename] = useState(false);
   const [name, setName] = useState(state.circle.name);
   const [leaving, setLeaving] = useState(false);
+  const [removing, setRemoving] = useState<string | null>(null);
   const me = state.members.find((m) => m.id === meId);
   const admin = state.role === "admin";
 
@@ -184,6 +185,11 @@ export function CircleTab({ state, meId, circles, myPos, onRefresh, onSwitch, on
   };
   const removePlace = async (id: string) => { await api(`/api/places/${id}`, { method: "DELETE" }).catch(() => {}); onRefresh(); };
   const saveName = async () => { await api(`/api/circles/${state.circle.id}`, { method: "PATCH", body: { name } }).catch(() => {}); setRename(false); onRefresh(); };
+  const removeMember = async (id: string, who: string) => {
+    setRemoving(null);
+    await api(`/api/circles/${state.circle.id}/members/${id}`, { method: "DELETE" }).then(() => { feel.done(); say(`${who} is no longer in ${state.circle.name}`); }).catch((e) => say(e.message));
+    onRefresh();
+  };
   const leave = async () => { await api(`/api/circles/${state.circle.id}/me`, { method: "DELETE" }).catch(() => {}); say(`You left ${state.circle.name}`); onLeft(); };
 
   return (
@@ -216,7 +222,17 @@ export function CircleTab({ state, meId, circles, myPos, onRefresh, onSwitch, on
                 <T numberOfLines={1} style={{ fontSize: 16, fontWeight: "600" }}>{m.id === meId ? `${m.name} (you)` : m.name}</T>
                 <T style={{ fontSize: 13, color: C.soft }}>{m.role === "admin" ? "Admin · " : ""}{m.paused ? "Paused" : m.sharing ? (m.location ? "Sharing location" : "Not on the map yet") : "Not sharing"}</T>
               </View>
-              <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: m.sharing && m.location ? C.brand : C.line }} />
+              {removing === m.id ? (
+                <View style={{ flexDirection: "row", gap: 6 }}>
+                  <Button kind="ghost" title="Keep" onPress={() => setRemoving(null)} style={{ minHeight: 36, paddingHorizontal: 12 }} textStyle={{ fontSize: 14 }} />
+                  <Button title="Remove" onPress={() => removeMember(m.id, m.name.split(" ")[0])} style={{ minHeight: 36, paddingHorizontal: 12, backgroundColor: C.sos }} textStyle={{ fontSize: 14 }} />
+                </View>
+              ) : (
+                <>
+                  <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: m.sharing && m.location ? C.brand : C.line }} />
+                  {admin && m.id !== meId ? <Press accessibilityLabel={`Remove ${m.name} from the circle`} onPress={() => { feel.warn(); setRemoving(m.id); }} style={{ width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center", marginRight: -6 }}><X size={17} color={C.faint} /></Press> : null}
+                </>
+              )}
             </Row>
           ))}
         </Card>

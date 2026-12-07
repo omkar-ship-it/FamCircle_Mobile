@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppState, Pressable, View } from "react-native";
 import Animated, { Easing, FadeIn, FadeOut, SlideInUp, SlideOutUp, ZoomIn, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ago, api, first, prefetch, query, upload, useAreaName, usePoll, type CircleState, type CircleSummary, type Me, type Member, type Notice, type Person } from "../lib/api";
+import { API, ago, api, first, prefetch, query, upload, useAreaName, usePoll, type CircleState, type CircleSummary, type Me, type Member, type Notice, type Person } from "../lib/api";
 import { feel } from "../lib/feel";
 import { useKeyboard } from "../lib/keyboard";
 import { backgroundState, enableBackground, stopBackground, useSharing, type Pos } from "../lib/location";
@@ -89,12 +89,14 @@ function CheckinSheet({ open, onClose, circleId, now, state, onDone }: { open: b
 
 /* ------------------------------------------------------------------ you */
 
-function MeSheet({ open, onClose, me, reload, sharing, onSignOut, onBackground }: { open: boolean; onClose: () => void; me: Me; reload: () => void; sharing: string; onSignOut: () => void; onBackground: () => void }) {
+function MeSheet({ open, onClose, me, reload, sharing, onSignOut, onDeleteAccount, onBackground }: { open: boolean; onClose: () => void; me: Me; reload: () => void; sharing: string; onSignOut: () => void; onDeleteAccount: () => Promise<void>; onBackground: () => void }) {
   const say = useToast();
   const [name, setName] = useState(me.name ?? "");
   const [push, setPush] = useState<PushState>("off");
   const [bg, setBg] = useState<"on" | "off" | "denied">("off");
   const [busy, setBusy] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [gone, setGone] = useState(false);
   useEffect(() => { if (open) { pushState().then(setPush); backgroundState().then(setBg); } }, [open]);
   const paused = me.pausedUntil && new Date(me.pausedUntil) > new Date();
   const patch = async (b: Record<string, unknown>, msg?: string) => { await api("/api/me", { method: "PATCH", body: b }).catch(() => {}); reload(); if (msg) say(msg); };
@@ -169,6 +171,26 @@ function MeSheet({ open, onClose, me, reload, sharing, onSignOut, onBackground }
       </Card>
 
       <Button kind="ghost" title="Sign out" icon={<LogOut size={18} color={C.sos} />} textStyle={{ color: C.sos }} onPress={onSignOut} style={{ marginTop: 24 }} />
+
+      {deleting ? (
+        <Animated.View entering={FadeIn.duration(200)} style={{ marginTop: 16, borderRadius: 22, backgroundColor: C.sosSoft, padding: 16 }}>
+          <T style={{ fontSize: 16, fontWeight: "600" }}>Delete your account?</T>
+          <T style={{ marginTop: 4, fontSize: 14, color: C.soft }}>Your profile, location, posts, photos, voice notes, replies and plans are deleted for good. Your circles carry on without you. This can&apos;t be undone.</T>
+          <View style={{ marginTop: 12, flexDirection: "row", gap: 8 }}>
+            <Button kind="ghost" title="Keep it" onPress={() => setDeleting(false)} style={{ flex: 1, backgroundColor: "#fff" }} textStyle={{ fontSize: 15 }} />
+            <Button title="Delete forever" busy={gone} onPress={async () => { setGone(true); await onDeleteAccount().catch((e) => { setGone(false); say(e.message); }); }} style={{ flex: 1, backgroundColor: C.sos }} textStyle={{ fontSize: 15 }} />
+          </View>
+        </Animated.View>
+      ) : (
+        <Press onPress={() => { feel.warn(); setDeleting(true); }} style={{ marginTop: 8, paddingVertical: 12, alignItems: "center" }}>
+          <T style={{ fontSize: 14.5, fontWeight: "500", color: C.soft }}>Delete account</T>
+        </Press>
+      )}
+      <View style={{ marginTop: 6, flexDirection: "row", justifyContent: "center", gap: 18 }}>
+        {[["Privacy", "privacy"], ["Terms", "terms"], ["Help", "support"]].map(([t, path]) => (
+          <Press key={path} onPress={() => Linking.openURL(`${API}/${path}`)}><T style={{ fontSize: 13.5, color: C.faint }}>{t}</T></Press>
+        ))}
+      </View>
     </Sheet>
   );
 }
@@ -300,7 +322,7 @@ function BackgroundNotice({ onAsk }: { onAsk: () => void }) {
 
 /* ------------------------------------------------------------------ the app */
 
-export function Main({ me, circles, reload, onAddCircle, onSignOut }: { me: Me; circles: CircleSummary[]; reload: () => void; onAddCircle: () => void; onSignOut: () => void }) {
+export function Main({ me, circles, reload, onAddCircle, onSignOut, onDeleteAccount }: { me: Me; circles: CircleSummary[]; reload: () => void; onAddCircle: () => void; onSignOut: () => void; onDeleteAccount: () => Promise<void> }) {
   const say = useToast();
   const insets = useSafeAreaInsets();
   // While typing, the tabs step aside so the text box can sit right on the keyboard.
@@ -507,7 +529,7 @@ export function Main({ me, circles, reload, onAddCircle, onSignOut }: { me: Me; 
       {inbox.ui}
       <BuzzOverlay from={buzzFrom?.person ?? null} emoji={buzzFrom?.emoji} text={buzzFrom?.text} onClose={() => setBuzzFrom(null)} onBack={() => buzzFrom && buzz(buzzFrom.person, buzzFrom.circleId ?? current.id, buzzFrom.emoji)} onNote={() => buzzFrom && setTimeout(() => setLoveTo({ person: buzzFrom.person, circleId: buzzFrom.circleId ?? current.id }), 350)} />
       <LoveSheet to={loveTo?.person ?? null} onClose={() => setLoveTo(null)} onSend={(emoji, text) => { feel.heartbeat(); if (loveTo) buzz(loveTo.person, loveTo.circleId, emoji, text); }} />
-      <MeSheet open={sheet === "me"} onClose={() => setSheet(null)} me={me} reload={reload} sharing={share.status} onSignOut={onSignOut} onBackground={() => setSheet("background")} />
+      <MeSheet open={sheet === "me"} onClose={() => setSheet(null)} me={me} reload={reload} sharing={share.status} onSignOut={onSignOut} onDeleteAccount={onDeleteAccount} onBackground={() => setSheet("background")} />
       <BackgroundAsk open={sheet === "background"} onClose={() => setSheet(null)} circleName={state.circle.name} />
       <CheckinSheet open={sheet === "checkin"} onClose={() => setSheet(null)} circleId={current.id} now={share.now} state={state} onDone={() => { setPostKey((k) => k + 1); reload(); }} />
       {mySos ? <MySos state={state} onResolve={resolve} /> : null}

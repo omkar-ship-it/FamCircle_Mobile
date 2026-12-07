@@ -47,15 +47,24 @@ export default function Root() {
     api<{ circle: { name: string; emoji: string } }>(`/api/circles/join?code=${c}`).then((r) => setJoining(r.circle)).catch(() => { pref.set("fc_join", null); setCode(null); });
   }, [ready, params.join]);
 
-  const signOut = useCallback(async () => {
-    await disablePush();
-    await stopBackground();
-    await api("/api/auth/logout", { body: {} }).catch(() => {});
+  const forget = useCallback(async () => {
     await setToken(null);
     clearCache();
     pref.set("fc_circle", null);
     setData({ me: null });
   }, []);
+  const signOut = useCallback(async () => {
+    await disablePush();
+    await stopBackground();
+    await api("/api/auth/logout", { body: {} }).catch(() => {});
+    await forget();
+  }, [forget]);
+  /** Deletes the account on the server first; only then does this phone forget it. */
+  const deleteAccount = useCallback(async () => {
+    await api("/api/me", { method: "DELETE", body: { confirm: "DELETE" } });
+    await stopBackground().catch(() => {});
+    await forget();
+  }, [forget]);
 
   if (!data) return <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: C.bg }}><Spinner size="large" /></View>;
   if (!data.me) return <Welcome joining={joining} onDone={load} />;
@@ -72,5 +81,5 @@ export default function Root() {
       />
     );
   }
-  return <Main me={data.me} circles={data.circles} reload={load} onAddCircle={() => setAdding(true)} onSignOut={signOut} />;
+  return <Main me={data.me} circles={data.circles} reload={load} onAddCircle={() => setAdding(true)} onSignOut={signOut} onDeleteAccount={deleteAccount} />;
 }
