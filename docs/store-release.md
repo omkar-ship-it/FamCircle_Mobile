@@ -10,7 +10,7 @@ Everything to paste into App Store Connect and Google Play Console. The App Stor
 | Terms | https://www.famcircle.in/terms |
 | Support | https://www.famcircle.in/support |
 | Account deletion (Play asks for this) | https://www.famcircle.in/delete-account |
-| Contact email | support@famcircle.in (needs a mailbox or forwarding set up first) |
+| Contact email | support@bandicoventures.com |
 
 ## Reviewer sign-in (both stores)
 
