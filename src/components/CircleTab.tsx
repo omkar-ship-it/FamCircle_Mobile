@@ -1,5 +1,5 @@
 import * as Clipboard from "expo-clipboard";
-import { Check, ChevronRight, Copy, LocateFixed, LogOut, MapPin, Plus, QrCode, RefreshCw, Search, Share2, X } from "lucide-react-native";
+import { Check, ChevronRight, Copy, LocateFixed, LogOut, MapPin, Plus, QrCode, RefreshCw, Search, Share2, Trash2, X } from "lucide-react-native";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Keyboard, ScrollView, Share, View } from "react-native";
 import { Camera, FillLayer, LineLayer, MapView, ShapeSource } from "@rnmapbox/maps";
@@ -176,6 +176,8 @@ export function CircleTab({ state, meId, circles, myPos, onRefresh, onSwitch, on
   const [name, setName] = useState(state.circle.name);
   const [leaving, setLeaving] = useState(false);
   const [removing, setRemoving] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [busy, setBusy] = useState(false);
   const me = state.members.find((m) => m.id === meId);
   const admin = state.role === "admin";
 
@@ -189,6 +191,12 @@ export function CircleTab({ state, meId, circles, myPos, onRefresh, onSwitch, on
     setRemoving(null);
     await api(`/api/circles/${state.circle.id}/members/${id}`, { method: "DELETE" }).then(() => { feel.done(); say(`${who} is no longer in ${state.circle.name}`); }).catch((e) => say(e.message));
     onRefresh();
+  };
+  const deleteCircle = async () => {
+    setBusy(true);
+    await api(`/api/circles/${state.circle.id}`, { method: "DELETE", body: { confirm: "DELETE" } })
+      .then(() => { feel.done(); say(`${state.circle.name} was deleted`); onLeft(); })
+      .catch((e) => { setBusy(false); say(e.message); });
   };
   const leave = async () => { await api(`/api/circles/${state.circle.id}/me`, { method: "DELETE" }).catch(() => {}); say(`You left ${state.circle.name}`); onLeft(); };
 
@@ -284,6 +292,22 @@ export function CircleTab({ state, meId, circles, myPos, onRefresh, onSwitch, on
               <Row><LogOut size={19} color={C.sos} /><T style={{ fontSize: 16, fontWeight: "500", color: C.sos }}>Leave circle</T></Row>
             </Press>
           )}
+          {admin ? (
+            deleting ? (
+              <View style={{ borderTopWidth: 1, borderTopColor: C.line, backgroundColor: C.sosSoft, padding: 16 }}>
+                <T style={{ fontSize: 16, fontWeight: "600" }}>Delete {state.circle.name} for everyone?</T>
+                <T style={{ marginTop: 4, fontSize: 14, color: C.soft }}>Its Space (every post, photo, voice note and reply), places, plans and invite links are deleted for all {state.members.length} {state.members.length === 1 ? "person" : "people"}. Everyone keeps their account and other circles. This can&apos;t be undone.</T>
+                <View style={{ marginTop: 12, flexDirection: "row", gap: 8 }}>
+                  <Button kind="ghost" title="Keep it" onPress={() => setDeleting(false)} style={{ flex: 1, backgroundColor: "#fff" }} textStyle={{ fontSize: 15 }} />
+                  <Button kind="danger" title="Delete circle" busy={busy} onPress={deleteCircle} style={{ flex: 1 }} textStyle={{ fontSize: 15 }} />
+                </View>
+              </View>
+            ) : (
+              <Press onPress={() => { feel.warn(); setDeleting(true); }} scale={0.99}>
+                <Row><Trash2 size={19} color={C.sos} /><T style={{ fontSize: 16, fontWeight: "500", color: C.sos }}>Delete circle</T></Row>
+              </Press>
+            )
+          ) : null}
         </Card>
         {me && !me.sharing && me.paused ? <T style={{ marginTop: 8, paddingHorizontal: 8, fontSize: 13, color: C.soft }}>Your location is paused everywhere. Resume it from your profile.</T> : null}
       </View>
