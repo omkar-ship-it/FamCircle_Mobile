@@ -405,9 +405,15 @@ export function CircleSetup({ me, onDone, onBack, presetCode, startWithCode = fa
     if (clean.length !== 6) return;
     api<{ circle: { name: string; emoji: string } }>(`/api/circles/join?code=${clean}`)
       .then((r) => { if (on) { setPeek(r.circle); setErr(null); feel.tap(); } })
-      .catch((e) => { if (on) { setPeek(null); setErr(e.message); } });
+      .catch((e) => {
+        if (!on) return;
+        setPeek(null);
+        // A remembered invite (not one typed just now) that has since expired: no error, just start fresh.
+        if (presetCode && clean === presetCode.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6)) { setCode(""); setMode("pick"); return; }
+        setErr(e.message);
+      });
     return () => { on = false; };
-  }, [clean]);
+  }, [clean, presetCode]);
 
   const make = async () => {
     setBusy(true); setErr(null);

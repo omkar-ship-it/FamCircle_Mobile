@@ -66,6 +66,17 @@ export default function Root() {
     await forget();
   }, [forget]);
 
+  // An invite for a circle you're already in has done its job: forget it, so it can't
+  // come back as "not valid" later (say, after that circle is deleted).
+  const inAlready = Boolean(joining && data?.circles?.some((c) => c.name === joining.name));
+  useEffect(() => {
+    if (!inAlready) return;
+    pref.set("fc_join", null);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setCode(null);
+    setJoining(null);
+  }, [inAlready]);
+
   if (!data) return <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: C.bg }}><Spinner size="large" /></View>;
   if (!data.me) return <Welcome joining={joining} onDone={load} />;
   if (!data.me.name) return <Profile me={data.me} onDone={load} />;
