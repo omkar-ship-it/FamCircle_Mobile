@@ -21,6 +21,23 @@ type Occ = { plan: Plan; at: Date };
 const EMOJI = ["📅", "🎂", "🍕", "🏫", "🏥", "✈️", "🎉", "💍", "🏏", "🛒", "🙏", "🎬"];
 const DAY = 864e5;
 
+/**
+ * A plan's icon. The 📅 emoji always shows "July 17" (World Emoji Day) on Android and iPhone,
+ * so plain plans get a little tile with their real date instead.
+ */
+function PlanMark({ emoji, date, size }: { emoji: string; date: Date; size: number }) {
+  if (emoji !== "📅") return <T allowFontScaling={false} style={{ fontSize: size * 0.5 }}>{emoji}</T>;
+  const w = size * 0.62;
+  return (
+    <View style={{ width: w, borderRadius: w * 0.2, backgroundColor: "#fff", overflow: "hidden", borderWidth: 1, borderColor: "rgba(22,32,27,.08)" }}>
+      <View style={{ backgroundColor: "#e0453f", paddingVertical: size * 0.02, alignItems: "center" }}>
+        <T allowFontScaling={false} style={{ fontSize: Math.round(size * 0.15), fontWeight: "700", color: "#fff", letterSpacing: 0.5 }}>{date.toLocaleDateString("en-IN", { month: "short" }).toUpperCase()}</T>
+      </View>
+      <T allowFontScaling={false} style={{ textAlign: "center", fontSize: Math.round(size * 0.3), fontWeight: "700", color: C.ink, lineHeight: Math.round(size * 0.38) }}>{date.getDate()}</T>
+    </View>
+  );
+}
+
 const startOfDay = (d: Date) => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; };
 const startOfWeek = (d: Date) => { const x = startOfDay(d); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; };
 const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
@@ -47,7 +64,7 @@ export function TodayStrip({ plans, onOpen }: { plans: Plan[] | null; onOpen: ()
   const next = today.find((o) => o.plan.allDay || o.at.getTime() > now - 3600e3) ?? today[0];
   return (
     <Press onPress={onOpen} scale={0.98} style={{ marginHorizontal: 8, marginBottom: 8, marginTop: 4, flexDirection: "row", alignItems: "center", gap: 12, borderRadius: 18, backgroundColor: "#fff", padding: 12 }}>
-      <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: "#eef3ff", alignItems: "center", justifyContent: "center" }}><T style={{ fontSize: 20 }}>{next.plan.emoji}</T></View>
+      <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: "#eef3ff", alignItems: "center", justifyContent: "center" }}><PlanMark emoji={next.plan.emoji} date={next.at} size={40} /></View>
       <View style={{ flex: 1 }}>
         <T style={{ fontSize: 12, fontWeight: "600", letterSpacing: 1, textTransform: "uppercase", color: C.faint }}>Today</T>
         <T numberOfLines={1} style={{ fontSize: 15, fontWeight: "600" }}>{next.plan.title}<T style={{ fontSize: 15, fontWeight: "400", color: C.soft }}> · {next.plan.allDay ? "all day" : time(next.at)}</T></T>
@@ -136,7 +153,7 @@ function PlanSheet({ open, onClose, state, me, plan, day, onSaved, preset }: { o
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20 }} contentContainerStyle={{ paddingHorizontal: 20, gap: 6 }}>
         {EMOJI.map((e) => (
           <Press key={e} disabled={!mine} accessibilityLabel={`Use ${e}`} onPress={() => pickEmoji(e)} style={{ width: 44, height: 44, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: e === emoji ? C.brandSoft : C.card, borderWidth: 2, borderColor: e === emoji ? C.brand : "transparent" }}>
-            <T allowFontScaling={false} style={{ fontSize: 22 }}>{e}</T>
+            <PlanMark emoji={e} date={when} size={44} />
           </Press>
         ))}
       </ScrollView>
@@ -199,7 +216,7 @@ function PlanCard({ o, state, me, onOpen, onRsvp, onSurprise, now }: { o: Occ; s
     <Animated.View entering={FadeIn.duration(250)} layout={LinearTransition} style={{ opacity: past ? 0.55 : 1 }}>
       <Press onPress={onOpen} scale={0.99} style={{ borderRadius: 22, backgroundColor: "#fff", padding: 14 }}>
         <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 12 }}>
-          <View style={{ width: 48, height: 48, borderRadius: 16, alignItems: "center", justifyContent: "center", backgroundColor: celebrate ? "#ffe1d0" : "#eef3ff" }}><T style={{ fontSize: 24 }}>{p.emoji}</T></View>
+          <View style={{ width: 48, height: 48, borderRadius: 16, alignItems: "center", justifyContent: "center", backgroundColor: celebrate ? "#ffe1d0" : "#eef3ff" }}><PlanMark emoji={p.emoji} date={o.at} size={48} /></View>
           <View style={{ flex: 1 }}>
             <T style={{ fontSize: 16, fontWeight: "600" }}>{p.title}</T>
             <View style={{ marginTop: 2, flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 10 }}>
