@@ -94,6 +94,10 @@ export async function stopBackground() {
 export function useSharing(enabled: boolean, fast = false) {
   const [status, setStatus] = useState<ShareStatus>("idle");
   const [pos, setPos] = useState<Pos | null>(null);
+  // Latest position for `now()`, kept in a ref so `now` stays the same function
+  // (if it changed with every fix, the check-in sheet would re-locate forever).
+  const posRef = useRef<Pos | null>(null);
+  useEffect(() => { posRef.current = pos; }, [pos]);
   const last = useRef<{ lat: number; lng: number; at: number } | null>(null);
   const watch = useRef<Location.LocationSubscription | null>(null);
   const busy = useRef(false);
@@ -167,15 +171,15 @@ export function useSharing(enabled: boolean, fast = false) {
   /** One fresh point, now. For check-ins and SOS. */
   const now = useCallback(async (): Promise<Pos | null> => {
     const p = await Location.getForegroundPermissionsAsync().catch(() => null);
-    if (p?.status !== "granted") return pos;
+    if (p?.status !== "granted") return posRef.current;
     const l = await Promise.race([
       Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }).catch(() => null),
       new Promise<null>((ok) => setTimeout(() => ok(null), 8_000)),
     ]);
-    if (!l) return pos;
+    if (!l) return posRef.current;
     send(l.coords, true);
     return { lat: l.coords.latitude, lng: l.coords.longitude, accuracy: l.coords.accuracy ?? 50 };
-  }, [pos, send]);
+  }, [send]);
 
   return { status, pos, start, now };
 }
