@@ -472,7 +472,7 @@ export function CalendarTab({ state, me, plans, refresh, bell, focusEvent, onFoc
         </View>
       </View>
 
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 14, paddingBottom: 110 }}>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 14, paddingBottom: 170 }}>
         {!plans ? <View style={{ paddingVertical: 64, alignItems: "center" }}><Spinner /></View> : null}
         {plans && !groups.length ? (
           <View style={{ paddingHorizontal: 24, paddingTop: 40, alignItems: "center" }}>
@@ -495,7 +495,7 @@ export function CalendarTab({ state, me, plans, refresh, bell, focusEvent, onFoc
         ))}
       </ScrollView>
 
-      <Animated.View entering={ZoomIn.springify()} style={{ position: "absolute", right: 20, bottom: 20, flexDirection: "row", alignItems: "center", gap: 10 }}>
+      <Animated.View entering={ZoomIn.springify()} style={{ position: "absolute", right: 20, bottom: 20, alignItems: "flex-end", gap: 10 }}>
         <Press accessibilityLabel="New ritual" onPress={() => setLibrary(true)} style={[{ minHeight: 54, borderRadius: 999, backgroundColor: "#fff", borderWidth: 1.5, borderColor: C.brandSoft, paddingLeft: 16, paddingRight: 20, flexDirection: "row", alignItems: "center", gap: 8 }, shadow(14, 30, 0.2)]}>
           <Sparkles size={19} color={C.brand} /><T style={{ color: C.brandInk, fontSize: 16, fontWeight: "600" }}>Ritual</T>
         </Press>
