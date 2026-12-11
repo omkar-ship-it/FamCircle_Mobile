@@ -1,6 +1,5 @@
 import DateTimePicker, { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
-import { LinearGradient } from "expo-linear-gradient";
-import { Bell, ChevronLeft, ChevronRight, Lock, MapPin, Plus, Repeat as RepeatIcon, Trash2, Users } from "lucide-react-native";
+import { Bell, ChevronLeft, ChevronRight, Lock, MapPin, Plus, Repeat as RepeatIcon, Sparkles, Trash2, Users } from "lucide-react-native";
 import { useEffect, useMemo, useState } from "react";
 import { Platform, ScrollView, View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
@@ -444,10 +443,8 @@ export function CalendarTab({ state, me, plans, refresh, bell, focusEvent, onFoc
             <T style={{ fontSize: 24, fontWeight: "600", letterSpacing: -0.7 }}>Calendar</T>
             <T numberOfLines={1} style={{ fontSize: 13, color: C.soft }}>{state.circle.emoji} {state.circle.name} · plans, rituals, birthdays</T>
           </View>
-          <Press accessibilityLabel="New ritual" onPress={() => setLibrary(true)} style={[{ borderRadius: 999 }, shadow(8, 18, 0.3)]}>
-            <LinearGradient colors={["#f6a55c", "#e2673a"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ minHeight: 44, borderRadius: 999, paddingLeft: 12, paddingRight: 16, flexDirection: "row", alignItems: "center", gap: 6 }}>
-              <Plus size={17} strokeWidth={2.6} color="#fff" /><T style={{ color: "#fff", fontSize: 15, fontWeight: "600" }}>Ritual</T>
-            </LinearGradient>
+          <Press accessibilityLabel="Rituals" onPress={() => setLibrary(true)} style={[{ minHeight: 44, borderRadius: 999, backgroundColor: C.brand, paddingLeft: 12, paddingRight: 16, flexDirection: "row", alignItems: "center", gap: 6 }, shadow(8, 18, 0.3)]}>
+            <Sparkles size={16} color="#fff" /><T style={{ color: "#fff", fontSize: 15, fontWeight: "600" }}>Rituals</T>
           </Press>
           {bell}
         </View>
