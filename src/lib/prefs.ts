@@ -6,7 +6,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
  * start so screens can read them synchronously.
  */
 const mem = new Map<string, string>();
-const KEYS = ["fc_circle", "fc_join", "fc_want_code", "fc_revealed", "fc_alerts_seen", "fc_bg_seen"];
+const KEYS = ["fc_circle", "fc_join", "fc_want_code", "fc_revealed", "fc_alerts_seen", "fc_bg_seen", "fc_ritual_tour"];
 
 export async function loadPrefs() {
   const rows = await AsyncStorage.multiGet(KEYS).catch(() => [] as readonly [string, string | null][]);

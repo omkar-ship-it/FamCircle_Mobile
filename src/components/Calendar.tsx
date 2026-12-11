@@ -1,6 +1,6 @@
 import DateTimePicker, { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
-import { Bell, ChevronLeft, ChevronRight, Lock, MapPin, Plus, Repeat as RepeatIcon, Trash2, Users } from "lucide-react-native";
-import { useMemo, useState } from "react";
+import { Bell, ChevronLeft, ChevronRight, Lock, MapPin, Plus, Repeat as RepeatIcon, Sparkles, Trash2, Users } from "lucide-react-native";
+import { useEffect, useMemo, useState } from "react";
 import { Platform, ScrollView, View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, { FadeIn, FadeInRight, LinearTransition, ZoomIn, runOnJS } from "react-native-reanimated";
@@ -8,6 +8,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api, first, useNow, type CircleState, type Person } from "../lib/api";
 import { feel } from "../lib/feel";
 import { occurrences, type Repeat } from "../lib/occur";
+import { pref } from "../lib/prefs";
+import { RITUAL_GROUPS, RITUALS, ritualStart, STARTER_RITUALS, type Ritual, type RitualGroup } from "../lib/rituals";
 import { C, num, shadow } from "../lib/theme";
 import { Avatar, Button, Chip, Field, PLACE_ICON, Press, Sheet, Spinner, T, useToast, Input } from "./ui";
 
@@ -99,26 +101,38 @@ function WhenField({ label, value, mode, disabled, onChange }: { label: string; 
 
 const REMIND_TIMED = [{ v: null, l: "None" }, { v: 0, l: "At the time" }, { v: 15, l: "15 min before" }, { v: 60, l: "1 hour before" }, { v: 1440, l: "1 day before" }];
 const REMIND_DAY = [{ v: null, l: "None" }, { v: -480, l: "Morning of, 8 am" }, { v: 360, l: "Day before, 6 pm" }];
-const REPEATS: { v: Repeat; l: string }[] = [{ v: "none", l: "Once" }, { v: "weekly", l: "Every week" }, { v: "monthly", l: "Every month" }, { v: "yearly", l: "Every year" }];
+const REPEATS: { v: Repeat; l: string }[] = [{ v: "none", l: "Once" }, { v: "daily", l: "Every day" }, { v: "weekly", l: "Every week" }, { v: "monthly", l: "Every month" }, { v: "yearly", l: "Every year" }];
 
 function SmallLabel({ icon, text }: { icon: React.ReactNode; text: string }) {
   return <View style={{ marginTop: 16, marginBottom: 6, paddingHorizontal: 4, flexDirection: "row", alignItems: "center", gap: 6 }}>{icon}<T style={{ fontSize: 12, fontWeight: "600", color: C.faint }}>{text}</T></View>;
 }
 
-function PlanSheet({ open, onClose, state, me, plan, day, onSaved, preset }: { open: boolean; onClose: () => void; state: CircleState; me: Person; plan: Plan | null; day: Date; onSaved: () => void; preset?: string | null }) {
+function PlanSheet({ open, onClose, state, me, plan, day, onSaved, preset, ritual }: { open: boolean; onClose: () => void; state: CircleState; me: Person; plan: Plan | null; day: Date; onSaved: () => void; preset?: string | null; ritual?: Ritual | null }) {
   const say = useToast();
-  const start = plan ? new Date(plan.startsAt) : (() => { const d = new Date(day); const n = new Date(); d.setHours(Math.min(20, n.getHours() + 1), 0, 0, 0); return d; })();
+  const seed = !plan && ritual ? ritualStart(ritual) : null;
+  const start = plan ? new Date(plan.startsAt) : seed ? seed.date : (() => { const d = new Date(day); const n = new Date(); d.setHours(Math.min(20, n.getHours() + 1), 0, 0, 0); return d; })();
   const birthday = !plan && preset === "🎂";
-  const [emoji, setEmoji] = useState(plan?.emoji ?? preset ?? "📅");
-  const [title, setTitle] = useState(plan?.title ?? "");
-  const [allDay, setAllDay] = useState(plan?.allDay ?? birthday);
+  const [emoji, setEmoji] = useState(plan?.emoji ?? (seed ? ritual!.emoji : preset) ?? "📅");
+  const [title, setTitle] = useState(plan?.title ?? (seed ? ritual!.title : ""));
+  const [allDay, setAllDay] = useState(plan?.allDay ?? (seed ? seed.allDay : birthday));
   const [when, setWhen] = useState(start);
-  const [repeat, setRepeat] = useState<Repeat>(plan?.repeat ?? (birthday ? "yearly" : "none"));
+  const [repeat, setRepeat] = useState<Repeat>(plan?.repeat ?? (seed ? ritual!.repeat : birthday ? "yearly" : "none"));
   const [where, setWhere] = useState(plan?.placeName ?? "");
   const [who, setWho] = useState<string[] | null>(plan?.audience ?? null);
-  const [remind, setRemind] = useState<number | null>(plan ? plan.remindMinutes : birthday ? -480 : 60);
-  const [notes, setNotes] = useState(plan?.notes ?? "");
+  const [remind, setRemind] = useState<number | null>(plan ? plan.remindMinutes : seed ? ritual!.remind : birthday ? -480 : 60);
+  const [notes, setNotes] = useState(plan?.notes ?? (seed ? ritual!.how : ""));
   const [sure, setSure] = useState(false);
+  const [picked, setPicked] = useState<Ritual | null>(seed ? ritual! : null);
+  const [group, setGroup] = useState<RitualGroup>(ritual?.repeat ?? "weekly");
+  // Picking a ritual fills in the whole form; everything stays editable.
+  const applyRitual = (r: Ritual) => {
+    const { date: s, allDay: ad } = ritualStart(r);
+    feel.tap();
+    setPicked(r); setGroup(r.repeat);
+    setEmoji(r.emoji); setTitle(r.title); setAllDay(ad); setWhen(s);
+    setRepeat(r.repeat); setRemind(r.remind); setNotes(r.how);
+  };
+  const emojis = EMOJI.includes(emoji) ? EMOJI : [emoji, ...EMOJI];
   const others = state.members.filter((m) => m.id !== me.id);
   const mine = !plan || plan.createdBy.id === me.id || state.role === "admin";
 
@@ -150,8 +164,20 @@ function PlanSheet({ open, onClose, state, me, plan, day, onSaved, preset }: { o
 
   return (
     <Sheet open={open} onClose={onClose} title={plan ? (mine ? "Edit plan" : "Plan") : "New plan"} tall>
+      {!plan ? (
+        <View style={{ marginBottom: 16, borderRadius: 20, backgroundColor: C.brandSoft, padding: 12 }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 4 }}><Sparkles size={15} color={C.brandInk} /><T style={{ fontSize: 14, fontWeight: "600", color: C.brandInk }}>Start a family ritual</T></View>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 8, marginHorizontal: -12 }} contentContainerStyle={{ paddingHorizontal: 12, gap: 6 }}>
+            {RITUAL_GROUPS.map((g) => <Chip key={g.v} on={group === g.v} onPress={() => setGroup(g.v)} label={g.l} style={{ minHeight: 32, paddingHorizontal: 12, backgroundColor: group === g.v ? C.brand : "#fff" }} />)}
+          </ScrollView>
+          <View style={{ marginTop: 8, flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+            {RITUALS.filter((r) => r.repeat === group).map((r) => <Chip key={r.id} on={picked?.id === r.id} onPress={() => applyRitual(r)} label={`${r.emoji} ${r.title}`} style={{ minHeight: 36, paddingHorizontal: 12, backgroundColor: picked?.id === r.id ? C.brand : "#fff" }} />)}
+          </View>
+          {picked ? <T style={{ marginTop: 10, paddingHorizontal: 4, fontSize: 13, lineHeight: 18, color: C.brandInk }}>{picked.why} Change anything below to make it yours.</T> : null}
+        </View>
+      ) : null}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20 }} contentContainerStyle={{ paddingHorizontal: 20, gap: 6 }}>
-        {EMOJI.map((e) => (
+        {emojis.map((e) => (
           <Press key={e} disabled={!mine} accessibilityLabel={`Use ${e}`} onPress={() => pickEmoji(e)} style={{ width: 44, height: 44, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: e === emoji ? C.brandSoft : C.card, borderWidth: 2, borderColor: e === emoji ? C.brand : "transparent" }}>
             <PlanMark emoji={e} date={when} size={44} />
           </Press>
@@ -199,6 +225,72 @@ function PlanSheet({ open, onClose, state, me, plan, day, onSaved, preset }: { o
       {mine ? <Button title={plan ? "Save changes" : "Add to calendar"} disabled={!title.trim()} onPress={save} style={{ marginTop: 16 }} /> : null}
       {plan && mine ? <Button kind="plain" title={sure ? "Tap again to delete" : "Delete plan"} icon={<Trash2 size={17} color={C.sos} />} textStyle={{ color: C.sos }} onPress={del} style={{ marginTop: 8 }} /> : null}
       {plan && !mine ? <T style={{ marginTop: 16, textAlign: "center", fontSize: 13, color: C.faint }}>Added by {plan.createdBy.name}. Only they can change it.</T> : null}
+    </Sheet>
+  );
+}
+
+/* ---------------------------------------------------------------- rituals: the first-time tour */
+
+const TOUR_KEY = "fc_ritual_tour";
+
+function RitualTour({ open, onClose, onPick }: { open: boolean; onClose: () => void; onPick: (r: Ritual | null) => void }) {
+  const [step, setStep] = useState(0);
+  const last = step === 2;
+  const footer = (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+      <View style={{ flex: 1, flexDirection: "row", gap: 6 }}>{[0, 1, 2].map((i) => <View key={i} style={{ height: 8, width: i === step ? 20 : 8, borderRadius: 4, backgroundColor: i === step ? C.brand : C.line }} />)}</View>
+      {last ? <Button kind="ghost" title="Maybe later" onPress={onClose} style={{ paddingHorizontal: 20 }} /> : (
+        <>
+          <Press onPress={onClose} style={{ paddingHorizontal: 8, paddingVertical: 10 }}><T style={{ fontSize: 14, fontWeight: "600", color: C.faint }}>Skip</T></Press>
+          <Button title="Next" onPress={() => { feel.tap(); setStep(step + 1); }} style={{ paddingHorizontal: 24 }} />
+        </>
+      )}
+    </View>
+  );
+  return (
+    <Sheet open={open} onClose={onClose} title="Family rituals" footer={footer}>
+      <Animated.View key={step} entering={FadeInRight.duration(180)}>
+        {step === 0 ? (
+          <View style={{ paddingTop: 8, alignItems: "center" }}>
+            <T style={{ fontSize: 44, lineHeight: 54 }}>🪔 🍽️ 🎲</T>
+            <T style={{ marginTop: 14, fontSize: 21, fontWeight: "600", letterSpacing: -0.4, textAlign: "center" }}>Families are built on small rituals</T>
+            <T style={{ marginTop: 8, fontSize: 15, lineHeight: 23, color: C.soft, textAlign: "center" }}>Sunday breakfast. A nightly call with the grandparents. Movie night on Fridays. Little things, done again and again, that everyone remembers.</T>
+          </View>
+        ) : null}
+        {step === 1 ? (
+          <View style={{ paddingTop: 4 }}>
+            <T style={{ fontSize: 21, fontWeight: "600", letterSpacing: -0.4, textAlign: "center" }}>FamCircle keeps them going</T>
+            <View style={{ marginTop: 16, gap: 10 }}>
+              {[
+                { e: "✨", t: "Pick a ritual", d: "Choose from 27 ideas or make your own." },
+                { e: "🕖", t: "Make it yours", d: "Change the name, day, time and who it's for." },
+                { e: "🔔", t: "We'll remind everyone", d: "It sits in the calendar with your other plans. Tap \"I'm in\" each time." },
+              ].map((x, i) => (
+                <View key={x.t} style={{ flexDirection: "row", alignItems: "flex-start", gap: 12, borderRadius: 18, backgroundColor: "#fff", padding: 14 }}>
+                  <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: C.brandSoft, alignItems: "center", justifyContent: "center" }}><T style={{ fontSize: 20 }}>{x.e}</T></View>
+                  <View style={{ flex: 1 }}><T style={{ fontSize: 15, fontWeight: "700" }}>{i + 1}. {x.t}</T><T style={{ fontSize: 14, color: C.soft }}>{x.d}</T></View>
+                </View>
+              ))}
+            </View>
+          </View>
+        ) : null}
+        {step === 2 ? (
+          <View style={{ paddingTop: 4 }}>
+            <T style={{ fontSize: 21, fontWeight: "600", letterSpacing: -0.4, textAlign: "center" }}>Start with one</T>
+            <T style={{ marginTop: 4, fontSize: 14, color: C.soft, textAlign: "center" }}>The ones families love most. You can change everything next.</T>
+            <View style={{ marginTop: 16, flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+              {STARTER_RITUALS.map((r) => (
+                <Press key={r.id} accessibilityLabel={r.title} onPress={() => onPick(r)} style={{ width: "48.5%", borderRadius: 18, backgroundColor: "#fff", padding: 12 }}>
+                  <T style={{ fontSize: 24 }}>{r.emoji}</T>
+                  <T style={{ marginTop: 4, fontSize: 14, fontWeight: "700", lineHeight: 18 }}>{r.title}</T>
+                  <T style={{ marginTop: 2, fontSize: 12, color: C.faint }}>{RITUAL_GROUPS.find((g) => g.v === r.repeat)?.l}</T>
+                </Press>
+              ))}
+            </View>
+            <Button kind="ghost" title="See all rituals or make your own" onPress={() => onPick(null)} style={{ marginTop: 12 }} />
+          </View>
+        ) : null}
+      </Animated.View>
     </Sheet>
   );
 }
@@ -263,8 +355,17 @@ export function CalendarTab({ state, me, plans, refresh, bell, focusEvent, onFoc
   const today = startOfDay(new Date(now));
   const [week, setWeek] = useState(() => startOfWeek(new Date()));
   const [day, setDay] = useState<Date>(() => startOfDay(new Date()));
-  const [edit, setEdit] = useState<{ plan: Plan | null; n: number; preset?: string } | null>(null);
+  const [edit, setEdit] = useState<{ plan: Plan | null; n: number; preset?: string; ritual?: Ritual | null } | null>(null);
   const say = useToast();
+
+  // The first time someone opens the calendar, show what rituals are.
+  const [tour, setTour] = useState<number | null>(null);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (!pref.get(TOUR_KEY)) setTour(Date.now());
+  }, []);
+  const closeTour = () => { setTour(null); pref.set(TOUR_KEY, "1"); };
+  const pickRitual = (r: Ritual | null) => { closeTour(); setTimeout(() => setEdit({ plan: null, n: Date.now(), ritual: r }), 350); };
 
   // Opened from a notification: show that plan.
   const [handled, setHandled] = useState<string | null>(null);
@@ -277,7 +378,12 @@ export function CalendarTab({ state, me, plans, refresh, bell, focusEvent, onFoc
 
   const weekDays = Array.from({ length: 7 }, (_, i) => new Date(week.getTime() + i * DAY));
   const weekOcc = useMemo(() => (plans ? occurrencesIn(plans, week, new Date(week.getTime() + 7 * DAY - 1)) : []), [plans, week]);
-  const agenda = useMemo(() => (plans ? occurrencesIn(plans, day, new Date(day.getTime() + 35 * DAY)) : []), [plans, day]);
+  // A daily ritual shows once (its next time), so it doesn't bury everything else.
+  const agenda = useMemo(() => {
+    if (!plans) return [];
+    const seen = new Set<string>();
+    return occurrencesIn(plans, day, new Date(day.getTime() + 35 * DAY)).filter((o) => o.plan.repeat !== "daily" || (!seen.has(o.plan.id) && seen.add(o.plan.id)));
+  }, [plans, day]);
   const groups: { d: Date; items: Occ[] }[] = [];
   for (const o of agenda) {
     const d = startOfDay(o.at);
@@ -301,8 +407,9 @@ export function CalendarTab({ state, me, plans, refresh, bell, focusEvent, onFoc
         <View style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 20 }}>
           <View style={{ flex: 1 }}>
             <T style={{ fontSize: 24, fontWeight: "600", letterSpacing: -0.7 }}>Calendar</T>
-            <T numberOfLines={1} style={{ fontSize: 13, color: C.soft }}>{state.circle.emoji} {state.circle.name} · plans, birthdays, reminders</T>
+            <T numberOfLines={1} style={{ fontSize: 13, color: C.soft }}>{state.circle.emoji} {state.circle.name} · plans, rituals, birthdays</T>
           </View>
+          <Press accessibilityLabel="Rituals" onPress={() => setTour(Date.now())} style={{ minHeight: 40, borderRadius: 999, backgroundColor: C.brandSoft, paddingHorizontal: 14, flexDirection: "row", alignItems: "center", gap: 6 }}><Sparkles size={15} color={C.brandInk} /><T style={{ fontSize: 14, fontWeight: "600", color: C.brandInk }}>Rituals</T></Press>
           {bell}
         </View>
         <View style={{ paddingHorizontal: 12, paddingTop: 8, paddingBottom: 12 }}>
@@ -318,7 +425,7 @@ export function CalendarTab({ state, me, plans, refresh, bell, focusEvent, onFoc
             <Animated.View key={week.toISOString()} entering={FadeInRight.springify().damping(24)} style={{ marginTop: 6, flexDirection: "row", gap: 4 }}>
               {weekDays.map((d) => {
                 const on = sameDay(d, day), isToday = sameDay(d, today);
-                const has = weekOcc.filter((o) => sameDay(o.at, d));
+                const has = weekOcc.filter((o) => sameDay(o.at, d) && o.plan.repeat !== "daily");
                 return (
                   <Press key={d.toISOString()} onPress={() => setDay(d)} accessibilityLabel={d.toDateString()} accessibilityState={{ selected: on }} style={{ flex: 1, alignItems: "center", gap: 2, borderRadius: 16, paddingVertical: 8, backgroundColor: on ? C.brand : isToday ? C.brandSoft : "transparent" }}>
                     <T style={{ fontSize: 11, fontWeight: "600", textTransform: "uppercase", opacity: 0.7, color: on ? "#fff" : C.ink }}>{d.toLocaleDateString("en-IN", { weekday: "short" }).slice(0, 2)}</T>
@@ -338,9 +445,10 @@ export function CalendarTab({ state, me, plans, refresh, bell, focusEvent, onFoc
           <View style={{ paddingHorizontal: 24, paddingTop: 40, alignItems: "center" }}>
             <T style={{ fontSize: 40 }}>🗓️</T>
             <T style={{ marginTop: 8, fontSize: 17, fontWeight: "600" }}>Nothing planned yet</T>
-            <T style={{ marginTop: 4, fontSize: 14, color: C.soft, textAlign: "center" }}>Birthdays, school events, dinners, doctor visits. Everyone sees them and gets a reminder.</T>
+            <T style={{ marginTop: 4, fontSize: 14, color: C.soft, textAlign: "center" }}>Birthdays, school events, family rituals, doctor visits. Everyone sees them and gets a reminder.</T>
             <View style={{ marginTop: 20, flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 8 }}>
-              {[{ e: "🎂", t: "Add a birthday" }, { e: "🍕", t: "Family dinner" }, { e: "🏫", t: "School event" }].map((x) => <Chip key={x.t} label={`${x.e} ${x.t}`} onPress={() => setEdit({ plan: null, n: Date.now(), preset: x.e })} style={{ minHeight: 42 }} />)}
+              <Chip on label="🪔 Start a family ritual" onPress={() => setTour(Date.now())} style={{ minHeight: 42 }} />
+              {[{ e: "🎂", t: "Add a birthday" }, { e: "🏫", t: "School event" }].map((x) => <Chip key={x.t} label={`${x.e} ${x.t}`} onPress={() => setEdit({ plan: null, n: Date.now(), preset: x.e })} style={{ minHeight: 42 }} />)}
             </View>
           </View>
         ) : null}
@@ -360,7 +468,8 @@ export function CalendarTab({ state, me, plans, refresh, bell, focusEvent, onFoc
         </Press>
       </Animated.View>
 
-      <PlanSheet key={edit?.n ?? 0} open={Boolean(edit)} onClose={() => setEdit(null)} state={state} me={me} plan={edit?.plan ?? null} day={day} onSaved={refresh} preset={edit?.preset ?? null} />
+      <PlanSheet key={edit?.n ?? 0} open={Boolean(edit)} onClose={() => setEdit(null)} state={state} me={me} plan={edit?.plan ?? null} day={day} onSaved={refresh} preset={edit?.preset ?? null} ritual={edit?.ritual ?? null} />
+      <RitualTour key={tour ?? 0} open={tour !== null} onClose={closeTour} onPick={pickRitual} />
     </View>
   );
 }

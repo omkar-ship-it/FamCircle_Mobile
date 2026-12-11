@@ -2,10 +2,11 @@
  * Repeating plans, worked out in India time so "every month on the 5th"
  * and "every year on 12 March" land on the right local day.
  */
-export type Repeat = "none" | "weekly" | "monthly" | "yearly";
+export type Repeat = "none" | "daily" | "weekly" | "monthly" | "yearly";
 const IST = 330 * 60_000;
 
 function step(d: Date, repeat: Repeat, n: number) {
+  if (repeat === "daily") return new Date(d.getTime() + n * 864e5);
   if (repeat === "weekly") return new Date(d.getTime() + n * 7 * 864e5);
   const l = new Date(d.getTime() + IST);
   const day = l.getUTCDate();
@@ -28,7 +29,7 @@ export function occurrences(start: Date, repeat: Repeat, from: Date, to: Date, m
   // Jump close to `from` before stepping, so long-running repeats stay cheap.
   let n = 0;
   if (start < from) {
-    const span = repeat === "weekly" ? 7 * 864e5 : repeat === "monthly" ? 28 * 864e5 : 365 * 864e5;
+    const span = repeat === "daily" ? 864e5 : repeat === "weekly" ? 7 * 864e5 : repeat === "monthly" ? 28 * 864e5 : 365 * 864e5;
     n = Math.max(0, Math.floor((from.getTime() - start.getTime()) / span) - 1);
   }
   for (let i = 0; i < 400 && out.length < max; i++, n++) {
