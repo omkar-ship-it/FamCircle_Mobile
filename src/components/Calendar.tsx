@@ -107,7 +107,7 @@ function SmallLabel({ icon, text }: { icon: React.ReactNode; text: string }) {
   return <View style={{ marginTop: 16, marginBottom: 6, paddingHorizontal: 4, flexDirection: "row", alignItems: "center", gap: 6 }}>{icon}<T style={{ fontSize: 12, fontWeight: "600", color: C.faint }}>{text}</T></View>;
 }
 
-function PlanSheet({ open, onClose, state, me, plan, day, onSaved, preset, ritual }: { open: boolean; onClose: () => void; state: CircleState; me: Person; plan: Plan | null; day: Date; onSaved: () => void; preset?: string | null; ritual?: Ritual | null }) {
+function PlanSheet({ open, onClose, state, me, plan, day, onSaved, preset, ritual, own }: { open: boolean; onClose: () => void; state: CircleState; me: Person; plan: Plan | null; day: Date; onSaved: () => void; preset?: string | null; ritual?: Ritual | null; own?: boolean }) {
   const say = useToast();
   const seed = !plan && ritual ? ritualStart(ritual) : null;
   const start = plan ? new Date(plan.startsAt) : seed ? seed.date : (() => { const d = new Date(day); const n = new Date(); d.setHours(Math.min(20, n.getHours() + 1), 0, 0, 0); return d; })();
@@ -116,22 +116,12 @@ function PlanSheet({ open, onClose, state, me, plan, day, onSaved, preset, ritua
   const [title, setTitle] = useState(plan?.title ?? (seed ? ritual!.title : ""));
   const [allDay, setAllDay] = useState(plan?.allDay ?? (seed ? seed.allDay : birthday));
   const [when, setWhen] = useState(start);
-  const [repeat, setRepeat] = useState<Repeat>(plan?.repeat ?? (seed ? ritual!.repeat : birthday ? "yearly" : "none"));
+  const [repeat, setRepeat] = useState<Repeat>(plan?.repeat ?? (seed ? ritual!.repeat : own ? "weekly" : birthday ? "yearly" : "none"));
   const [where, setWhere] = useState(plan?.placeName ?? "");
   const [who, setWho] = useState<string[] | null>(plan?.audience ?? null);
   const [remind, setRemind] = useState<number | null>(plan ? plan.remindMinutes : seed ? ritual!.remind : birthday ? -480 : 60);
   const [notes, setNotes] = useState(plan?.notes ?? (seed ? ritual!.how : ""));
   const [sure, setSure] = useState(false);
-  const [picked, setPicked] = useState<Ritual | null>(seed ? ritual! : null);
-  const [group, setGroup] = useState<RitualGroup>(ritual?.repeat ?? "weekly");
-  // Picking a ritual fills in the whole form; everything stays editable.
-  const applyRitual = (r: Ritual) => {
-    const { date: s, allDay: ad } = ritualStart(r);
-    feel.tap();
-    setPicked(r); setGroup(r.repeat);
-    setEmoji(r.emoji); setTitle(r.title); setAllDay(ad); setWhen(s);
-    setRepeat(r.repeat); setRemind(r.remind); setNotes(r.how);
-  };
   const emojis = EMOJI.includes(emoji) ? EMOJI : [emoji, ...EMOJI];
   const others = state.members.filter((m) => m.id !== me.id);
   const mine = !plan || plan.createdBy.id === me.id || state.role === "admin";
@@ -163,17 +153,10 @@ function PlanSheet({ open, onClose, state, me, plan, day, onSaved, preset, ritua
   const reminders = allDay ? REMIND_DAY : REMIND_TIMED;
 
   return (
-    <Sheet open={open} onClose={onClose} title={plan ? (mine ? "Edit plan" : "Plan") : "New plan"} tall>
-      {!plan ? (
-        <View style={{ marginBottom: 16, borderRadius: 20, backgroundColor: C.brandSoft, padding: 12 }}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 4 }}><Sparkles size={15} color={C.brandInk} /><T style={{ fontSize: 14, fontWeight: "600", color: C.brandInk }}>Start a family ritual</T></View>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 8, marginHorizontal: -12 }} contentContainerStyle={{ paddingHorizontal: 12, gap: 6 }}>
-            {RITUAL_GROUPS.map((g) => <Chip key={g.v} on={group === g.v} onPress={() => setGroup(g.v)} label={g.l} style={{ minHeight: 32, paddingHorizontal: 12, backgroundColor: group === g.v ? C.brand : "#fff" }} />)}
-          </ScrollView>
-          <View style={{ marginTop: 8, flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-            {RITUALS.filter((r) => r.repeat === group).map((r) => <Chip key={r.id} on={picked?.id === r.id} onPress={() => applyRitual(r)} label={`${r.emoji} ${r.title}`} style={{ minHeight: 36, paddingHorizontal: 12, backgroundColor: picked?.id === r.id ? C.brand : "#fff" }} />)}
-          </View>
-          {picked ? <T style={{ marginTop: 10, paddingHorizontal: 4, fontSize: 13, lineHeight: 18, color: C.brandInk }}>{picked.why} Change anything below to make it yours.</T> : null}
+    <Sheet open={open} onClose={onClose} title={plan ? (mine ? "Edit plan" : "Plan") : seed || own ? "New ritual" : "New plan"} tall>
+      {seed || own ? (
+        <View style={{ marginBottom: 12, borderRadius: 16, backgroundColor: C.brandSoft, paddingHorizontal: 14, paddingVertical: 10 }}>
+          <T style={{ fontSize: 14, lineHeight: 19, color: C.brandInk }}><T style={{ fontSize: 14, fontWeight: "700", color: C.brandInk }}>{seed ? ritual!.why : "Your own ritual."}</T> {seed ? "Change anything below to make it yours." : "Give it a name, a day and a time. It repeats every week unless you change it."}</T>
         </View>
       ) : null}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20 }} contentContainerStyle={{ paddingHorizontal: 20, gap: 6 }}>
@@ -183,7 +166,7 @@ function PlanSheet({ open, onClose, state, me, plan, day, onSaved, preset, ritua
           </Press>
         ))}
       </ScrollView>
-      <Field accessibilityLabel="What's the plan?" editable={mine} style={{ marginTop: 12, fontSize: 18, fontWeight: "600" }} placeholder={emoji === "🎂" ? "Riya's birthday" : "Pizza night, PTM, Dadi's check-up…"} value={title} maxLength={80} onChangeText={setTitle} />
+      <Field accessibilityLabel="What's the plan?" editable={mine} style={{ marginTop: 12, fontSize: 18, fontWeight: "600" }} placeholder={own ? "Sunday chai with Nani, Friday prayers…" : emoji === "🎂" ? "Riya's birthday" : "Pizza night, PTM, Dadi's check-up…"} value={title} maxLength={80} onChangeText={setTitle} />
 
       <View style={{ marginTop: 12, flexDirection: "row", gap: 8 }}>
         <WhenField label="Date" mode="date" value={when} disabled={!mine} onChange={setDate} />
@@ -222,9 +205,57 @@ function PlanSheet({ open, onClose, state, me, plan, day, onSaved, preset, ritua
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>{reminders.map((r) => <Chip key={String(r.v)} on={remind === r.v} onPress={mine ? () => setRemind(r.v) : undefined} label={r.l} />)}</View>
 
       <Input accessibilityLabel="Notes" editable={mine} multiline maxLength={500} value={notes} onChangeText={setNotes} placeholder="Notes (optional): bring the gift, carpool with Ravi…" placeholderTextColor={C.faint} style={{ marginTop: 16, minHeight: 72, borderRadius: 16, borderWidth: 1.5, borderColor: C.line, backgroundColor: "#fff", padding: 14, fontSize: 15, color: C.ink, textAlignVertical: "top" }} />
-      {mine ? <Button title={plan ? "Save changes" : "Add to calendar"} disabled={!title.trim()} onPress={save} style={{ marginTop: 16 }} /> : null}
+      {mine ? <Button title={plan ? "Save changes" : seed || own ? "Add ritual" : "Add to calendar"} disabled={!title.trim()} onPress={save} style={{ marginTop: 16 }} /> : null}
       {plan && mine ? <Button kind="plain" title={sure ? "Tap again to delete" : "Delete plan"} icon={<Trash2 size={17} color={C.sos} />} textStyle={{ color: C.sos }} onPress={del} style={{ marginTop: 8 }} /> : null}
       {plan && !mine ? <T style={{ marginTop: 16, textAlign: "center", fontSize: 13, color: C.faint }}>Added by {plan.createdBy.name}. Only they can change it.</T> : null}
+    </Sheet>
+  );
+}
+
+/* ---------------------------------------------------------------- rituals: the full list */
+
+const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+function ritualWhen(r: Ritual) {
+  const [h, m] = (r.time ?? "0:0").split(":").map(Number);
+  const t = r.time ? `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "am" : "pm"}` : "all day";
+  if (r.repeat === "daily") return `Every day · ${t}`;
+  if (r.repeat === "weekly") return `Every ${DAYS[r.weekday ?? 0]} · ${t}`;
+  if (r.repeat === "monthly") return `Once a month, on a ${DAYS[r.weekday ?? 0]} · ${t}`;
+  const mon = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][(r.month ?? 1) - 1];
+  return `Every year, ${r.day ?? 1} ${mon} · ${t}`;
+}
+
+function RitualLibrary({ open, onClose, onPick, onOwn }: { open: boolean; onClose: () => void; onPick: (r: Ritual) => void; onOwn: () => void }) {
+  const [group, setGroup] = useState<RitualGroup | "all">("all");
+  const groups = RITUAL_GROUPS.filter((g) => group === "all" || g.v === group);
+  return (
+    <Sheet open={open} onClose={onClose} title="Family rituals" tall>
+      <T style={{ paddingHorizontal: 4, fontSize: 14, lineHeight: 20, color: C.soft }}>Small things your family does together, again and again. Pick one and make it yours.</T>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 12, marginHorizontal: -20 }} contentContainerStyle={{ paddingHorizontal: 20, gap: 6 }}>
+        {[{ v: "all" as const, l: "All" }, ...RITUAL_GROUPS].map((g) => <Chip key={g.v} on={group === g.v} onPress={() => { feel.tap(); setGroup(g.v); }} label={g.l} />)}
+      </ScrollView>
+      <Press accessibilityLabel="Make your own ritual" onPress={onOwn} style={{ marginTop: 12, flexDirection: "row", alignItems: "center", gap: 12, borderRadius: 18, borderWidth: 1.5, borderStyle: "dashed", borderColor: C.brand, backgroundColor: "#fff", padding: 12 }}>
+        <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: C.brandSoft, alignItems: "center", justifyContent: "center" }}><Plus size={20} color={C.brand} /></View>
+        <View style={{ flex: 1 }}><T style={{ fontSize: 15, fontWeight: "700" }}>Make your own ritual</T><T style={{ fontSize: 13, color: C.soft }}>Something only your family does</T></View>
+      </Press>
+      {groups.map((g) => (
+        <View key={g.v} style={{ marginTop: 16 }}>
+          <T style={{ marginBottom: 8, paddingHorizontal: 4, fontSize: 13, fontWeight: "600", color: C.faint }}>{g.l}</T>
+          <View style={{ gap: 8 }}>
+            {RITUALS.filter((r) => r.repeat === g.v).map((r) => (
+              <Press key={r.id} accessibilityLabel={r.title} onPress={() => onPick(r)} style={{ flexDirection: "row", alignItems: "flex-start", gap: 12, borderRadius: 18, backgroundColor: "#fff", padding: 12 }}>
+                <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: "#eef3ff", alignItems: "center", justifyContent: "center" }}><T style={{ fontSize: 22 }}>{r.emoji}</T></View>
+                <View style={{ flex: 1 }}>
+                  <T style={{ fontSize: 15, fontWeight: "700", lineHeight: 19 }}>{r.title}</T>
+                  <T style={{ marginTop: 2, fontSize: 13, lineHeight: 18, color: C.soft }}>{r.why}</T>
+                  <View style={{ marginTop: 4, flexDirection: "row", alignItems: "center", gap: 4 }}><RepeatIcon size={12} color={C.brand} /><T style={{ fontSize: 12, fontWeight: "500", color: C.brand }}>{ritualWhen(r)}</T></View>
+                </View>
+                <Plus size={18} color={C.faint} style={{ marginTop: 12 }} />
+              </Press>
+            ))}
+          </View>
+        </View>
+      ))}
     </Sheet>
   );
 }
@@ -262,7 +293,7 @@ function RitualTour({ open, onClose, onPick }: { open: boolean; onClose: () => v
             <T style={{ fontSize: 21, fontWeight: "600", letterSpacing: -0.4, textAlign: "center" }}>FamCircle keeps them going</T>
             <View style={{ marginTop: 16, gap: 10 }}>
               {[
-                { e: "✨", t: "Pick a ritual", d: "Choose from 27 ideas or make your own." },
+                { e: "✨", t: "Tap + Ritual", d: "Choose from 27 ideas or make your own." },
                 { e: "🕖", t: "Make it yours", d: "Change the name, day, time and who it's for." },
                 { e: "🔔", t: "We'll remind everyone", d: "It sits in the calendar with your other plans. Tap \"I'm in\" each time." },
               ].map((x, i) => (
@@ -355,7 +386,8 @@ export function CalendarTab({ state, me, plans, refresh, bell, focusEvent, onFoc
   const today = startOfDay(new Date(now));
   const [week, setWeek] = useState(() => startOfWeek(new Date()));
   const [day, setDay] = useState<Date>(() => startOfDay(new Date()));
-  const [edit, setEdit] = useState<{ plan: Plan | null; n: number; preset?: string; ritual?: Ritual | null } | null>(null);
+  const [edit, setEdit] = useState<{ plan: Plan | null; n: number; preset?: string; ritual?: Ritual | null; own?: boolean } | null>(null);
+  const [library, setLibrary] = useState(false);
   const say = useToast();
 
   // The first time someone opens the calendar, show what rituals are.
@@ -365,7 +397,9 @@ export function CalendarTab({ state, me, plans, refresh, bell, focusEvent, onFoc
     if (!pref.get(TOUR_KEY)) setTour(Date.now());
   }, []);
   const closeTour = () => { setTour(null); pref.set(TOUR_KEY, "1"); };
-  const pickRitual = (r: Ritual | null) => { closeTour(); setTimeout(() => setEdit({ plan: null, n: Date.now(), ritual: r }), 350); };
+  // From the tour: a starter opens ready to add; "see all" opens the full list.
+  const pickRitual = (r: Ritual | null) => { closeTour(); setTimeout(() => (r ? setEdit({ plan: null, n: Date.now(), ritual: r }) : setLibrary(true)), 350); };
+  const fromLibrary = (e: { ritual?: Ritual; own?: boolean }) => { setLibrary(false); setTimeout(() => setEdit({ plan: null, n: Date.now(), ...e }), 350); };
 
   // Opened from a notification: show that plan.
   const [handled, setHandled] = useState<string | null>(null);
@@ -409,7 +443,6 @@ export function CalendarTab({ state, me, plans, refresh, bell, focusEvent, onFoc
             <T style={{ fontSize: 24, fontWeight: "600", letterSpacing: -0.7 }}>Calendar</T>
             <T numberOfLines={1} style={{ fontSize: 13, color: C.soft }}>{state.circle.emoji} {state.circle.name} · plans, rituals, birthdays</T>
           </View>
-          <Press accessibilityLabel="Rituals" onPress={() => setTour(Date.now())} style={{ minHeight: 40, borderRadius: 999, backgroundColor: C.brandSoft, paddingHorizontal: 14, flexDirection: "row", alignItems: "center", gap: 6 }}><Sparkles size={15} color={C.brandInk} /><T style={{ fontSize: 14, fontWeight: "600", color: C.brandInk }}>Rituals</T></Press>
           {bell}
         </View>
         <View style={{ paddingHorizontal: 12, paddingTop: 8, paddingBottom: 12 }}>
@@ -447,7 +480,7 @@ export function CalendarTab({ state, me, plans, refresh, bell, focusEvent, onFoc
             <T style={{ marginTop: 8, fontSize: 17, fontWeight: "600" }}>Nothing planned yet</T>
             <T style={{ marginTop: 4, fontSize: 14, color: C.soft, textAlign: "center" }}>Birthdays, school events, family rituals, doctor visits. Everyone sees them and gets a reminder.</T>
             <View style={{ marginTop: 20, flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 8 }}>
-              <Chip on label="🪔 Start a family ritual" onPress={() => setTour(Date.now())} style={{ minHeight: 42 }} />
+              <Chip on label="🪔 Start a family ritual" onPress={() => setLibrary(true)} style={{ minHeight: 42 }} />
               {[{ e: "🎂", t: "Add a birthday" }, { e: "🏫", t: "School event" }].map((x) => <Chip key={x.t} label={`${x.e} ${x.t}`} onPress={() => setEdit({ plan: null, n: Date.now(), preset: x.e })} style={{ minHeight: 42 }} />)}
             </View>
           </View>
@@ -462,13 +495,17 @@ export function CalendarTab({ state, me, plans, refresh, bell, focusEvent, onFoc
         ))}
       </ScrollView>
 
-      <Animated.View entering={ZoomIn.springify()} style={{ position: "absolute", right: 20, bottom: 20 }}>
+      <Animated.View entering={ZoomIn.springify()} style={{ position: "absolute", right: 20, bottom: 20, flexDirection: "row", alignItems: "center", gap: 10 }}>
+        <Press accessibilityLabel="New ritual" onPress={() => setLibrary(true)} style={[{ minHeight: 54, borderRadius: 999, backgroundColor: "#fff", borderWidth: 1.5, borderColor: C.brandSoft, paddingLeft: 16, paddingRight: 20, flexDirection: "row", alignItems: "center", gap: 8 }, shadow(14, 30, 0.2)]}>
+          <Sparkles size={19} color={C.brand} /><T style={{ color: C.brandInk, fontSize: 16, fontWeight: "600" }}>Ritual</T>
+        </Press>
         <Press accessibilityLabel="New plan" onPress={() => setEdit({ plan: null, n: Date.now() })} style={[{ minHeight: 54, borderRadius: 999, backgroundColor: C.brand, paddingLeft: 16, paddingRight: 20, flexDirection: "row", alignItems: "center", gap: 8 }, shadow(14, 30, 0.35)]}>
           <Plus size={21} color="#fff" /><T style={{ color: "#fff", fontSize: 16, fontWeight: "600" }}>Plan</T>
         </Press>
       </Animated.View>
 
-      <PlanSheet key={edit?.n ?? 0} open={Boolean(edit)} onClose={() => setEdit(null)} state={state} me={me} plan={edit?.plan ?? null} day={day} onSaved={refresh} preset={edit?.preset ?? null} ritual={edit?.ritual ?? null} />
+      <PlanSheet key={edit?.n ?? 0} open={Boolean(edit)} onClose={() => setEdit(null)} state={state} me={me} plan={edit?.plan ?? null} day={day} onSaved={refresh} preset={edit?.preset ?? null} ritual={edit?.ritual ?? null} own={edit?.own} />
+      <RitualLibrary open={library} onClose={() => setLibrary(false)} onPick={(r) => fromLibrary({ ritual: r })} onOwn={() => fromLibrary({ own: true })} />
       <RitualTour key={tour ?? 0} open={tour !== null} onClose={closeTour} onPick={pickRitual} />
     </View>
   );
