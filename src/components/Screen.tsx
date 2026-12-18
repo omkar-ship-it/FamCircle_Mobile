@@ -11,7 +11,7 @@ import Svg, { Circle, Path } from "react-native-svg";
 import { BookOpen, Calculator, Camera, ChevronLeft, ChevronRight, Clock, Contact, Folder, Gamepad2, Globe, Heart, Image as ImageIcon, LayoutGrid, MessageCircle, Music, Phone, Play, Settings, Share2, Smartphone, Users } from "lucide-react-native";
 import { api, first, type Member, type Post } from "../lib/api";
 import { enableScreen, rechooseApps, screenStatus, screenSupported, syncScreen, type ScreenStatus } from "../lib/screen";
-import { appLook, catInfo, fixDay, hm, isDark, localDay, ringFill, ZONES, zone, type ScreenDay } from "../lib/screenKinds";
+import { appLook, fixDay, hm, isDark, localDay, ringFill, ZONES, zone, type ScreenDay } from "../lib/screenKinds";
 import { C, num } from "../lib/theme";
 import { Button, Field, Press, Sheet, T } from "./ui";
 
@@ -89,12 +89,6 @@ export function AppIcon({ name, cat, size = 30 }: { name: string; cat: string; s
   );
 }
 
-function CatIcon({ k, size = 13 }: { k: string; size?: number }) {
-  const info = catInfo(k);
-  const Icon = ICONS[info.icon] ?? LayoutGrid;
-  return <Icon size={size} color={info.color} strokeWidth={2.4} />;
-}
-
 const usualOf = (days: ScreenDay[], day: string) => {
   const before = days.filter((d) => d.day < day).slice(0, 7);
   return before.length >= 3 ? Math.round(before.reduce((s, d) => s + d.total, 0) / before.length) : null;
@@ -149,22 +143,6 @@ function Bars({ bars, usual, selected, onPick }: { bars: { day: string; m: numbe
           </Press>
         );
       })}
-    </View>
-  );
-}
-
-/** The top three categories as soft pills in one row; the rest is in the app list. */
-function CatBar({ cats }: { cats: { k: string; m: number }[] }) {
-  const top = cats.filter((c) => c.m > 0).slice(0, 3);
-  if (!top.length) return null;
-  return (
-    <View style={{ marginTop: 16, flexDirection: "row", gap: 6, overflow: "hidden" }}>
-      {top.map((c) => (
-        <View key={c.k} style={{ flexShrink: 1, flexDirection: "row", alignItems: "center", gap: 5, borderRadius: 999, paddingVertical: 4, paddingLeft: 8, paddingRight: 10, backgroundColor: `${catInfo(c.k).color}17` }}>
-          <CatIcon k={c.k} />
-          <T numberOfLines={1} style={{ flexShrink: 1, fontSize: 12.5, color: C.soft }}>{catInfo(c.k).label} <T style={[{ fontSize: 12.5, fontWeight: "600", color: C.ink }, num]}>{hm(c.m)}</T></T>
-        </View>
-      ))}
     </View>
   );
 }
@@ -298,8 +276,7 @@ export function ScreenCard({ m, mine, circleId }: { m: Member; mine: boolean; ci
       {weekDays > 1 ? <T style={{ marginTop: 2, textAlign: "center", fontSize: 11.5, color: C.faint }}>{hm(Math.round(weekTotal / weekDays))} a day on average · tap a day</T> : null}
       {shown ? (
         <Animated.View key={`d-${shown.day}`} entering={FadeIn.duration(200)}>
-          {shown.cats ? <CatBar cats={shown.cats} /> : null}
-          {shown.apps ? <Apps apps={shown.apps} /> : shown.approx ? <T style={{ marginTop: 12, fontSize: 12.5, color: C.faint }}>App details stay on {mine ? "your" : `${first(m.name)}'s`} iPhone. Apple doesn&apos;t let apps share them.</T> : null}
+                    {shown.apps ? <Apps apps={shown.apps} /> : shown.approx ? <T style={{ marginTop: 12, fontSize: 12.5, color: C.faint }}>App details stay on {mine ? "your" : `${first(m.name)}'s`} iPhone. Apple doesn&apos;t let apps share them.</T> : null}
           {facts.length ? <T style={{ marginTop: 14, paddingTop: 10, borderTopWidth: 1, borderColor: C.line, fontSize: 12.5, color: C.soft }}>{facts.join(" · ")}</T> : null}
         </Animated.View>
       ) : null}
@@ -386,8 +363,7 @@ export function SnapshotCard({ s: raw }: { s: Snapshot }) {
         </View>
         {s.usual != null && s.range !== "week" ? <Diff total={s.total} usual={s.usual} /> : null}
       </View>
-      {s.cats ? <CatBar cats={s.cats} /> : null}
-      {s.apps ? (
+            {s.apps ? (
         <View style={{ marginTop: 12, flexDirection: "row", flexWrap: "wrap", columnGap: 12, rowGap: 6 }}>
           {s.apps.slice(0, 3).map((a) => (
             <View key={a.n} style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
