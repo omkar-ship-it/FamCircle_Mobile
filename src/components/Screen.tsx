@@ -153,24 +153,24 @@ function Bars({ bars, usual, selected, onPick }: { bars: { day: string; m: numbe
   );
 }
 
+/** The top three categories as soft pills in one row; the rest is in the app list. */
 function CatBar({ cats }: { cats: { k: string; m: number }[] }) {
-  const sum = cats.reduce((s, c) => s + c.m, 0) || 1;
+  const top = cats.filter((c) => c.m > 0).slice(0, 3);
+  if (!top.length) return null;
   return (
-    <>
-      <View style={{ marginTop: 16, height: 10, flexDirection: "row", gap: 3 }}>
-        {cats.map((c) => <View key={c.k} style={{ flex: c.m / sum, height: 10, borderRadius: 5, backgroundColor: catInfo(c.k).color }} />)}
-      </View>
-      <View style={{ marginTop: 10, flexDirection: "row", flexWrap: "wrap", columnGap: 14, rowGap: 6 }}>
-        {cats.slice(0, 5).map((c) => (
-          <View key={c.k} style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
-            <CatIcon k={c.k} />
-            <T style={{ fontSize: 12.5, color: C.soft }}>{catInfo(c.k).label} <T style={[{ fontSize: 12.5, fontWeight: "600", color: C.ink }, num]}>{hm(c.m)}</T></T>
-          </View>
-        ))}
-      </View>
-    </>
+    <View style={{ marginTop: 16, flexDirection: "row", gap: 6, overflow: "hidden" }}>
+      {top.map((c) => (
+        <View key={c.k} style={{ flexShrink: 1, flexDirection: "row", alignItems: "center", gap: 5, borderRadius: 999, paddingVertical: 4, paddingLeft: 8, paddingRight: 10, backgroundColor: `${catInfo(c.k).color}17` }}>
+          <CatIcon k={c.k} />
+          <T numberOfLines={1} style={{ flexShrink: 1, fontSize: 12.5, color: C.soft }}>{catInfo(c.k).label} <T style={[{ fontSize: 12.5, fontWeight: "600", color: C.ink }, num]}>{hm(c.m)}</T></T>
+        </View>
+      ))}
+    </View>
   );
 }
+
+/** An app's strip in its own colour (near-black brands in the brand green). */
+const barColor = (n: string, c: string) => { const col = appLook(n, c).color; return isDark(col) ? C.brand : col; };
 
 function Apps({ apps }: { apps: { n: string; c: string; m: number }[] }) {
   const max = apps[0]?.m || 1;
@@ -180,7 +180,7 @@ function Apps({ apps }: { apps: { n: string; c: string; m: number }[] }) {
         <View key={a.n} style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
           <AppIcon name={a.n} cat={a.c} />
           <T numberOfLines={1} style={{ width: 100, fontSize: 14, fontWeight: "500" }}>{a.n}</T>
-          <View style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: C.sunk, overflow: "hidden" }}><Grow pct={(a.m / max) * 100} color={catInfo(a.c).color} delay={i * 40} /></View>
+          <View style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: C.sunk, overflow: "hidden" }}><Grow pct={(a.m / max) * 100} color={barColor(a.n, a.c)} delay={i * 40} /></View>
           <T style={[{ width: 54, textAlign: "right", fontSize: 13, fontWeight: "500", color: C.soft }, num]}>{hm(a.m)}</T>
         </View>
       ))}

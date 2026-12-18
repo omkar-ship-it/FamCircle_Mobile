@@ -88,7 +88,7 @@ export type AppLook = { cat: string; color: string; brand: BrandIcon | null; ico
 export function appLook(name: string, cat: string): AppLook {
   const k = name.trim().toLowerCase();
   const brand = BRANDS.find((b) => b.n.includes(k)) ?? null;
-  if (brand) return { cat: brand.c === "other" && cat !== "other" ? cat : brand.c, color: brand.hex, brand, icon: null, letter: "" };
+  if (brand) return { cat: brand.c, color: brand.hex, brand, icon: null, letter: "" };
   const sys = SYSTEM[k];
   if (sys) return { cat: sys.c, color: sys.color, brand: null, icon: sys.icon, letter: "" };
   return { cat, color: catInfo(cat).color, brand: null, icon: null, letter: Array.from(name.trim())[0]?.toUpperCase() ?? "?" };
