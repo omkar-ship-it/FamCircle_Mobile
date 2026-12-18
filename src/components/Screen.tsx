@@ -120,8 +120,8 @@ function Setup({ status, onDone }: { status: ScreenStatus; onDone: () => void })
       </View>
       <T style={{ marginTop: 10, fontSize: 14, lineHeight: 20, color: C.soft }}>
         {ios
-          ? "FamCircle uses Apple's Screen Time to count about how long you're on your iPhone each day. Your circle sees the total as a ring around your face. App names stay on this iPhone."
-          : "FamCircle reads how long you use each app on this phone. Your circle sees your daily total as a ring around your face, plus your top apps and categories. It never sees what you do inside apps."}
+          ? "FamCircle uses Apple's Screen Time to count about how long you're on your iPhone each day. Only you see it until you choose to show it to your family. App names stay on this iPhone."
+          : "FamCircle reads how long you use each app on this phone. Only you see it until you choose to show it to your family: a ring around your face, your top apps and categories. It never sees what you do inside apps."}
       </T>
       {status === "denied" ? <T style={{ marginTop: 8, fontSize: 13, color: C.sos }}>Screen Time access is off. Turn it on in Settings → Screen Time, then try again.</T> : null}
       <Button title={ios ? (status === "needsApps" ? "Choose apps to count" : "Turn on screen time") : "Open Usage access"} busy={busy} onPress={go} style={{ marginTop: 14 }} />
@@ -192,10 +192,10 @@ export function ScreenCard({ m, mine, circleId }: { m: Member; mine: boolean; ci
         <>
           <View style={{ marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderColor: C.line, flexDirection: "row", alignItems: "center", gap: 12 }}>
             <View style={{ flex: 1 }}>
-              <T style={{ fontSize: 14, fontWeight: "500" }}>Family can see this</T>
-              <T style={{ fontSize: 12.5, color: C.faint }}>Everyone in your circles sees your ring and this card</T>
+              <T style={{ fontSize: 14, fontWeight: "500" }}>Show to my family</T>
+              <T style={{ fontSize: 12.5, color: C.faint }}>{data.share ? "Everyone in your circles sees your ring and this card" : "Only you can see this. Turn on to share it."}</T>
             </View>
-            <Switch value={data.share !== false} onValueChange={setShare} trackColor={{ true: C.brand, false: C.line }} thumbColor="#fff" />
+            <Switch value={data.share === true} onValueChange={setShare} trackColor={{ true: C.brand, false: C.line }} thumbColor="#fff" />
           </View>
           <Press onPress={() => setSharing(true)} style={{ marginTop: 12, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, borderRadius: 14, backgroundColor: C.brandSoft, paddingVertical: 11 }}>
             <Share2 size={16} color={C.brandInk} />
