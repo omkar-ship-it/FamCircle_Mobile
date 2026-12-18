@@ -7,7 +7,7 @@ import Animated, { FadeIn, FadeInRight, LinearTransition, ZoomIn, runOnJS } from
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api, first, useNow, type CircleState, type Person } from "../lib/api";
 import { feel } from "../lib/feel";
-import { occurrences, type Repeat } from "../lib/occur";
+import { nextOccurrence, occurrences, type Repeat } from "../lib/occur";
 import { pref } from "../lib/prefs";
 import { RITUAL_GROUPS, RITUALS, ritualStart, STARTER_RITUALS, type Ritual, type RitualGroup } from "../lib/rituals";
 import { C, num, shadow } from "../lib/theme";
@@ -58,6 +58,60 @@ export function occurrencesIn(plans: Plan[], from: Date, to: Date): Occ[] {
 }
 
 /* ---------------------------------------------------------------- today, on the map */
+
+/** Everyone's special days (birthdays, anniversaries, anything every year), soonest first. */
+function familyDates(plans: Plan[], members: CircleState["members"], now: number) {
+  const from = startOfDay(new Date(now));
+  const esc = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return plans
+    .filter((p) => p.repeat === "yearly")
+    .map((p) => {
+      const at = nextOccurrence(new Date(p.startsAt), "yearly", from);
+      // "Riya's birthday" shows Riya's face.
+      const who = members.find((m) => [m.nickname, first(m.name)].some((n) => n && n.length > 1 && new RegExp(`\\b${esc(n)}\\b`, "i").test(p.title)));
+      return at ? { plan: p, at, who: who ?? null, days: Math.round((startOfDay(at).getTime() - from.getTime()) / DAY) } : null;
+    })
+    .filter((x): x is NonNullable<typeof x> => Boolean(x))
+    .sort((a, b) => a.at.getTime() - b.at.getTime());
+}
+
+function FamilyDates({ plans, state, now, onOpen, onAdd }: { plans: Plan[]; state: CircleState; now: number; onOpen: (p: Plan) => void; onAdd: (emoji: string) => void }) {
+  const dates = useMemo(() => familyDates(plans, state.members, now), [plans, state.members, now]);
+  return (
+    <View style={{ marginBottom: 8 }}>
+      <View style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", paddingHorizontal: 4 }}>
+        <T style={{ fontSize: 13, fontWeight: "600", color: C.faint }}>Family dates</T>
+        {dates.length ? <T style={{ fontSize: 12.5, color: C.faint }}>{dates.length} {dates.length === 1 ? "date" : "dates"} a year</T> : null}
+      </View>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16, marginTop: 8 }} contentContainerStyle={{ paddingHorizontal: 16, gap: 10 }}>
+        {dates.map(({ plan, at, who, days }, i) => {
+          const soon = days <= 7;
+          return (
+            <Animated.View key={plan.id} entering={FadeInRight.delay(Math.min(i, 6) * 30).duration(260)}>
+              <Press onPress={() => onOpen(plan)} accessibilityLabel={`${plan.title}, ${at.toDateString()}`} style={{ width: 128, borderRadius: 20, padding: 12, backgroundColor: days === 0 ? "#ffe8ee" : "#fff", borderWidth: days === 0 ? 1.5 : 0, borderColor: "#f3a3b6" }}>
+                <View style={{ width: 40 }}>
+                  {who ? <Avatar p={who} size={38} /> : <View style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: C.sunk, alignItems: "center", justifyContent: "center" }}><T style={{ fontSize: 20 }}>{plan.emoji}</T></View>}
+                  {who ? <T style={{ position: "absolute", right: -4, bottom: -4, fontSize: 15 }}>{plan.emoji}</T> : null}
+                </View>
+                <T numberOfLines={2} style={{ marginTop: 8, minHeight: 36, fontSize: 14, fontWeight: "600", lineHeight: 18 }}>{plan.title}</T>
+                <T style={{ marginTop: 2, fontSize: 12.5, color: C.soft }}>{at.toLocaleDateString("en-IN", { day: "numeric", month: "short" })}</T>
+                <View style={{ marginTop: 6, alignSelf: "flex-start", borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, backgroundColor: days === 0 ? "#e0577a" : soon ? "#fff1e0" : C.sunk }}>
+                  <T style={{ fontSize: 11.5, fontWeight: "600", color: days === 0 ? "#fff" : soon ? "#b45309" : C.soft }}>{days === 0 ? "Today 🎉" : days === 1 ? "Tomorrow" : days < 60 ? `in ${days} days` : `in ${Math.round(days / 30)} months`}</T>
+                </View>
+              </Press>
+            </Animated.View>
+          );
+        })}
+        {[{ e: "🎂", t: "Birthday" }, { e: "💍", t: "Anniversary" }].map((x) => (
+          <Press key={x.t} onPress={() => onAdd(x.e)} style={{ width: 104, borderRadius: 20, borderWidth: 1.5, borderStyle: "dashed", borderColor: C.line, alignItems: "center", justifyContent: "center", gap: 6, padding: 12 }}>
+            <T style={{ fontSize: 22 }}>{x.e}</T>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 3 }}><Plus size={14} color={C.soft} /><T style={{ fontSize: 13, fontWeight: "600", color: C.soft }}>{x.t}</T></View>
+          </Press>
+        ))}
+      </ScrollView>
+    </View>
+  );
+}
 
 export function TodayStrip({ plans, onOpen }: { plans: Plan[] | null; onOpen: () => void }) {
   const now = useNow(60_000);
@@ -111,7 +165,7 @@ function PlanSheet({ open, onClose, state, me, plan, day, onSaved, preset, ritua
   const say = useToast();
   const seed = !plan && ritual ? ritualStart(ritual) : null;
   const start = plan ? new Date(plan.startsAt) : seed ? seed.date : (() => { const d = new Date(day); const n = new Date(); d.setHours(Math.min(20, n.getHours() + 1), 0, 0, 0); return d; })();
-  const birthday = !plan && preset === "🎂";
+  const birthday = !plan && (preset === "🎂" || preset === "💍");
   const [emoji, setEmoji] = useState(plan?.emoji ?? (seed ? ritual!.emoji : preset) ?? "📅");
   const [title, setTitle] = useState(plan?.title ?? (seed ? ritual!.title : ""));
   const [allDay, setAllDay] = useState(plan?.allDay ?? (seed ? seed.allDay : birthday));
@@ -166,7 +220,7 @@ function PlanSheet({ open, onClose, state, me, plan, day, onSaved, preset, ritua
           </Press>
         ))}
       </ScrollView>
-      <Field accessibilityLabel="What's the plan?" editable={mine} style={{ marginTop: 12, fontSize: 18, fontWeight: "600" }} placeholder={own ? "Sunday chai with Nani, Friday prayers…" : emoji === "🎂" ? "Riya's birthday" : "Pizza night, PTM, Dadi's check-up…"} value={title} maxLength={80} onChangeText={setTitle} />
+      <Field accessibilityLabel="What's the plan?" editable={mine} style={{ marginTop: 12, fontSize: 18, fontWeight: "600" }} placeholder={own ? "Sunday chai with Nani, Friday prayers…" : emoji === "🎂" ? "Riya's birthday" : emoji === "💍" ? "Amma & Nanna's anniversary" : "Pizza night, PTM, Dadi's check-up…"} value={title} maxLength={80} onChangeText={setTitle} />
 
       <View style={{ marginTop: 12, flexDirection: "row", gap: 8 }}>
         <WhenField label="Date" mode="date" value={when} disabled={!mine} onChange={setDate} />
@@ -477,6 +531,7 @@ export function CalendarTab({ state, me, plans, refresh, bell, focusEvent, onFoc
 
       <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 14, paddingBottom: 110 }}>
         {!plans ? <View style={{ paddingVertical: 64, alignItems: "center" }}><Spinner /></View> : null}
+        {plans ? <FamilyDates plans={plans} state={state} now={now} onOpen={(p) => setEdit({ plan: p, n: Date.now() })} onAdd={(e) => setEdit({ plan: null, n: Date.now(), preset: e })} /> : null}
         {plans && !groups.length ? (
           <View style={{ paddingHorizontal: 24, paddingTop: 40, alignItems: "center" }}>
             <T style={{ fontSize: 40 }}>🗓️</T>
