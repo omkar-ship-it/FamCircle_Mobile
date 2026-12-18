@@ -1,43 +1,98 @@
 /**
  * Screen time in the app: the ring around someone's face, the card on their
- * profile (with turning it on for yourself), the snapshot posted in Space,
- * and the sheet to share one. Mirrors components/Screen.tsx on the website.
+ * profile (tap a day to see it; ‹ for the week before; turning it on for
+ * yourself), the snapshot posted in Space, and the sheet to share one.
+ * Mirrors components/Screen.tsx on the website.
  */
 import { useCallback, useEffect, useState } from "react";
 import { AppState, Platform, Switch, View } from "react-native";
-import Svg, { Circle } from "react-native-svg";
-import { Share2, Smartphone } from "lucide-react-native";
+import Animated, { Easing, FadeIn, useAnimatedProps, useAnimatedStyle, useSharedValue, withDelay, withTiming } from "react-native-reanimated";
+import Svg, { Circle, Path } from "react-native-svg";
+import { BookOpen, Calculator, Camera, ChevronLeft, ChevronRight, Clock, Contact, Folder, Gamepad2, Globe, Heart, Image as ImageIcon, LayoutGrid, MessageCircle, Music, Phone, Play, Settings, Share2, Smartphone, Users } from "lucide-react-native";
 import { api, first, type Member, type Post } from "../lib/api";
 import { enableScreen, rechooseApps, screenStatus, screenSupported, syncScreen, type ScreenStatus } from "../lib/screen";
-import { catInfo, hm, localDay, ringFill, ZONES, zone, type ScreenDay } from "../lib/screenKinds";
+import { appLook, catInfo, fixDay, hm, isDark, localDay, ringFill, ZONES, zone, type ScreenDay } from "../lib/screenKinds";
 import { C, num } from "../lib/theme";
 import { Button, Field, Press, Sheet, T } from "./ui";
 
 type Latest = { day: string; total: number; approx: boolean } | null | undefined;
+type Data = { shared: boolean; share?: boolean; days: ScreenDay[] };
 export type Snapshot = {
   range: "today" | "yesterday" | "week"; day: string; total: number; avg: number | null; usual: number | null;
   cats: { k: string; m: number }[] | null; apps: { n: string; c: string; m: number }[] | null;
   bars: { day: string; m: number }[]; pickups: number | null; longest: number | null; approx: boolean;
 };
 
+type IconT = typeof Users;
+const ICONS: Record<string, IconT> = { Users, Play, Gamepad2, MessageCircle, Music, Globe, BookOpen, LayoutGrid, Phone, Contact, Camera, Image: ImageIcon, Settings, Clock, Calculator, Folder, Heart };
+const EASE = Easing.bezier(0.22, 1, 0.36, 1);
+const ACircle = Animated.createAnimatedComponent(Circle);
+
 /** Today's numbers, or nothing if the latest day isn't today on this phone. */
 export const today = (s: Latest) => (s && s.day === localDay() ? s : null);
 
-/** A coloured ring around a face. Green under 2 h, amber to 4 h, red beyond; full at 6 h. */
-export function UsageRing({ screen, size, width = 3, gap = 2, children }: { screen: Latest; size: number; width?: number; gap?: number; children: React.ReactNode }) {
+/** "1h 48m" → "1h48" for the small badge under a face. */
+const short = (m: number) => (m >= 60 ? `${Math.floor(m / 60)}h${String(m % 60).padStart(2, "0")}` : `${m}m`);
+
+/** A ring that draws itself to `fill` (0–1). */
+function Ring({ size, width, color, fill }: { size: number; width: number; color: string; fill: number }) {
+  const r = (size - width) / 2, c = 2 * Math.PI * r;
+  const p = useSharedValue(0);
+  useEffect(() => { p.set(withTiming(fill, { duration: 900, easing: EASE })); }, [fill, p]);
+  const props = useAnimatedProps(() => ({ strokeDashoffset: c * (1 - p.value) }));
+  return (
+    <Svg width={size} height={size} style={{ position: "absolute", transform: [{ rotate: "-90deg" }] }}>
+      <Circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="rgba(22,32,27,0.08)" strokeWidth={width} />
+      <ACircle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={color} strokeWidth={width} strokeLinecap="round" strokeDasharray={`${c} ${c}`} animatedProps={props} />
+    </Svg>
+  );
+}
+
+/**
+ * A coloured ring around a face. Green under 2 h, amber to 4 h, red beyond;
+ * full at 6 h. `badge` adds today's time under the face.
+ */
+export function UsageRing({ screen, size, width = 3, gap = 2, badge = false, children }: { screen: Latest; size: number; width?: number; gap?: number; badge?: boolean; children: React.ReactNode }) {
   const t = today(screen);
   if (!t) return <>{children}</>;
   const outer = size + 2 * (width + gap);
-  const r = (outer - width) / 2, c = 2 * Math.PI * r;
+  const color = ZONES[zone(t.total)];
   return (
     <View style={{ width: outer, height: outer, alignItems: "center", justifyContent: "center" }} accessibilityLabel={`Screen time today ${hm(t.total, t.approx)}`}>
-      <Svg width={outer} height={outer} style={{ position: "absolute", transform: [{ rotate: "-90deg" }] }}>
-        <Circle cx={outer / 2} cy={outer / 2} r={r} fill="none" stroke="rgba(22,32,27,0.09)" strokeWidth={width} />
-        <Circle cx={outer / 2} cy={outer / 2} r={r} fill="none" stroke={ZONES[zone(t.total)]} strokeWidth={width} strokeLinecap="round" strokeDasharray={`${c * ringFill(t.total)} ${c}`} />
-      </Svg>
+      <Ring size={outer} width={width} color={color} fill={ringFill(t.total)} />
       {children}
+      {badge ? (
+        <View style={{ position: "absolute", bottom: -6, alignSelf: "center", borderRadius: 999, backgroundColor: "#fff", paddingHorizontal: 5, paddingVertical: 1, shadowColor: "#000", shadowOpacity: 0.14, shadowRadius: 3, shadowOffset: { width: 0, height: 1 }, elevation: 2 }}>
+          <T style={[{ fontSize: 10, fontWeight: "700", color, lineHeight: 13 }, num]}>{t.approx ? "~" : ""}{short(t.total)}</T>
+        </View>
+      ) : null}
     </View>
   );
+}
+
+/** An app's own mark (Chrome, WhatsApp…), a system icon (Phone, Camera…), or a coloured initial. */
+export function AppIcon({ name, cat, size = 30 }: { name: string; cat: string; size?: number }) {
+  const look = appLook(name, cat);
+  const dark = isDark(look.color);
+  const fg = dark ? C.ink : look.color;
+  const Icon = look.icon ? ICONS[look.icon] : null;
+  return (
+    <View style={{ width: size, height: size, borderRadius: size * 0.3, alignItems: "center", justifyContent: "center", backgroundColor: dark ? C.sunk : `${look.color}1c` }}>
+      {look.brand ? (
+        <Svg viewBox="0 0 24 24" width={size * 0.56} height={size * 0.56}><Path d={look.brand.p} fill={fg} /></Svg>
+      ) : Icon ? (
+        <Icon size={size * 0.56} color={fg} strokeWidth={2.2} />
+      ) : (
+        <T style={{ fontSize: 13, fontWeight: "700", color: fg }}>{look.letter}</T>
+      )}
+    </View>
+  );
+}
+
+function CatIcon({ k, size = 13 }: { k: string; size?: number }) {
+  const info = catInfo(k);
+  const Icon = ICONS[info.icon] ?? LayoutGrid;
+  return <Icon size={size} color={info.color} strokeWidth={2.4} />;
 }
 
 const usualOf = (days: ScreenDay[], day: string) => {
@@ -48,21 +103,52 @@ const usualOf = (days: ScreenDay[], day: string) => {
 function Diff({ total, usual }: { total: number; usual: number | null }) {
   if (usual == null || Math.abs(total - usual) < 10) return null;
   const up = total > usual;
-  return <T style={{ fontSize: 13, fontWeight: "500", color: up ? "#b4532a" : C.brand }}>{up ? "↑" : "↓"} {hm(Math.abs(total - usual))} vs usual</T>;
+  return (
+    <View style={{ borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, backgroundColor: up ? "#fff1e8" : C.brandSoft }}>
+      <T style={{ fontSize: 12.5, fontWeight: "600", color: up ? "#c2410c" : C.brand }}>{up ? "↑" : "↓"} {hm(Math.abs(total - usual))} vs usual</T>
+    </View>
+  );
 }
 
-function Bars({ bars, usual }: { bars: { day: string; m: number }[]; usual: number | null }) {
+const dayName = (d: string) => {
+  if (d === localDay()) return "Today";
+  const y = new Date(); y.setDate(y.getDate() - 1);
+  if (d === localDay(y)) return "Yesterday";
+  return new Date(d + "T00:00:00").toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" });
+};
+
+/** A bar that grows to its height. */
+function Bar({ h, color, dim, delay }: { h: number; color: string; dim: boolean; delay: number }) {
+  const v = useSharedValue(3);
+  useEffect(() => { v.set(withDelay(delay, withTiming(h, { duration: 550, easing: EASE }))); }, [h, delay, v]);
+  const style = useAnimatedStyle(() => ({ height: v.value }));
+  return <Animated.View style={[{ width: "100%", borderRadius: 7, backgroundColor: color, opacity: dim ? 0.42 : 1 }, style]} />;
+}
+
+/** A strip that grows to `pct` of its row. */
+function Grow({ pct, color, delay = 0, h = 6 }: { pct: number; color: string; delay?: number; h?: number }) {
+  const v = useSharedValue(0);
+  useEffect(() => { v.set(withDelay(delay, withTiming(pct, { duration: 600, easing: EASE }))); }, [pct, delay, v]);
+  const style = useAnimatedStyle(() => ({ width: `${v.value}%` }));
+  return <Animated.View style={[{ height: h, borderRadius: h / 2, backgroundColor: color }, style]} />;
+}
+
+/** Seven bars; tap one to see that day. A dashed line marks the usual day. */
+function Bars({ bars, usual, selected, onPick }: { bars: { day: string; m: number }[]; usual: number | null; selected?: string; onPick?: (day: string) => void }) {
   const max = Math.max(60, usual ?? 0, ...bars.map((b) => b.m));
-  const H = 62;
+  const H = 64;
   return (
-    <View style={{ marginTop: 6, height: 80, flexDirection: "row", alignItems: "flex-end", gap: 7 }}>
-      {usual != null ? <View pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, bottom: 18 + (usual / max) * H, borderTopWidth: 1, borderStyle: "dashed", borderColor: "rgba(154,161,156,0.7)" }} /> : null}
-      {bars.map((b, i) => (
-        <View key={b.day} style={{ flex: 1, alignItems: "center", gap: 4 }}>
-          <View style={{ width: "100%", height: Math.max(3, (b.m / max) * H), borderRadius: 6, backgroundColor: i === bars.length - 1 ? ZONES[zone(b.m)] : "rgba(22,32,27,0.14)" }} />
-          <T style={{ fontSize: 10.5, color: C.faint }}>{"SMTWTFS"[new Date(b.day + "T00:00:00").getDay()]}</T>
-        </View>
-      ))}
+    <View style={{ marginTop: 8, height: 88, flexDirection: "row", alignItems: "flex-end", gap: 6 }}>
+      {usual != null ? <View pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, bottom: 22 + (usual / max) * H, borderTopWidth: 1, borderStyle: "dashed", borderColor: "rgba(154,161,156,0.6)" }} /> : null}
+      {bars.map((b, i) => {
+        const on = selected ? b.day === selected : i === bars.length - 1;
+        return (
+          <Press key={b.day} disabled={!onPick || !b.m} onPress={() => onPick?.(b.day)} accessibilityLabel={`${dayName(b.day)}: ${hm(b.m)}`} scale={0.94} style={{ flex: 1, alignItems: "center", gap: 6 }}>
+            <Bar h={b.m ? Math.max(4, (b.m / max) * H) : 3} color={b.m ? ZONES[zone(b.m)] : "rgba(22,32,27,0.08)"} dim={!on && b.m > 0} delay={i * 30} />
+            <T style={{ fontSize: 10.5, color: on ? C.ink : C.faint, fontWeight: on ? "700" : "400" }}>{"SMTWTFS"[new Date(b.day + "T00:00:00").getDay()]}</T>
+          </Press>
+        );
+      })}
     </View>
   );
 }
@@ -71,14 +157,14 @@ function CatBar({ cats }: { cats: { k: string; m: number }[] }) {
   const sum = cats.reduce((s, c) => s + c.m, 0) || 1;
   return (
     <>
-      <View style={{ marginTop: 12, height: 12, borderRadius: 6, overflow: "hidden", flexDirection: "row", backgroundColor: C.sunk }}>
-        {cats.map((c) => <View key={c.k} style={{ width: `${(c.m / sum) * 100}%`, backgroundColor: catInfo(c.k).color }} />)}
+      <View style={{ marginTop: 16, height: 10, flexDirection: "row", gap: 3 }}>
+        {cats.map((c) => <View key={c.k} style={{ flex: c.m / sum, height: 10, borderRadius: 5, backgroundColor: catInfo(c.k).color }} />)}
       </View>
-      <View style={{ marginTop: 8, flexDirection: "row", flexWrap: "wrap", columnGap: 12, rowGap: 4 }}>
-        {cats.slice(0, 4).map((c) => (
-          <View key={c.k} style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-            <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: catInfo(c.k).color }} />
-            <T style={{ fontSize: 12.5, color: C.soft }}>{catInfo(c.k).label} {hm(c.m)}</T>
+      <View style={{ marginTop: 10, flexDirection: "row", flexWrap: "wrap", columnGap: 14, rowGap: 6 }}>
+        {cats.slice(0, 5).map((c) => (
+          <View key={c.k} style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
+            <CatIcon k={c.k} />
+            <T style={{ fontSize: 12.5, color: C.soft }}>{catInfo(c.k).label} <T style={[{ fontSize: 12.5, fontWeight: "600", color: C.ink }, num]}>{hm(c.m)}</T></T>
           </View>
         ))}
       </View>
@@ -89,13 +175,13 @@ function CatBar({ cats }: { cats: { k: string; m: number }[] }) {
 function Apps({ apps }: { apps: { n: string; c: string; m: number }[] }) {
   const max = apps[0]?.m || 1;
   return (
-    <View style={{ marginTop: 12, gap: 9 }}>
-      {apps.slice(0, 5).map((a) => (
-        <View key={a.n} style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-          <View style={{ width: 28, height: 28, borderRadius: 9, alignItems: "center", justifyContent: "center", backgroundColor: catInfo(a.c).color + "22" }}><T style={{ fontSize: 14 }}>{catInfo(a.c).emoji}</T></View>
-          <T numberOfLines={1} style={{ width: 104, fontSize: 14, fontWeight: "500" }}>{a.n}</T>
-          <View style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: C.sunk, overflow: "hidden" }}><View style={{ width: `${(a.m / max) * 100}%`, height: 6, borderRadius: 3, backgroundColor: catInfo(a.c).color }} /></View>
-          <T style={[{ width: 56, textAlign: "right", fontSize: 13, color: C.soft }, num]}>{hm(a.m)}</T>
+    <View style={{ marginTop: 16, gap: 10 }}>
+      {apps.slice(0, 5).map((a, i) => (
+        <View key={a.n} style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+          <AppIcon name={a.n} cat={a.c} />
+          <T numberOfLines={1} style={{ width: 100, fontSize: 14, fontWeight: "500" }}>{a.n}</T>
+          <View style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: C.sunk, overflow: "hidden" }}><Grow pct={(a.m / max) * 100} color={catInfo(a.c).color} delay={i * 40} /></View>
+          <T style={[{ width: 54, textAlign: "right", fontSize: 13, fontWeight: "500", color: C.soft }, num]}>{hm(a.m)}</T>
         </View>
       ))}
     </View>
@@ -130,19 +216,25 @@ function Setup({ status, onDone }: { status: ScreenStatus; onDone: () => void })
   );
 }
 
-/** The screen-time card on someone's profile. */
+/** Opened profiles show at once; the numbers refresh behind them. */
+const cache = new Map<string, Data>();
+
+/** The screen-time card on someone's profile. Tap a bar for that day; ‹ for the week before. */
 export function ScreenCard({ m, mine, circleId }: { m: Member; mine: boolean; circleId: string }) {
-  const [data, setData] = useState<{ shared: boolean; share?: boolean; days: ScreenDay[] } | null>(null);
+  const [data, setData] = useState<Data | null>(() => cache.get(m.id) ?? null);
   const [status, setStatus] = useState<ScreenStatus | null>(mine ? null : "on");
   const [sharing, setSharing] = useState(false);
+  const [picked, setPicked] = useState<string | null>(null);
+  const [weekBack, setWeekBack] = useState(0);
   const load = useCallback(async () => {
     if (mine) {
       const s = await screenStatus();
       setStatus(s);
       if (s === "on") await syncScreen(true);
     }
-    const d = await api<{ shared: boolean; share?: boolean; days: ScreenDay[] }>(`/api/screen-time?user=${m.id}`).catch(() => ({ shared: false, days: [] as ScreenDay[] }));
-    setData(d);
+    const d = await api<Data>(`/api/screen-time?user=${m.id}`).catch(() => null);
+    if (d) cache.set(m.id, d);
+    setData((x) => d ?? x ?? { shared: false, days: [] });
   }, [m.id, mine]);
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { load(); }, [load]);
@@ -153,9 +245,8 @@ export function ScreenCard({ m, mine, circleId }: { m: Member; mine: boolean; ci
     return () => sub.remove();
   }, [mine, load]);
 
-  if (!data || !status) return <View style={[card, { height: 110, backgroundColor: "rgba(255,255,255,0.6)" }]} />;
+  if (!data || !status) return <View style={[card, { height: 150, backgroundColor: "rgba(255,255,255,0.6)" }]} />;
   if (mine && screenSupported && status !== "on" && status !== "unsupported") return <Setup status={status} onDone={load} />;
-  const t = data.days.find((d) => d.day === localDay());
   if (!data.shared || !data.days.length) {
     return (
       <View style={[card, { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: "transparent", borderWidth: 1, borderStyle: "dashed", borderColor: C.line }]}>
@@ -166,28 +257,52 @@ export function ScreenCard({ m, mine, circleId }: { m: Member; mine: boolean; ci
       </View>
     );
   }
-  const shown = t ?? data.days[0];
-  const week = Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() - 6 + i); const k = localDay(d); return { day: k, m: data.days.find((x) => x.day === k)?.total ?? 0 }; });
-  const usual = usualOf(data.days, shown.day);
-  const facts = [shown.longest ? `Longest stretch ${hm(shown.longest)}` : null, shown.pickups ? `${shown.pickups} pickups` : null, shown.late ? `${hm(shown.late)} after 11 pm` : null].filter(Boolean);
+  const days = data.days.map(fixDay);
+  const by = new Map(days.map((d) => [d.day, d]));
+  const end = new Date(); end.setDate(end.getDate() - 7 * weekBack);
+  const week = Array.from({ length: 7 }, (_, i) => { const d = new Date(end); d.setDate(d.getDate() - 6 + i); const k = localDay(d); return { day: k, m: by.get(k)?.total ?? 0 }; });
+  const fallback = [...week].reverse().find((b) => b.m > 0)?.day;
+  const sel = picked && week.some((b) => b.day === picked && b.m > 0) ? picked : fallback;
+  const shown = sel ? by.get(sel)! : null;
+  const usual = shown ? usualOf(days, shown.day) : null;
+  const facts = shown ? [shown.longest ? `Longest stretch ${hm(shown.longest)}` : null, shown.pickups ? `${shown.pickups} pickups` : null, shown.late ? `${hm(shown.late)} after 11 pm` : null].filter(Boolean) : [];
+  const older = days.some((d) => d.day < week[0].day);
+  const weekTotal = week.reduce((s, b) => s + b.m, 0), weekDays = week.filter((b) => b.m > 0).length;
   const setShare = async (share: boolean) => {
-    setData({ ...data, share });
-    await api("/api/me", { method: "PATCH", body: { screenShare: share } }).catch(() => setData({ ...data }));
+    const next = { ...data, share };
+    setData(next); cache.set(m.id, next);
+    await api("/api/me", { method: "PATCH", body: { screenShare: share } }).catch(() => setData(data));
   };
   return (
     <View style={card}>
-      <View style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "space-between" }}>
+      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
         <T style={{ fontSize: 15, fontWeight: "600" }}>Screen time</T>
-        <T style={{ fontSize: 12.5, color: C.faint }}>{t ? "Today" : "Latest"}{shown.approx ? " · iPhone, approximate" : ""}</T>
+        <View style={{ flexDirection: "row", alignItems: "center" }}>
+          <Press accessibilityLabel="Week before" disabled={!older} onPress={() => { setWeekBack(weekBack + 1); setPicked(null); }} style={{ width: 30, height: 30, alignItems: "center", justifyContent: "center", opacity: older ? 1 : 0.25 }}><ChevronLeft size={18} color={C.soft} /></Press>
+          <T style={{ minWidth: 66, textAlign: "center", fontSize: 12.5, fontWeight: "500", color: C.faint }}>{weekBack ? "Last week" : "This week"}</T>
+          <Press accessibilityLabel="Week after" disabled={!weekBack} onPress={() => { setWeekBack(weekBack - 1); setPicked(null); }} style={{ width: 30, height: 30, alignItems: "center", justifyContent: "center", opacity: weekBack ? 1 : 0.25 }}><ChevronRight size={18} color={C.soft} /></Press>
+        </View>
       </View>
-      <View style={{ marginTop: 2, flexDirection: "row", alignItems: "baseline", gap: 8 }}>
-        <T style={[{ fontSize: 26, fontWeight: "700", letterSpacing: -0.5, color: ZONES[zone(shown.total)] }, num]}>{hm(shown.total, shown.approx)}</T>
-        <Diff total={shown.total} usual={usual} />
-      </View>
-      <Bars bars={week} usual={usual} />
-      {shown.cats ? <CatBar cats={shown.cats} /> : null}
-      {shown.apps ? <Apps apps={shown.apps} /> : shown.approx ? <T style={{ marginTop: 10, fontSize: 12.5, color: C.faint }}>App details stay on {mine ? "your" : `${first(m.name)}'s`} iPhone. Apple doesn&apos;t let apps share them.</T> : null}
-      {facts.length ? <T style={{ marginTop: 12, paddingTop: 10, borderTopWidth: 1, borderColor: C.line, fontSize: 12.5, color: C.soft }}>{facts.join(" · ")}</T> : null}
+      <Animated.View key={shown?.day ?? "none"} entering={FadeIn.duration(180)}>
+        {shown ? (
+          <>
+            <T style={{ marginTop: 2, fontSize: 12.5, fontWeight: "500", color: C.faint }}>{dayName(shown.day)}{shown.approx ? " · iPhone, approximate" : ""}</T>
+            <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+              <T style={[{ fontSize: 28, fontWeight: "700", letterSpacing: -0.5, color: ZONES[zone(shown.total)] }, num]}>{hm(shown.total, shown.approx)}</T>
+              <Diff total={shown.total} usual={usual} />
+            </View>
+          </>
+        ) : <T style={{ marginTop: 8, fontSize: 14, color: C.soft }}>Nothing recorded this week.</T>}
+      </Animated.View>
+      <Bars bars={week} usual={usual} selected={sel} onPick={setPicked} />
+      {weekDays > 1 ? <T style={{ marginTop: 2, textAlign: "center", fontSize: 11.5, color: C.faint }}>{hm(Math.round(weekTotal / weekDays))} a day on average · tap a day</T> : null}
+      {shown ? (
+        <Animated.View key={`d-${shown.day}`} entering={FadeIn.duration(200)}>
+          {shown.cats ? <CatBar cats={shown.cats} /> : null}
+          {shown.apps ? <Apps apps={shown.apps} /> : shown.approx ? <T style={{ marginTop: 12, fontSize: 12.5, color: C.faint }}>App details stay on {mine ? "your" : `${first(m.name)}'s`} iPhone. Apple doesn&apos;t let apps share them.</T> : null}
+          {facts.length ? <T style={{ marginTop: 14, paddingTop: 10, borderTopWidth: 1, borderColor: C.line, fontSize: 12.5, color: C.soft }}>{facts.join(" · ")}</T> : null}
+        </Animated.View>
+      ) : null}
       {mine ? (
         <>
           <View style={{ marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderColor: C.line, flexDirection: "row", alignItems: "center", gap: 12 }}>
@@ -202,7 +317,7 @@ export function ScreenCard({ m, mine, circleId }: { m: Member; mine: boolean; ci
             <T style={{ fontSize: 14.5, fontWeight: "600", color: C.brandInk }}>Share to Space</T>
           </Press>
           {Platform.OS === "ios" ? <Press onPress={async () => { await rechooseApps(); load(); }} style={{ marginTop: 8, alignItems: "center", paddingVertical: 6 }}><T style={{ fontSize: 13, color: C.soft }}>Change which apps count</T></Press> : null}
-          <ShareScreenSheet open={sharing} onClose={() => setSharing(false)} circleId={circleId} days={data.days} />
+          <ShareScreenSheet open={sharing} onClose={() => setSharing(false)} circleId={circleId} days={days} />
         </>
       ) : null}
     </View>
@@ -258,16 +373,13 @@ export function ShareScreenSheet({ open, onClose, circleId, days }: { open: bool
 }
 
 /** The snapshot itself, in a post or a preview. */
-export function SnapshotCard({ s }: { s: Snapshot }) {
+export function SnapshotCard({ s: raw }: { s: Snapshot }) {
+  const s = fixDay(raw);
   const shown = s.range === "week" ? s.avg ?? s.total : s.total;
-  const r = 15, c = 2 * Math.PI * r;
   return (
     <View style={{ marginTop: 12, borderRadius: 18, backgroundColor: C.sunk, padding: 14 }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-        <Svg width={40} height={40} style={{ transform: [{ rotate: "-90deg" }] }}>
-          <Circle cx={20} cy={20} r={r} fill="none" stroke="rgba(22,32,27,0.1)" strokeWidth={4.5} />
-          <Circle cx={20} cy={20} r={r} fill="none" stroke={ZONES[zone(shown)]} strokeWidth={4.5} strokeLinecap="round" strokeDasharray={`${c * ringFill(shown)} ${c}`} />
-        </Svg>
+        <View style={{ width: 40, height: 40 }}><Ring size={40} width={4.5} color={ZONES[zone(shown)]} fill={ringFill(shown)} /></View>
         <View style={{ flex: 1, minWidth: 0 }}>
           <T style={[{ fontSize: 21, fontWeight: "700", letterSpacing: -0.4 }, num]}>{hm(s.total, s.approx)}</T>
           <T style={{ fontSize: 12.5, color: C.soft }}>{s.range === "week" ? `this week · ${hm(s.avg ?? 0)} a day` : s.range === "yesterday" ? "yesterday" : "today so far"}</T>
@@ -275,7 +387,16 @@ export function SnapshotCard({ s }: { s: Snapshot }) {
         {s.usual != null && s.range !== "week" ? <Diff total={s.total} usual={s.usual} /> : null}
       </View>
       {s.cats ? <CatBar cats={s.cats} /> : null}
-      {s.apps ? <T style={{ marginTop: 8, fontSize: 13, color: C.soft }}>{s.apps.slice(0, 3).map((a) => `${catInfo(a.c).emoji} ${a.n} ${hm(a.m)}`).join(" · ")}</T> : null}
+      {s.apps ? (
+        <View style={{ marginTop: 12, flexDirection: "row", flexWrap: "wrap", columnGap: 12, rowGap: 6 }}>
+          {s.apps.slice(0, 3).map((a) => (
+            <View key={a.n} style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+              <AppIcon name={a.n} cat={a.c} size={20} />
+              <T style={{ fontSize: 13, color: C.soft }}>{a.n} <T style={[{ fontSize: 13, fontWeight: "600", color: C.ink }, num]}>{hm(a.m)}</T></T>
+            </View>
+          ))}
+        </View>
+      ) : null}
       <Bars bars={s.bars} usual={null} />
     </View>
   );

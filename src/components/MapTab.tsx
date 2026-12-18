@@ -94,7 +94,7 @@ function MemberRow({ m, meId, onPick, now, sos, onBuzz, onLove }: { m: Member; m
       >
         <View>
           <FloatHeart show={sent} />
-          <UsageRing screen={m.screen} size={44} width={2.5} gap={2}><Avatar p={m} size={44} ring={sos ? 2 : 0} ringColor={C.sos} /></UsageRing>
+          <UsageRing screen={m.screen} size={44} width={2.5} gap={2} badge><Avatar p={m} size={44} ring={sos ? 2 : 0} ringColor={C.sos} /></UsageRing>
         </View>
         <View style={{ flex: 1, minWidth: 0 }}>
           <T numberOfLines={1} style={{ fontSize: 16, fontWeight: "600", letterSpacing: -0.2 }}>{me ? "You" : m.nickname ?? m.name}</T>
