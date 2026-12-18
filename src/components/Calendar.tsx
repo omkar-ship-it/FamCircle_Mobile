@@ -7,7 +7,7 @@ import Animated, { FadeIn, FadeInRight, LinearTransition, ZoomIn, runOnJS } from
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api, first, useNow, type CircleState, type Person } from "../lib/api";
 import { feel } from "../lib/feel";
-import { nextOccurrence, occurrences, type Repeat } from "../lib/occur";
+import { occurrences, type Repeat } from "../lib/occur";
 import { pref } from "../lib/prefs";
 import { RITUAL_GROUPS, RITUALS, ritualStart, STARTER_RITUALS, type Ritual, type RitualGroup } from "../lib/rituals";
 import { C, num, shadow } from "../lib/theme";
@@ -59,57 +59,32 @@ export function occurrencesIn(plans: Plan[], from: Date, to: Date): Occ[] {
 
 /* ---------------------------------------------------------------- today, on the map */
 
-/** Everyone's special days (birthdays, anniversaries, anything every year), soonest first. */
-function familyDates(plans: Plan[], members: CircleState["members"], now: number) {
-  const from = startOfDay(new Date(now));
+/** "Riya's birthday" belongs to Riya: the member named in a celebration's title, if any. */
+function whoseDay(p: Plan, members: CircleState["members"]) {
   const esc = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return plans
-    .filter((p) => p.repeat === "yearly")
-    .map((p) => {
-      const at = nextOccurrence(new Date(p.startsAt), "yearly", from);
-      // "Riya's birthday" shows Riya's face.
-      const who = members.find((m) => [m.nickname, first(m.name)].some((n) => n && n.length > 1 && new RegExp(`\\b${esc(n)}\\b`, "i").test(p.title)));
-      return at ? { plan: p, at, who: who ?? null, days: Math.round((startOfDay(at).getTime() - from.getTime()) / DAY) } : null;
-    })
-    .filter((x): x is NonNullable<typeof x> => Boolean(x))
-    .sort((a, b) => a.at.getTime() - b.at.getTime());
+  return members.find((m) => [m.nickname, first(m.name)].some((n) => n && n.length > 1 && new RegExp(`\\b${esc(n)}\\b`, "i").test(p.title))) ?? null;
 }
 
-function FamilyDates({ plans, state, now, onOpen, onAdd }: { plans: Plan[]; state: CircleState; now: number; onOpen: (p: Plan) => void; onAdd: (emoji: string) => void }) {
-  const dates = useMemo(() => familyDates(plans, state.members, now), [plans, state.members, now]);
+const startOfMonth = (d: Date) => { const x = startOfDay(d); x.setDate(1); return x; };
+/** The Monday on or before the 1st, through six weeks: a full month grid. */
+const monthGrid = (m: Date) => { const s0 = startOfWeek(startOfMonth(m)); return Array.from({ length: 42 }, (_, i) => new Date(s0.getFullYear(), s0.getMonth(), s0.getDate() + i)); };
+
+/** One day in the month grid: the date, a face or 🎂 for a celebration, dots for plans. */
+function MonthCell({ d, inMonth, on, isToday, items, members, onPick }: { d: Date; inMonth: boolean; on: boolean; isToday: boolean; items: Occ[]; members: CircleState["members"]; onPick: () => void }) {
+  const party = items.find((o) => isCelebration(o.plan));
+  const who = party ? whoseDay(party.plan, members) : null;
+  const rest = items.filter((o) => o !== party && o.plan.repeat !== "daily");
   return (
-    <View style={{ marginBottom: 8 }}>
-      <View style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", paddingHorizontal: 4 }}>
-        <T style={{ fontSize: 13, fontWeight: "600", color: C.faint }}>Family dates</T>
-        {dates.length ? <T style={{ fontSize: 12.5, color: C.faint }}>{dates.length} {dates.length === 1 ? "date" : "dates"} a year</T> : null}
-      </View>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16, marginTop: 8 }} contentContainerStyle={{ paddingHorizontal: 16, gap: 10 }}>
-        {dates.map(({ plan, at, who, days }, i) => {
-          const soon = days <= 7;
-          return (
-            <Animated.View key={plan.id} entering={FadeInRight.delay(Math.min(i, 6) * 30).duration(260)}>
-              <Press onPress={() => onOpen(plan)} accessibilityLabel={`${plan.title}, ${at.toDateString()}`} style={{ width: 128, borderRadius: 20, padding: 12, backgroundColor: days === 0 ? "#ffe8ee" : "#fff", borderWidth: days === 0 ? 1.5 : 0, borderColor: "#f3a3b6" }}>
-                <View style={{ width: 40 }}>
-                  {who ? <Avatar p={who} size={38} /> : <View style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: C.sunk, alignItems: "center", justifyContent: "center" }}><T style={{ fontSize: 20 }}>{plan.emoji}</T></View>}
-                  {who ? <T style={{ position: "absolute", right: -4, bottom: -4, fontSize: 15 }}>{plan.emoji}</T> : null}
-                </View>
-                <T numberOfLines={2} style={{ marginTop: 8, minHeight: 36, fontSize: 14, fontWeight: "600", lineHeight: 18 }}>{plan.title}</T>
-                <T style={{ marginTop: 2, fontSize: 12.5, color: C.soft }}>{at.toLocaleDateString("en-IN", { day: "numeric", month: "short" })}</T>
-                <View style={{ marginTop: 6, alignSelf: "flex-start", borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, backgroundColor: days === 0 ? "#e0577a" : soon ? "#fff1e0" : C.sunk }}>
-                  <T style={{ fontSize: 11.5, fontWeight: "600", color: days === 0 ? "#fff" : soon ? "#b45309" : C.soft }}>{days === 0 ? "Today 🎉" : days === 1 ? "Tomorrow" : days < 60 ? `in ${days} days` : `in ${Math.round(days / 30)} months`}</T>
-                </View>
-              </Press>
-            </Animated.View>
-          );
-        })}
-        {[{ e: "🎂", t: "Birthday" }, { e: "💍", t: "Anniversary" }].map((x) => (
-          <Press key={x.t} onPress={() => onAdd(x.e)} style={{ width: 104, borderRadius: 20, borderWidth: 1.5, borderStyle: "dashed", borderColor: C.line, alignItems: "center", justifyContent: "center", gap: 6, padding: 12 }}>
-            <T style={{ fontSize: 22 }}>{x.e}</T>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 3 }}><Plus size={14} color={C.soft} /><T style={{ fontSize: 13, fontWeight: "600", color: C.soft }}>{x.t}</T></View>
-          </Press>
-        ))}
-      </ScrollView>
-    </View>
+    <Press onPress={onPick} accessibilityLabel={`${d.toDateString()}${items.length ? `, ${items.map((o) => o.plan.title).join(", ")}` : ""}`} accessibilityState={{ selected: on }} style={{ flex: 1, height: 50, alignItems: "center", gap: 4, paddingTop: 6, borderRadius: 14, opacity: inMonth ? 1 : 0.35, backgroundColor: on ? C.brand : isToday ? C.brandSoft : party && inMonth ? "#fff1f4" : "transparent" }}>
+      <T style={[{ fontSize: 15, fontWeight: "600", lineHeight: 17, color: on ? "#fff" : C.ink }, num]}>{d.getDate()}</T>
+      {party ? (
+        who ? (
+          <View><Avatar p={who} size={20} ring={on ? 1.5 : 0} /><T style={{ position: "absolute", right: -5, bottom: -4, fontSize: 9 }}>{party.plan.emoji}</T></View>
+        ) : <T style={{ fontSize: 15, lineHeight: 18 }}>{party.plan.emoji}</T>
+      ) : (
+        <View style={{ marginTop: 4, height: 6, flexDirection: "row", gap: 2 }}>{rest.slice(0, 3).map((o, i) => <View key={i} style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: on ? "#fff" : C.brand }} />)}</View>
+      )}
+    </Press>
   );
 }
 
@@ -439,6 +414,9 @@ export function CalendarTab({ state, me, plans, refresh, bell, focusEvent, onFoc
   const insets = useSafeAreaInsets();
   const today = startOfDay(new Date(now));
   const [week, setWeek] = useState(() => startOfWeek(new Date()));
+  // Week by default; Month for the whole picture, with everyone's birthdays on it.
+  const [view, setView] = useState<"week" | "month">("week");
+  const [monthAt, setMonthAt] = useState(() => startOfMonth(new Date()));
   const [day, setDay] = useState<Date>(() => startOfDay(new Date()));
   const [edit, setEdit] = useState<{ plan: Plan | null; n: number; preset?: string; ritual?: Ritual | null; own?: boolean } | null>(null);
   const [library, setLibrary] = useState(false);
@@ -466,6 +444,8 @@ export function CalendarTab({ state, me, plans, refresh, bell, focusEvent, onFoc
 
   const weekDays = Array.from({ length: 7 }, (_, i) => new Date(week.getTime() + i * DAY));
   const weekOcc = useMemo(() => (plans ? occurrencesIn(plans, week, new Date(week.getTime() + 7 * DAY - 1)) : []), [plans, week]);
+  const grid = useMemo(() => monthGrid(monthAt), [monthAt]);
+  const monthOcc = useMemo(() => (plans && view === "month" ? occurrencesIn(plans, grid[0], new Date(grid[41].getTime() + DAY - 1)) : []), [plans, grid, view]);
   // A daily ritual shows once (its next time), so it doesn't bury everything else.
   const agenda = useMemo(() => {
     if (!plans) return [];
@@ -484,10 +464,14 @@ export function CalendarTab({ state, me, plans, refresh, bell, focusEvent, onFoc
     await api(`/api/events/${p.id}/rsvp`, { body: { status: s } }).catch((e) => say(e.message));
     refresh();
   };
-  const next = () => { const w = new Date(week.getTime() + 7 * DAY); setWeek(w); setDay(w); };
-  const prev = () => { const w = new Date(week.getTime() - 7 * DAY); setWeek(w); setDay(w < today && today < new Date(w.getTime() + 7 * DAY) ? today : w); };
+  const shiftMonth = (n: number) => setMonthAt(new Date(monthAt.getFullYear(), monthAt.getMonth() + n, 1));
+  const switchTo = (v: "week" | "month") => { feel.tap(); if (v === "month") setMonthAt(startOfMonth(day)); else setWeek(startOfWeek(day)); setView(v); };
+  const next = () => { if (view === "month") return shiftMonth(1); const w = new Date(week.getTime() + 7 * DAY); setWeek(w); setDay(w); };
+  const prev = () => { if (view === "month") return shiftMonth(-1); const w = new Date(week.getTime() - 7 * DAY); setWeek(w); setDay(w < today && today < new Date(w.getTime() + 7 * DAY) ? today : w); };
   const swipe = Gesture.Pan().activeOffsetX([-20, 20]).failOffsetY([-15, 15]).onEnd((e) => { if (e.translationX < -50) runOnJS(next)(); else if (e.translationX > 50) runOnJS(prev)(); });
-  const month = week.toLocaleDateString("en-IN", { month: "long", year: "numeric" });
+  const onThisPage = view === "month" ? sameDay(monthAt, startOfMonth(new Date(now))) : sameDay(week, startOfWeek(new Date(now)));
+  // Short ("Jan 2027") when the Today button needs the room.
+  const month = (view === "month" ? monthAt : week).toLocaleDateString("en-IN", { month: onThisPage ? "long" : "short", year: "numeric" });
 
   return (
     <View style={{ flex: 1 }}>
@@ -504,14 +488,21 @@ export function CalendarTab({ state, me, plans, refresh, bell, focusEvent, onFoc
         </View>
         <View style={{ paddingHorizontal: 12, paddingTop: 8, paddingBottom: 12 }}>
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 8 }}>
-            <T style={{ fontSize: 14, fontWeight: "600" }}>{month}</T>
+            <T numberOfLines={1} style={{ flexShrink: 1, fontSize: 14, fontWeight: "600" }}>{month}</T>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-              {!sameDay(week, startOfWeek(new Date(now))) ? <Chip label="Today" onPress={() => { setWeek(startOfWeek(new Date())); setDay(today); }} style={{ minHeight: 28, backgroundColor: C.brandSoft }} /> : null}
-              <Press accessibilityLabel="Previous week" onPress={prev} style={{ width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" }}><ChevronLeft size={19} color={C.ink} /></Press>
-              <Press accessibilityLabel="Next week" onPress={next} style={{ width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" }}><ChevronRight size={19} color={C.ink} /></Press>
+              {!onThisPage ? <Chip label="Today" onPress={() => { setWeek(startOfWeek(new Date())); setMonthAt(startOfMonth(new Date())); setDay(today); }} style={{ minHeight: 28, backgroundColor: C.brandSoft }} /> : null}
+              <View accessibilityRole="tablist" style={{ flexDirection: "row", borderRadius: 999, backgroundColor: C.sunk, padding: 2 }}>
+                {(["week", "month"] as const).map((v) => (
+                  <Press key={v} accessibilityRole="tab" accessibilityState={{ selected: view === v }} onPress={() => switchTo(v)} style={[{ borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5, backgroundColor: view === v ? "#fff" : "transparent" }, view === v ? shadow(1, 4, 0.12) : null]}>
+                    <T style={{ fontSize: 13, fontWeight: "600", color: view === v ? C.ink : C.soft }}>{v === "week" ? "Week" : "Month"}</T>
+                  </Press>
+                ))}
+              </View>
+              <Press accessibilityLabel={view === "month" ? "Previous month" : "Previous week"} onPress={prev} style={{ width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" }}><ChevronLeft size={19} color={C.ink} /></Press>
+              <Press accessibilityLabel={view === "month" ? "Next month" : "Next week"} onPress={next} style={{ width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" }}><ChevronRight size={19} color={C.ink} /></Press>
             </View>
           </View>
-          <GestureDetector gesture={swipe}>
+          {view === "week" ? <GestureDetector gesture={swipe}>
             <Animated.View key={week.toISOString()} entering={FadeInRight.springify().damping(24)} style={{ marginTop: 6, flexDirection: "row", gap: 4 }}>
               {weekDays.map((d) => {
                 const on = sameDay(d, day), isToday = sameDay(d, today);
@@ -525,13 +516,26 @@ export function CalendarTab({ state, me, plans, refresh, bell, focusEvent, onFoc
                 );
               })}
             </Animated.View>
-          </GestureDetector>
+          </GestureDetector> : null}
         </View>
       </View>
 
       <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 14, paddingBottom: 110 }}>
+        {view === "month" ? (
+          <GestureDetector gesture={swipe}>
+            <Animated.View key={monthAt.toISOString()} entering={FadeInRight.springify().damping(24)} style={{ marginBottom: 14 }}>
+              <View style={{ flexDirection: "row", gap: 4, paddingBottom: 4 }}>{["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"].map((w) => <T key={w} style={{ flex: 1, textAlign: "center", fontSize: 11, fontWeight: "600", color: C.faint, textTransform: "uppercase" }}>{w}</T>)}</View>
+              {[0, 1, 2, 3, 4, 5].map((r) => (
+                <View key={r} style={{ flexDirection: "row", gap: 4, marginTop: 4 }}>
+                  {grid.slice(r * 7, r * 7 + 7).map((d) => (
+                    <MonthCell key={d.toISOString()} d={d} inMonth={d.getMonth() === monthAt.getMonth()} on={sameDay(d, day)} isToday={sameDay(d, today)} items={monthOcc.filter((o) => sameDay(o.at, d))} members={state.members} onPick={() => { feel.tap(); setDay(d); setWeek(startOfWeek(d)); if (d.getMonth() !== monthAt.getMonth()) setMonthAt(startOfMonth(d)); }} />
+                  ))}
+                </View>
+              ))}
+            </Animated.View>
+          </GestureDetector>
+        ) : null}
         {!plans ? <View style={{ paddingVertical: 64, alignItems: "center" }}><Spinner /></View> : null}
-        {plans ? <FamilyDates plans={plans} state={state} now={now} onOpen={(p) => setEdit({ plan: p, n: Date.now() })} onAdd={(e) => setEdit({ plan: null, n: Date.now(), preset: e })} /> : null}
         {plans && !groups.length ? (
           <View style={{ paddingHorizontal: 24, paddingTop: 40, alignItems: "center" }}>
             <T style={{ fontSize: 40 }}>🗓️</T>
