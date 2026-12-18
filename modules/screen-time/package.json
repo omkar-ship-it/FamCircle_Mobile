@@ -1,0 +1,9 @@
+{
+  "name": "screen-time",
+  "version": "1.0.0",
+  "description": "FamCircle screen time: Android usage stats and iPhone Screen Time milestones",
+  "main": "src/index.ts",
+  "license": "UNLICENSED",
+  "author": "FamCircle",
+  "homepage": "https://www.famcircle.in"
+}

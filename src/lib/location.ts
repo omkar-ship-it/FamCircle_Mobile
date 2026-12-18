@@ -4,6 +4,7 @@ import * as TaskManager from "expo-task-manager";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState } from "react-native";
 import { API, getToken } from "./api";
+import { syncScreen } from "./screen";
 
 export type Pos = { lat: number; lng: number; accuracy: number };
 export type ShareStatus = "idle" | "asking" | "live" | "denied" | "unsupported";
@@ -42,6 +43,8 @@ TaskManager.defineTask<{ locations: Location.LocationObject[] }>(TASK, async ({ 
   // Only the newest point of a batch matters.
   const latest = data.locations.reduce((a, b) => (b.timestamp > a.timestamp ? b : a));
   await sendPoint(latest.coords);
+  // While we're awake anyway: keep the family's view of screen time fresh (at most every 10 minutes).
+  await syncScreen().catch(() => {});
 });
 
 export async function backgroundState(): Promise<"on" | "off" | "denied"> {

@@ -8,7 +8,7 @@ export const API = String(Constants.expoConfig?.extra?.apiUrl ?? "https://www.fa
 
 /* ------------------------------------------------------------------ types (same as the web app) */
 
-export type Me = { id: string; phone: string; name: string | null; photoUrl: string | null; hue: number; pausedUntil: string | null };
+export type Me = { id: string; phone: string; name: string | null; photoUrl: string | null; hue: number; pausedUntil: string | null; screenShare?: boolean };
 export type CircleSummary = { id: string; name: string; emoji: string; role: "admin" | "member"; sharing: boolean; members: number; unread: number };
 export type Loc = { lat: number; lng: number; accuracy: number | null; speed: number | null; battery: number | null; charging: boolean | null; updatedAt: string };
 export type PlaceKind = "home" | "school" | "work" | "gym" | "other";
@@ -16,6 +16,8 @@ export type Member = {
   id: string; name: string; nickname: string | null; photoUrl: string | null; hue: number; phone: string; role: "admin" | "member";
   sharing: boolean; paused: boolean; pausedUntil: string | null; location: Loc | null;
   place: { id: string; name: string; kind: PlaceKind; since: string } | null;
+  /** Their latest day of screen time, if they share it. */
+  screen?: { day: string; total: number; approx: boolean; updatedAt: string } | null;
 };
 export type Place = { id: string; name: string; kind: PlaceKind; lat: number; lng: number; radius: number };
 export type CircleState = {
@@ -26,7 +28,8 @@ export type CircleState = {
 export type Person = { id: string; name: string | null; photoUrl: string | null; hue: number };
 export type Link = { url: string; title: string | null; image: string | null; site: string };
 export type Post = {
-  id: string; kind: "moment" | "answer" | "checkin" | "arrived" | "left" | "sos" | "joined";
+  id: string; kind: "moment" | "answer" | "checkin" | "arrived" | "left" | "sos" | "joined" | "screen";
+  data?: unknown;
   text: string | null; photoUrl: string | null; audioUrl: string | null; audioSeconds: number | null; audioPeaks: string | null; prompt: string | null; placeName: string | null; lat: number | null; lng: number | null;
   resolvedAt: string | null; createdAt: string; author: Person;
   unlockAt: string | null; locked: boolean; audience: string[] | null;

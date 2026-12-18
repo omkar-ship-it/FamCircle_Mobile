@@ -9,7 +9,7 @@ const config: ExpoConfig = {
   slug: "famcircle",
   owner: "omkarramubandi",
   scheme: "famcircle",
-  version: "1.0.0",
+  version: "1.1.0",
   updates: { url: "https://u.expo.dev/ea1dd813-1432-40ac-8e74-3ccd661f961b" },
   runtimeVersion: { policy: "appVersion" },
   orientation: "portrait",
@@ -18,7 +18,15 @@ const config: ExpoConfig = {
   backgroundColor: "#f5f3ee",
   ios: {
     bundleIdentifier: "in.famcircle.app",
+    appleTeamId: "UAKTX7ADU4",
     supportsTablet: false,
+    entitlements: {
+      // Screen time (Apple approved Family Controls for distribution, 2026-12-18).
+      "com.apple.developer.family-controls": true,
+      // The first group stays the app's own default, so saved sign-ins keep working;
+      // the second is shared with the Screen Time extension.
+      "keychain-access-groups": ["$(AppIdentifierPrefix)in.famcircle.app", "$(AppIdentifierPrefix)in.famcircle.shared"],
+    },
     associatedDomains: ["applinks:www.famcircle.in", "applinks:famcircle.in"],
     infoPlist: {
       ITSAppUsesNonExemptEncryption: false,
@@ -39,7 +47,7 @@ const config: ExpoConfig = {
       backgroundImage: "./assets/android-icon-background.png",
       monochromeImage: "./assets/android-icon-monochrome.png",
     },
-    permissions: ["ACCESS_COARSE_LOCATION", "ACCESS_FINE_LOCATION", "ACCESS_BACKGROUND_LOCATION", "FOREGROUND_SERVICE", "FOREGROUND_SERVICE_LOCATION", "RECORD_AUDIO", "VIBRATE", "POST_NOTIFICATIONS"],
+    permissions: ["ACCESS_COARSE_LOCATION", "ACCESS_FINE_LOCATION", "ACCESS_BACKGROUND_LOCATION", "FOREGROUND_SERVICE", "FOREGROUND_SERVICE_LOCATION", "RECORD_AUDIO", "VIBRATE", "POST_NOTIFICATIONS", "PACKAGE_USAGE_STATS"],
     predictiveBackGestureEnabled: false,
     softwareKeyboardLayoutMode: "resize",
     intentFilters: [
@@ -57,7 +65,8 @@ const config: ExpoConfig = {
     "expo-image",
     "expo-secure-store",
     "@react-native-community/datetimepicker",
-    ["expo-audio", { microphonePermission: "FamCircle records voice notes for your family." }],
+    // Voice notes only play while the app is open: no background playback (and no media-playback foreground service on Android).
+    ["expo-audio", { microphonePermission: "FamCircle records voice notes for your family.", enableBackgroundPlayback: false }],
     ["expo-image-picker", { photosPermission: "FamCircle lets you pick photos to share with your family.", cameraPermission: "FamCircle uses the camera for photos you share with your family." }],
     [
       "expo-location",
@@ -71,6 +80,8 @@ const config: ExpoConfig = {
       },
     ],
     ["expo-notifications", { icon: "./assets/notification-icon.png", color: "#1d5a45" }],
+    // The iPhone Screen Time extension in targets/screen-time-monitor.
+    "@bacons/apple-targets",
     ["expo-splash-screen", { image: "./assets/splash-icon.png", imageWidth: 120, backgroundColor: "#f5f3ee" }],
   ],
   experiments: { typedRoutes: false },

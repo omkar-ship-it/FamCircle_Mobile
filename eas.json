@@ -21,7 +21,8 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://www.famcircle.in"
+        "EXPO_PUBLIC_API_URL": "https://www.famcircle.in",
+        "EXPO_NO_CAPABILITY_SYNC": "1"
       }
     },
     "production": {
@@ -29,7 +30,8 @@
       "channel": "production",
       "environment": "production",
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://www.famcircle.in"
+        "EXPO_PUBLIC_API_URL": "https://www.famcircle.in",
+        "EXPO_NO_CAPABILITY_SYNC": "1"
       }
     }
   },

@@ -16,6 +16,7 @@ import { pref } from "../lib/prefs";
 import { C, WRAP, shadow } from "../lib/theme";
 import { Burst, DropBanner, Ribbon, SealedDrop, audienceLabel, opensAt } from "./Delight";
 import { MentionList, Rich, useMentions } from "./Mentions";
+import { SnapshotCard, screenSnap } from "./Screen";
 import { Avatar, Button, Card, Chip, Press, SPRING, Sheet, Spinner, T, useToast, Input } from "./ui";
 import { LiveBars, MAX_SECONDS, VoiceNote, mmss, useRecorder } from "./Voice";
 
@@ -376,6 +377,7 @@ function Body({ p, me, clamp }: { p: Post; me: Person; clamp: boolean }) {
         </View>
       ) : null}
       {contents}
+      {screenSnap(p) ? <SnapshotCard s={screenSnap(p)!} /> : null}
       {map ? <Image source={{ uri: map }} accessibilityLabel="Where they checked in" style={{ marginTop: 14, marginHorizontal: -16, height: 140, backgroundColor: C.sunk }} contentFit="cover" /> : null}
     </>
   );

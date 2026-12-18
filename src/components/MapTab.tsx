@@ -13,6 +13,8 @@ import type { Pos, ShareStatus } from "../lib/location";
 import { STYLE, ring } from "../lib/mapbox";
 import { C, num, shadow } from "../lib/theme";
 import { FloatHeart, HoldHeart } from "./Delight";
+import { ScreenCard, today, UsageRing } from "./Screen";
+import { hm } from "../lib/screenKinds";
 import { Avatar, Button, PLACE_ICON, Press, SPRING, Sheet, T, useToast } from "./ui";
 
 const STALE = 30 * 60_000;
@@ -92,7 +94,7 @@ function MemberRow({ m, meId, onPick, now, sos, onBuzz, onLove }: { m: Member; m
       >
         <View>
           <FloatHeart show={sent} />
-          <Avatar p={m} size={44} ring={sos ? 2 : 0} ringColor={C.sos} />
+          <UsageRing screen={m.screen} size={44} width={2.5} gap={2}><Avatar p={m} size={44} ring={sos ? 2 : 0} ringColor={C.sos} /></UsageRing>
         </View>
         <View style={{ flex: 1, minWidth: 0 }}>
           <T numberOfLines={1} style={{ fontSize: 16, fontWeight: "600", letterSpacing: -0.2 }}>{me ? "You" : m.nickname ?? m.name}</T>
@@ -123,10 +125,11 @@ function Pin({ m, me, sos, now }: { m: Member; me: boolean; sos: boolean; now: n
   );
 }
 
-export function MemberSheet({ m, meId, open, onClose, myPos, onNudge, onCheckin, now, onBuzz, onLove }: { m: Member | null; meId: string; open: boolean; onClose: () => void; myPos: Pos | null; onNudge: (m: Member) => void; onCheckin: () => void; now: number; onBuzz: (m: Member) => void; onLove: (m: Member) => void }) {
+export function MemberSheet({ circleId, m, meId, open, onClose, myPos, onNudge, onCheckin, now, onBuzz, onLove }: { circleId: string; m: Member | null; meId: string; open: boolean; onClose: () => void; myPos: Pos | null; onNudge: (m: Member) => void; onCheckin: () => void; now: number; onBuzz: (m: Member) => void; onLove: (m: Member) => void }) {
   return (
     <Sheet open={open} onClose={onClose}>
       {m ? <MemberBody m={m} meId={meId} myPos={myPos} onNudge={onNudge} onCheckin={onCheckin} now={now} /> : null}
+      {m ? <ScreenCard key={m.id} m={m} mine={m.id === meId} circleId={circleId} /> : null}
       {m && m.id !== meId ? <HoldHeart name={first(m.name)} onSend={() => onBuzz(m)} onNote={() => { onClose(); setTimeout(() => onLove(m), 300); }} /> : null}
     </Sheet>
   );
@@ -148,7 +151,8 @@ function MemberBody({ m, meId, myPos, onNudge, onCheckin, now }: { m: Member; me
   const [asked, setAsked] = useState(false);
   return (
     <View style={{ paddingTop: 12, paddingBottom: 8, alignItems: "center" }}>
-      <Avatar p={m} size={92} />
+      <UsageRing screen={m.screen} size={92} width={5} gap={4}><Avatar p={m} size={92} /></UsageRing>
+      {today(m.screen) ? <T style={[{ marginTop: 6, fontSize: 14, fontWeight: "600", color: C.soft }, num]}>{hm(today(m.screen)!.total, today(m.screen)!.approx)} today</T> : null}
       <T style={{ marginTop: 12, fontSize: 24, fontWeight: "600", letterSpacing: -0.5 }}>{mine ? "You" : m.name}</T>
       {m.nickname && !mine ? <T style={{ fontSize: 14, color: C.faint }}>{m.nickname}</T> : null}
       <T style={{ marginTop: 6, fontSize: 16, color: w.tone === "brand" ? C.brand : C.soft, fontWeight: w.tone === "brand" ? "600" : "400", textAlign: "center" }}>{w.line}</T>
@@ -354,7 +358,7 @@ export function MapTab({ state, meId, myPos, share, onShare, onCheckin, onSos, o
         </ScrollView>
       </Animated.View>
 
-      <MemberSheet m={live} meId={meId} open={open} onClose={() => setOpen(false)} myPos={myPos} onNudge={onNudge} onCheckin={() => { setOpen(false); setTimeout(onCheckin, 300); }} now={now} onBuzz={onBuzz} onLove={onLove} />
+      <MemberSheet circleId={state.circle.id} m={live} meId={meId} open={open} onClose={() => setOpen(false)} myPos={myPos} onNudge={onNudge} onCheckin={() => { setOpen(false); setTimeout(onCheckin, 300); }} now={now} onBuzz={onBuzz} onLove={onLove} />
     </View>
   );
 }
