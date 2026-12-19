@@ -9,7 +9,7 @@ const config: ExpoConfig = {
   slug: "famcircle",
   owner: "omkarramubandi",
   scheme: "famcircle",
-  version: "1.1.0",
+  version: "1.1.1",
   updates: { url: "https://u.expo.dev/ea1dd813-1432-40ac-8e74-3ccd661f961b" },
   runtimeVersion: { policy: "appVersion" },
   orientation: "portrait",
@@ -80,6 +80,8 @@ const config: ExpoConfig = {
       },
     ],
     ["expo-notifications", { icon: "./assets/notification-icon.png", color: "#1d5a45" }],
+    // Screen time keeps the family's view fresh every ~15 minutes, app closed or not.
+    "expo-background-task",
     // The iPhone Screen Time extension in targets/screen-time-monitor.
     "@bacons/apple-targets",
     ["expo-splash-screen", { image: "./assets/splash-icon.png", imageWidth: 120, backgroundColor: "#f5f3ee" }],

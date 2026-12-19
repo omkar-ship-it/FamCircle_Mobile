@@ -9,8 +9,9 @@ import { AppState, Platform, Switch, View } from "react-native";
 import Animated, { Easing, FadeIn, useAnimatedProps, useAnimatedStyle, useSharedValue, withDelay, withTiming } from "react-native-reanimated";
 import Svg, { Circle, Path } from "react-native-svg";
 import { BookOpen, Calculator, Camera, ChevronLeft, ChevronRight, Clock, Contact, Folder, Gamepad2, Globe, Heart, Image as ImageIcon, LayoutGrid, MessageCircle, Music, Phone, Play, Settings, Share2, Smartphone, Users } from "lucide-react-native";
-import { api, first, type Member, type Post } from "../lib/api";
-import { enableScreen, rechooseApps, screenStatus, screenSupported, syncScreen, type ScreenStatus } from "../lib/screen";
+import { Image } from "expo-image";
+import { API, ago, api, first, type Member, type Post } from "../lib/api";
+import { enableScreen, rechooseApps, screenStatus, screenSupported, startScreenSyncTask, syncScreen, type ScreenStatus } from "../lib/screen";
 import { appLook, fixDay, hm, isDark, localDay, ringFill, ZONES, zone, type ScreenDay } from "../lib/screenKinds";
 import { C, num } from "../lib/theme";
 import { Button, Field, Press, Sheet, T } from "./ui";
@@ -19,7 +20,7 @@ type Latest = { day: string; total: number; approx: boolean } | null | undefined
 type Data = { shared: boolean; share?: boolean; days: ScreenDay[] };
 export type Snapshot = {
   range: "today" | "yesterday" | "week"; day: string; total: number; avg: number | null; usual: number | null;
-  cats: { k: string; m: number }[] | null; apps: { n: string; c: string; m: number }[] | null;
+  cats: { k: string; m: number }[] | null; apps: { n: string; c: string; m: number; p?: string }[] | null; updatedAt?: string;
   bars: { day: string; m: number }[]; pickups: number | null; longest: number | null; approx: boolean;
 };
 
@@ -71,7 +72,10 @@ export function UsageRing({ screen, size, width = 3, gap = 2, badge = false, chi
 }
 
 /** An app's own mark (Chrome, WhatsApp…), a system icon (Phone, Camera…), or a coloured initial. */
-export function AppIcon({ name, cat, size = 30 }: { name: string; cat: string; size?: number }) {
+export function AppIcon({ name, cat, pkg, size = 30 }: { name: string; cat: string; pkg?: string; size?: number }) {
+  // The real icon, as sent by an Android phone, when we have it.
+  const [real, setReal] = useState(Boolean(pkg));
+  if (pkg && real) return <Image source={{ uri: `${API}/api/app-icons/${pkg}` }} onError={() => setReal(false)} style={{ width: size, height: size, borderRadius: size * 0.22 }} contentFit="contain" cachePolicy="disk" />;
   const look = appLook(name, cat);
   const dark = isDark(look.color);
   const fg = dark ? C.ink : look.color;
@@ -150,13 +154,13 @@ function Bars({ bars, usual, selected, onPick }: { bars: { day: string; m: numbe
 /** An app's strip in its own colour (near-black brands in the brand green). */
 const barColor = (n: string, c: string) => { const col = appLook(n, c).color; return isDark(col) ? C.brand : col; };
 
-function Apps({ apps }: { apps: { n: string; c: string; m: number }[] }) {
+function Apps({ apps }: { apps: { n: string; c: string; m: number; p?: string }[] }) {
   const max = apps[0]?.m || 1;
   return (
     <View style={{ marginTop: 16, gap: 10 }}>
       {apps.slice(0, 5).map((a, i) => (
         <View key={a.n} style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-          <AppIcon name={a.n} cat={a.c} />
+          <AppIcon name={a.n} cat={a.c} pkg={a.p} />
           <T numberOfLines={1} style={{ width: 100, fontSize: 14, fontWeight: "500" }}>{a.n}</T>
           <View style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: C.sunk, overflow: "hidden" }}><Grow pct={(a.m / max) * 100} color={barColor(a.n, a.c)} delay={i * 40} /></View>
           <T style={[{ width: 54, textAlign: "right", fontSize: 13, fontWeight: "500", color: C.soft }, num]}>{hm(a.m)}</T>
@@ -208,7 +212,7 @@ export function ScreenCard({ m, mine, circleId }: { m: Member; mine: boolean; ci
     if (mine) {
       const s = await screenStatus();
       setStatus(s);
-      if (s === "on") await syncScreen(true);
+      if (s === "on") { await syncScreen(true); startScreenSyncTask(); }
     }
     const d = await api<Data>(`/api/screen-time?user=${m.id}`).catch(() => null);
     if (d) cache.set(m.id, d);
@@ -264,7 +268,7 @@ export function ScreenCard({ m, mine, circleId }: { m: Member; mine: boolean; ci
       <Animated.View key={shown?.day ?? "none"} entering={FadeIn.duration(180)}>
         {shown ? (
           <>
-            <T style={{ marginTop: 2, fontSize: 12.5, fontWeight: "500", color: C.faint }}>{dayName(shown.day)}{shown.approx ? " · iPhone, approximate" : ""}</T>
+            <T style={{ marginTop: 2, fontSize: 12.5, fontWeight: "500", color: C.faint }}>{dayName(shown.day)}{shown.approx ? " · iPhone, approximate" : ""}{shown.day === localDay() && shown.updatedAt ? ` · updated ${ago(shown.updatedAt)}` : ""}</T>
             <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
               <T style={[{ fontSize: 28, fontWeight: "700", letterSpacing: -0.5, color: ZONES[zone(shown.total)] }, num]}>{hm(shown.total, shown.approx)}</T>
               <Diff total={shown.total} usual={usual} />
@@ -367,7 +371,7 @@ export function SnapshotCard({ s: raw }: { s: Snapshot }) {
         <View style={{ marginTop: 12, flexDirection: "row", flexWrap: "wrap", columnGap: 12, rowGap: 6 }}>
           {s.apps.slice(0, 3).map((a) => (
             <View key={a.n} style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-              <AppIcon name={a.n} cat={a.c} size={20} />
+              <AppIcon name={a.n} cat={a.c} pkg={a.p} size={20} />
               <T style={{ fontSize: 13, color: C.soft }}>{a.n} <T style={[{ fontSize: 13, fontWeight: "600", color: C.ink }, num]}>{hm(a.m)}</T></T>
             </View>
           ))}

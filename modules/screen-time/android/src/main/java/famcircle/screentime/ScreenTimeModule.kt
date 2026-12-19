@@ -7,6 +7,10 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.util.Base64
+import java.io.ByteArrayOutputStream
 import android.net.Uri
 import android.os.Build
 import android.os.Process
@@ -40,6 +44,24 @@ class ScreenTimeModule : Module() {
         ctx.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
       }
       true
+    }
+
+    /** Each app's launcher icon as a 96×96 PNG (base64), so the family sees the real icon. */
+    AsyncFunction("appIcons") { pkgs: List<String> ->
+      val pm = ctx.packageManager
+      pkgs.take(30).mapNotNull { pkg ->
+        try {
+          val d = pm.getApplicationIcon(pkg)
+          val bmp = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888)
+          d.setBounds(0, 0, 96, 96)
+          d.draw(Canvas(bmp))
+          val out = ByteArrayOutputStream()
+          bmp.compress(Bitmap.CompressFormat.PNG, 100, out)
+          pkg to Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
+        } catch (e: Exception) {
+          null
+        }
+      }.toMap()
     }
 
     /** The last `count` days, today first. */
@@ -125,7 +147,7 @@ class ScreenTimeModule : Module() {
     val apps = perApp.entries.filter { it.value >= 60_000L }.sortedByDescending { it.value }.map { (pkg, ms) ->
       val info = try { pm.getApplicationInfo(pkg, 0) } catch (e: PackageManager.NameNotFoundException) { null }
       val label = info?.let { pm.getApplicationLabel(it).toString() } ?: pkg.substringAfterLast('.').replaceFirstChar { it.uppercase() }
-      Triple(label, category(pkg, info), ms)
+      Quad(label, category(pkg, info), ms, pkg)
     }
     val cats = apps.groupBy { it.second }.map { (k, v) -> mapOf("k" to k, "m" to (v.sumOf { it.third } / 60_000L).toInt()) }.filter { (it["m"] as Int) > 0 }.sortedByDescending { it["m"] as Int }
     val total = perApp.values.sum()
@@ -134,7 +156,7 @@ class ScreenTimeModule : Module() {
       "day" to String.format("%04d-%02d-%02d", c.get(Calendar.YEAR), c.get(Calendar.MONTH) + 1, c.get(Calendar.DAY_OF_MONTH)),
       "total" to (total / 60_000L).toInt(),
       "cats" to cats,
-      "apps" to apps.take(12).map { mapOf("n" to it.first, "c" to it.second, "m" to (it.third / 60_000L).toInt()) },
+      "apps" to apps.take(12).map { mapOf("n" to it.first, "c" to it.second, "m" to (it.third / 60_000L).toInt(), "p" to it.fourth) },
       "pickups" to pickups,
       "longest" to (longest / 60_000L).toInt(),
       "late" to (late / 60_000L).toInt(),
@@ -157,6 +179,8 @@ class ScreenTimeModule : Module() {
       else -> "other"
     }
   }
+
+  private data class Quad(val first: String, val second: String, val third: Long, val fourth: String)
 
   companion object {
     val KNOWN = mapOf(

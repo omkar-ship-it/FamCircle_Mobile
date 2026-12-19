@@ -11,7 +11,7 @@ import { feel } from "../lib/feel";
 import { useKeyboard } from "../lib/keyboard";
 import { backgroundState, enableBackground, stopBackground, useSharing, type Pos } from "../lib/location";
 import { pref } from "../lib/prefs";
-import { syncScreen } from "../lib/screen";
+import { startScreenSyncTask, syncScreen } from "../lib/screen";
 import { clearBadge, enablePush, pushState, type PushState } from "../lib/push";
 import { C, shadow } from "../lib/theme";
 import { CalendarTab, TodayStrip, type Plan } from "./Calendar";
@@ -432,6 +432,7 @@ export function Main({ me, circles, reload, onAddCircle, onSignOut, onDeleteAcco
     clearBadge();
     // Screen time: send the latest when the app opens or comes back, then refresh the rings.
     syncScreen(true).then((sent) => sent && reload());
+    startScreenSyncTask();
     const sub = AppState.addEventListener("change", (s) => { if (s === "active") { clearBadge(); reload(); syncScreen().then((sent) => sent && reload()); } });
     return () => sub.remove();
   }, [reload]);

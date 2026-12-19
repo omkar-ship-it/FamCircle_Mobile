@@ -3,6 +3,8 @@
  * Android: exact minutes per app from Usage access.
  * iPhone: about how long, in 15-minute steps, from Apple's Screen Time milestones.
  */
+import * as BackgroundTask from "expo-background-task";
+import * as TaskManager from "expo-task-manager";
 import { Platform } from "react-native";
 import Native, { type NativeDay } from "../../modules/screen-time/src";
 import { API, getToken } from "./api";
@@ -68,6 +70,7 @@ export function syncScreen(force = false): Promise<boolean> {
       const body = { platform: ios ? "ios" : "android", days: days.map((d) => (ios ? { day: d.day, total: d.total, approx: true } : d)) };
       const res = await fetch(API + "/api/screen-time", { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${t}` }, body: JSON.stringify(body) });
       if (res.ok) lastSent = Date.now();
+      if (res.ok && !ios) await sendIcons(t, days).catch(() => {});
       return res.ok;
     } catch {
       return false;
@@ -76,4 +79,41 @@ export function syncScreen(force = false): Promise<boolean> {
     }
   })();
   return sending;
+}
+
+/** Icons we've already offered the server this session, so each is checked once. */
+const offered = new Set<string>();
+
+/** Android: send the real icons of apps the server hasn't seen, so the family sees them too. */
+async function sendIcons(t: string, days: NativeDay[]) {
+  if (!Native?.appIcons) return;
+  const pkgs = [...new Set(days.flatMap((d) => (d.apps ?? []).map((a) => a.p).filter((p): p is string => Boolean(p))))].filter((p) => !offered.has(p));
+  if (!pkgs.length) return;
+  pkgs.forEach((p) => offered.add(p));
+  const h = { "content-type": "application/json", authorization: `Bearer ${t}` };
+  const r = await fetch(API + "/api/app-icons/missing", { method: "POST", headers: h, body: JSON.stringify({ pkgs }) });
+  const { missing } = (await r.json()) as { missing: string[] };
+  if (!missing?.length) return;
+  const icons = await Native.appIcons(missing);
+  if (Object.keys(icons).length) await fetch(API + "/api/app-icons", { method: "POST", headers: h, body: JSON.stringify({ icons }) });
+}
+
+/**
+ * Every 15 minutes or so, even with the app closed and the phone still, so the
+ * family's view stays fresh. Android keeps to it; iPhone runs it when iOS allows.
+ */
+const TASK = "fc-screen-sync";
+TaskManager.defineTask(TASK, async () => {
+  try {
+    await syncScreen(true);
+    return BackgroundTask.BackgroundTaskResult.Success;
+  } catch {
+    return BackgroundTask.BackgroundTaskResult.Failed;
+  }
+});
+
+export async function startScreenSyncTask() {
+  if (!Native || (await screenStatus()) !== "on") return;
+  if (await TaskManager.isTaskRegisteredAsync(TASK).catch(() => false)) return;
+  await BackgroundTask.registerTaskAsync(TASK, { minimumInterval: 15 }).catch(() => {});
 }

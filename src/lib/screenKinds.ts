@@ -26,7 +26,7 @@ export type ScreenDay = {
   /** Minutes on the phone that day. */
   total: number;
   cats: { k: string; m: number }[] | null;
-  apps: { n: string; c: string; m: number }[] | null;
+  apps: { n: string; c: string; m: number; p?: string }[] | null;
   pickups: number | null;
   /** Longest stretch without putting the phone down, in minutes. */
   longest: number | null;
@@ -57,6 +57,9 @@ export function hm(minutes: number, approx = false) {
 export function localDay(d = new Date()) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
+
+/** An Android package name, e.g. com.linkedin.android. */
+export const PKG = /^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)+$/;
 
 export const catInfo = (k: string) => CAT_INFO[(CATS as readonly string[]).includes(k) ? (k as Cat) : "other"];
 
