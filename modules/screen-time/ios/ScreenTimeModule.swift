@@ -7,8 +7,12 @@ import SwiftUI
 /// so we ask Apple to tell a small extension each time today's usage passes a
 /// milestone. The highest milestone reached is "about" today's screen time.
 public class ScreenTimeModule: Module {
-  /// Every 15 minutes to 4 hours, every 30 to 8 hours, then hourly to 14 hours.
-  static let thresholds: [Int] = Array(stride(from: 15, through: 240, by: 15)) + Array(stride(from: 270, through: 480, by: 30)) + Array(stride(from: 540, through: 840, by: 60))
+  /// 1, 5 and 10 minutes (so a first number shows quickly), then every 15 minutes
+  /// to 4 hours, every 30 to 8 hours, and hourly to 14 hours.
+  static let thresholds: [Int] = [1, 5, 10] + Array(stride(from: 15, through: 240, by: 15)) + Array(stride(from: 270, through: 480, by: 30)) + Array(stride(from: 540, through: 840, by: 60))
+  /// Bumped when the milestones change, so phones restart counting with the new ones.
+  static let eventsVersion = 2
+  static let versionKey = "fc_screen_events_v"
   static let activity = DeviceActivityName("fc.daily")
   static let selectionKey = "fc_screen_selection"
 
@@ -52,7 +56,7 @@ public class ScreenTimeModule: Module {
       guard AuthorizationCenter.shared.authorizationStatus == .approved,
             let data = UserDefaults.standard.data(forKey: Self.selectionKey),
             let sel = try? JSONDecoder().decode(FamilyActivitySelection.self, from: data) else { return false }
-      if DeviceActivityCenter().activities.contains(Self.activity) { return true }
+      if DeviceActivityCenter().activities.contains(Self.activity) && UserDefaults.standard.integer(forKey: Self.versionKey) == Self.eventsVersion { return true }
       return Self.start(sel)
     }
 
@@ -60,6 +64,13 @@ public class ScreenTimeModule: Module {
     AsyncFunction("readDays") { () -> [[String: Any]] in
       let days = ScreenStore.read()["days"] as? [String: Int] ?? [:]
       return days.keys.sorted().reversed().prefix(8).map { ["day": $0, "total": days[$0] ?? 0] }
+    }
+
+    /// Apple's exact report for this phone's owner (drawn by the ScreenTimeReport extension).
+    View(ScreenTimeReportView.self) {
+      Prop("weekBack") { (view: ScreenTimeReportView, back: Int) in
+        view.setWeekBack(back)
+      }
     }
 
     AsyncFunction("stop") { () in
@@ -82,6 +93,7 @@ public class ScreenTimeModule: Module {
     ScreenStore.write(obj)
     do {
       try center.startMonitoring(activity, during: schedule, events: events)
+      UserDefaults.standard.set(eventsVersion, forKey: versionKey)
       return true
     } catch {
       return false
@@ -141,5 +153,43 @@ enum ScreenStore {
       attrs.forEach { add[$0.key] = $0.value }
       SecItemAdd(add as CFDictionary, nil)
     }
+  }
+}
+
+/// Hosts Apple's DeviceActivityReport for the week ending today (or `weekBack` weeks ago).
+/// FamCircle never sees the numbers; Apple draws them.
+class ScreenTimeReportView: ExpoView {
+  private var host: UIHostingController<AnyView>?
+
+  required init(appContext: AppContext? = nil) {
+    super.init(appContext: appContext)
+    clipsToBounds = true
+    show(weekBack: 0)
+  }
+
+  func setWeekBack(_ back: Int) { show(weekBack: max(0, back)) }
+
+  private func show(weekBack: Int) {
+    let cal = Calendar.current
+    let endDay = cal.date(byAdding: .day, value: -7 * weekBack, to: cal.startOfDay(for: Date()))!
+    let start = cal.date(byAdding: .day, value: -6, to: endDay)!
+    let end = weekBack == 0 ? Date() : cal.date(byAdding: .day, value: 1, to: endDay)!
+    let filter = DeviceActivityFilter(segment: .daily(during: DateInterval(start: start, end: end)), users: .all, devices: .init([.iPhone]))
+    let report = AnyView(DeviceActivityReport(DeviceActivityReport.Context("fc.week"), filter: filter).background(Color.white))
+    if let host {
+      host.rootView = report
+    } else {
+      let h = UIHostingController(rootView: report)
+      h.view.backgroundColor = .white
+      h.view.frame = bounds
+      h.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+      addSubview(h.view)
+      host = h
+    }
+  }
+
+  override func layoutSubviews() {
+    super.layoutSubviews()
+    host?.view.frame = bounds
   }
 }

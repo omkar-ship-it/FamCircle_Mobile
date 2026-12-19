@@ -10,11 +10,13 @@ import Animated, { Easing, FadeIn, useAnimatedProps, useAnimatedStyle, useShared
 import Svg, { Circle, Path } from "react-native-svg";
 import { BookOpen, Calculator, Camera, ChevronLeft, ChevronRight, Clock, Contact, Folder, Gamepad2, Globe, Heart, Image as ImageIcon, LayoutGrid, MessageCircle, Music, Phone, Play, Settings, Share2, Smartphone, Users } from "lucide-react-native";
 import { Image } from "expo-image";
-import { API, ago, api, first, type Member, type Post } from "../lib/api";
+import * as ImagePicker from "expo-image-picker";
+import { ReportView } from "../../modules/screen-time/src";
+import { API, ago, api, first, upload, type Member, type Post } from "../lib/api";
 import { enableScreen, rechooseApps, screenStatus, screenSupported, startScreenSyncTask, syncScreen, type ScreenStatus } from "../lib/screen";
 import { appLook, fixDay, hm, isDark, localDay, ringFill, ZONES, zone, type ScreenDay } from "../lib/screenKinds";
 import { C, num } from "../lib/theme";
-import { Button, Field, Press, Sheet, T } from "./ui";
+import { Button, Field, Press, Sheet, T, useToast } from "./ui";
 
 type Latest = { day: string; total: number; approx: boolean } | null | undefined;
 type Data = { shared: boolean; share?: boolean; days: ScreenDay[] };
@@ -229,12 +231,14 @@ export function ScreenCard({ m, mine, circleId }: { m: Member; mine: boolean; ci
 
   if (!data || !status) return <View style={[card, { height: 150, backgroundColor: "rgba(255,255,255,0.6)" }]} />;
   if (mine && screenSupported && status !== "on" && status !== "unsupported") return <Setup status={status} onDone={load} />;
+  // Your own iPhone: Apple's exact report, and what your family sees underneath.
+  if (mine && Platform.OS === "ios" && status === "on" && ReportView) return <IosOwnCard data={data} setData={(d) => { setData(d); cache.set(m.id, d); }} circleId={circleId} onApps={async () => { await rechooseApps(); load(); }} />;
   if (!data.shared || !data.days.length) {
     return (
       <View style={[card, { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: "transparent", borderWidth: 1, borderStyle: "dashed", borderColor: C.line }]}>
         <Smartphone size={22} color={C.faint} />
         <T style={{ flex: 1, fontSize: 14, lineHeight: 19, color: C.soft }}>
-          {mine ? (screenSupported ? "Screen time is on. Your first numbers show up here in a few minutes." : "Update FamCircle to share your screen time.") : `${first(m.name)} hasn't shared screen time yet.`}
+          {mine ? (screenSupported ? (Platform.OS === "ios" ? "Counting… your first number shows after a minute or two of phone use." : "Screen time is on. Your first numbers show up here in a few minutes.") : "Update FamCircle to share your screen time.") : `${first(m.name)} hasn't shared screen time yet.`}
         </T>
       </View>
     );
@@ -305,6 +309,101 @@ export function ScreenCard({ m, mine, circleId }: { m: Member; mine: boolean; ci
   );
 }
 
+/**
+ * Your own iPhone: Apple's exact report (today and past days, per app, with
+ * real icons), then what your family sees: the approximate total.
+ */
+function IosOwnCard({ data, setData, circleId, onApps }: { data: Data; setData: (d: Data) => void; circleId: string; onApps: () => void }) {
+  const Report = ReportView!;
+  const [weekBack, setWeekBack] = useState(0);
+  const [sharing, setSharing] = useState(false);
+  const [shot, setShot] = useState(false);
+  const t = data.days.find((d) => d.day === localDay());
+  const setShare = async (share: boolean) => {
+    setData({ ...data, share });
+    await api("/api/me", { method: "PATCH", body: { screenShare: share } }).catch(() => setData(data));
+  };
+  return (
+    <View style={card}>
+      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+        <T style={{ fontSize: 15, fontWeight: "600" }}>Screen time</T>
+        <View style={{ flexDirection: "row", alignItems: "center" }}>
+          <Press accessibilityLabel="Week before" disabled={weekBack >= 3} onPress={() => setWeekBack(weekBack + 1)} style={{ width: 30, height: 30, alignItems: "center", justifyContent: "center", opacity: weekBack >= 3 ? 0.25 : 1 }}><ChevronLeft size={18} color={C.soft} /></Press>
+          <T style={{ minWidth: 76, textAlign: "center", fontSize: 12.5, fontWeight: "500", color: C.faint }}>{weekBack === 0 ? "This week" : weekBack === 1 ? "Last week" : `${weekBack} weeks ago`}</T>
+          <Press accessibilityLabel="Week after" disabled={!weekBack} onPress={() => setWeekBack(weekBack - 1)} style={{ width: 30, height: 30, alignItems: "center", justifyContent: "center", opacity: weekBack ? 1 : 0.25 }}><ChevronRight size={18} color={C.soft} /></Press>
+        </View>
+      </View>
+      <Report weekBack={weekBack} style={{ marginTop: 6, height: 410 }} />
+      <View style={{ marginTop: 10, borderRadius: 14, backgroundColor: C.sunk, paddingHorizontal: 12, paddingVertical: 9 }}>
+        <T style={{ fontSize: 12.5, lineHeight: 17, color: C.soft }}>
+          {data.share
+            ? t ? <>Your family sees about <T style={[{ fontSize: 12.5, fontWeight: "600", color: C.ink }, num]}>{hm(t.total)}</T> today{t.updatedAt ? ` (updated ${ago(t.updatedAt)})` : ""}. App names stay on this iPhone.</> : "Your family sees your total once you've used your phone for a minute or two."
+            : "Only you can see this. Turn on below to show your family your total."}
+        </T>
+      </View>
+      <View style={{ marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderColor: C.line, flexDirection: "row", alignItems: "center", gap: 12 }}>
+        <View style={{ flex: 1 }}>
+          <T style={{ fontSize: 14, fontWeight: "500" }}>Show to my family</T>
+          <T style={{ fontSize: 12.5, color: C.faint }}>{data.share ? "Everyone in your circles sees your ring and total" : "Only you can see this. Turn on to share it."}</T>
+        </View>
+        <Switch value={data.share === true} onValueChange={setShare} trackColor={{ true: C.brand, false: C.line }} thumbColor="#fff" />
+      </View>
+      <View style={{ marginTop: 12, flexDirection: "row", gap: 8 }}>
+        <Press onPress={() => setShot(true)} style={{ flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 7, borderRadius: 14, backgroundColor: C.brandSoft, paddingVertical: 11 }}>
+          <Camera size={16} color={C.brandInk} />
+          <T style={{ fontSize: 14, fontWeight: "600", color: C.brandInk }}>Share a screenshot</T>
+        </Press>
+        <Press onPress={() => setSharing(true)} disabled={!data.days.length} style={{ flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 7, borderRadius: 14, backgroundColor: C.sunk, paddingVertical: 11, opacity: data.days.length ? 1 : 0.5 }}>
+          <Share2 size={16} color={C.ink} />
+          <T style={{ fontSize: 14, fontWeight: "600" }}>Share total</T>
+        </Press>
+      </View>
+      <Press onPress={onApps} style={{ marginTop: 8, alignItems: "center", paddingVertical: 6 }}><T style={{ fontSize: 13, color: C.soft }}>Change which apps count</T></Press>
+      <ShareScreenSheet open={sharing} onClose={() => setSharing(false)} circleId={circleId} days={data.days} />
+      <ShareShotSheet open={shot} onClose={() => setShot(false)} circleId={circleId} />
+    </View>
+  );
+}
+
+/** Post a screenshot of your exact report to Space: you take it, we pick it up. */
+function ShareShotSheet({ open, onClose, circleId }: { open: boolean; onClose: () => void; circleId: string }) {
+  const [uri, setUri] = useState<string | null>(null);
+  const [text, setText] = useState("My screen time today");
+  const [busy, setBusy] = useState(false);
+  const say = useToast();
+  const pick = async () => {
+    const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.85, exif: false });
+    if (!r.canceled && r.assets[0]) setUri(r.assets[0].uri);
+  };
+  const post = async () => {
+    if (!uri) return;
+    setBusy(true);
+    try {
+      const url = await upload(uri, "photo", 1600);
+      await api(`/api/circles/${circleId}/posts`, { body: { kind: "moment", text: text.trim(), photoUrl: url } });
+      say("Shared to Space");
+      setUri(null); onClose();
+    } catch (e) { say((e as Error).message); } finally { setBusy(false); }
+  };
+  return (
+    <Sheet open={open} onClose={() => { setUri(null); onClose(); }} title="Share a screenshot" footer={<Button title={busy ? "Posting…" : uri ? "Post to Space" : "Choose the screenshot"} busy={busy} onPress={uri ? post : pick} />}>
+      {uri ? (
+        <>
+          <Image source={{ uri }} style={{ width: "100%", height: 360, borderRadius: 16, backgroundColor: C.sunk }} contentFit="contain" />
+          <Press onPress={pick} style={{ marginTop: 8, alignItems: "center", paddingVertical: 6 }}><T style={{ fontSize: 13, color: C.soft }}>Choose a different one</T></Press>
+          <Field value={text} onChangeText={setText} maxLength={300} placeholder="Add a note (optional)" style={{ marginTop: 8 }} />
+        </>
+      ) : (
+        <View style={{ gap: 10 }}>
+          <T style={{ fontSize: 15, lineHeight: 21, color: C.soft }}>Your exact numbers stay on your iPhone. To share them with your family:</T>
+          <T style={{ fontSize: 15, lineHeight: 21 }}>1. Close this, and take a screenshot of your screen-time card (side button + volume up).</T>
+          <T style={{ fontSize: 15, lineHeight: 21 }}>2. Come back here and tap <T style={{ fontSize: 15, fontWeight: "600" }}>Choose the screenshot</T>.</T>
+        </View>
+      )}
+    </Sheet>
+  );
+}
+
 /** What the post will look like, worked out the same way the server does. */
 function preview(days: ScreenDay[], range: Snapshot["range"]): Snapshot | null {
   const prev = (d: string, n: number) => { const x = new Date(d + "T00:00:00"); x.setDate(x.getDate() - n); return localDay(x); };
@@ -319,7 +418,7 @@ function preview(days: ScreenDay[], range: Snapshot["range"]): Snapshot | null {
     return { range, day: target, total, avg: Math.round(total / inWeek.length), usual: null, cats: null, apps: null, bars, pickups: null, longest: null, approx: inWeek.some((d) => d.approx) };
   }
   const d = by.get(target);
-  return d ? { range, day: target, total: d.total, avg: null, usual: usualOf(days, target), cats: d.cats, apps: d.apps?.slice(0, 3) ?? null, bars, pickups: d.pickups, longest: d.longest, approx: d.approx } : null;
+  return d ? { range, day: target, total: d.total, avg: null, usual: usualOf(days, target), cats: d.cats, apps: d.apps?.slice(0, 5) ?? null, bars, pickups: d.pickups, longest: d.longest, approx: d.approx } : null;
 }
 
 /** Freezes a snapshot (today, yesterday or the week) into a Space post. */
@@ -367,17 +466,9 @@ export function SnapshotCard({ s: raw }: { s: Snapshot }) {
         </View>
         {s.usual != null && s.range !== "week" ? <Diff total={s.total} usual={s.usual} /> : null}
       </View>
-            {s.apps ? (
-        <View style={{ marginTop: 12, flexDirection: "row", flexWrap: "wrap", columnGap: 12, rowGap: 6 }}>
-          {s.apps.slice(0, 3).map((a) => (
-            <View key={a.n} style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-              <AppIcon name={a.n} cat={a.c} pkg={a.p} size={20} />
-              <T style={{ fontSize: 13, color: C.soft }}>{a.n} <T style={[{ fontSize: 13, fontWeight: "600", color: C.ink }, num]}>{hm(a.m)}</T></T>
-            </View>
-          ))}
-        </View>
-      ) : null}
-      <Bars bars={s.bars} usual={null} />
+            <Bars bars={s.bars} usual={null} />
+      {s.apps ? <Apps apps={s.apps} /> : s.approx ? <T style={{ marginTop: 10, fontSize: 12.5, color: C.faint }}>App details stay on the iPhone.</T> : null}
+      {s.longest || s.pickups ? <T style={{ marginTop: 12, paddingTop: 10, borderTopWidth: 1, borderColor: "rgba(22,32,27,0.08)", fontSize: 12.5, color: C.soft }}>{[s.longest ? `Longest stretch ${hm(s.longest)}` : null, s.pickups ? `${s.pickups} pickups` : null].filter(Boolean).join(" · ")}</T> : null}
     </View>
   );
 }

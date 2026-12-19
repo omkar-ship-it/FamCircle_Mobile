@@ -1,0 +1,55 @@
+diff --git a/node_modules/@bacons/apple-targets/build/configuration-list.js b/node_modules/@bacons/apple-targets/build/configuration-list.js
+index 3a2a4c1..64d5304 100644
+--- a/node_modules/@bacons/apple-targets/build/configuration-list.js
++++ b/node_modules/@bacons/apple-targets/build/configuration-list.js
+@@ -674,6 +674,7 @@ function getConfigurationListBuildSettingsForType(project, props) {
+         case "bg-download":
+         case "credentials-provider":
+         case "device-activity-monitor":
++        case "device-activity-report":
+         case "intent":
+         case "intent-ui":
+         case "location-push":
+diff --git a/node_modules/@bacons/apple-targets/build/target.js b/node_modules/@bacons/apple-targets/build/target.js
+index e968aaa..694ed18 100644
+--- a/node_modules/@bacons/apple-targets/build/target.js
++++ b/node_modules/@bacons/apple-targets/build/target.js
+@@ -111,6 +111,12 @@ exports.TARGET_REGISTRY = {
+         frameworks: ["AppIntents"],
+         displayName: "App Intent",
+     },
++    "device-activity-report": {
++        extensionPointIdentifier: "com.apple.deviceactivityui.report-extension",
++        productType: "com.apple.product-type.extensionkit-extension",
++        frameworks: ["DeviceActivity", "SwiftUI", "FamilyControls", "ManagedSettings"],
++        displayName: "Device Activity Report",
++    },
+     "device-activity-monitor": {
+         extensionPointIdentifier: "com.apple.deviceactivity.monitor-extension",
+         frameworks: ["DeviceActivity"],
+@@ -343,6 +349,12 @@ function getTargetInfoPlistForType(type) {
+                     EXExtensionPointIdentifier: "com.apple.appintents-extension",
+                 },
+             };
++        case "device-activity-report":
++            return {
++                EXAppExtensionAttributes: {
++                    EXExtensionPointIdentifier: "com.apple.deviceactivityui.report-extension",
++                },
++            };
+         case "clip":
+             return {
+                 CFBundleName: "$(PRODUCT_NAME)",
+diff --git a/node_modules/@bacons/apple-targets/build/with-xcode-changes.js b/node_modules/@bacons/apple-targets/build/with-xcode-changes.js
+index 96ded68..c2513e4 100644
+--- a/node_modules/@bacons/apple-targets/build/with-xcode-changes.js
++++ b/node_modules/@bacons/apple-targets/build/with-xcode-changes.js
+@@ -253,7 +253,7 @@ async function applyXcodeChanges(config, project, props) {
+             fileRef: xcode_1.PBXFileReference.create(project, {
+                 explicitFileType: explicitFileType,
+                 includeInIndex: 0,
+-                path: props.name + (isExtension ? ".appex" : ".app"),
++                path: props.name + (isExtension || isExtensionKit ? ".appex" : ".app"),
+                 sourceTree: "BUILT_PRODUCTS_DIR",
+             }),
+             settings: {

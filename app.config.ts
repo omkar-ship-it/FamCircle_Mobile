@@ -9,7 +9,7 @@ const config: ExpoConfig = {
   slug: "famcircle",
   owner: "omkarramubandi",
   scheme: "famcircle",
-  version: "1.1.1",
+  version: "1.1.2",
   updates: { url: "https://u.expo.dev/ea1dd813-1432-40ac-8e74-3ccd661f961b" },
   runtimeVersion: { policy: "appVersion" },
   orientation: "portrait",
