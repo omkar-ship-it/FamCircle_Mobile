@@ -11,13 +11,16 @@ public class ScreenTimeModule: Module {
   /// to 4 hours, every 30 to 8 hours, and hourly to 14 hours.
   static let thresholds: [Int] = [1, 5, 10] + Array(stride(from: 15, through: 240, by: 15)) + Array(stride(from: 270, through: 480, by: 30)) + Array(stride(from: 540, through: 840, by: 60))
   /// Bumped when the milestones change, so phones restart counting with the new ones.
-  static let eventsVersion = 2
+  static let eventsVersion = 3
   static let versionKey = "fc_screen_events_v"
   static let activity = DeviceActivityName("fc.daily")
   static let selectionKey = "fc_screen_selection"
 
   public func definition() -> ModuleDefinition {
     Name("FcScreenTime")
+
+    /// This build can draw the owner's exact ring (older builds can't; the app checks).
+    Constants(["ring": true])
 
     AsyncFunction("status") { () -> String in
       switch AuthorizationCenter.shared.authorizationStatus {
@@ -71,6 +74,10 @@ public class ScreenTimeModule: Module {
       Prop("weekBack") { (view: ScreenTimeReportView, back: Int) in
         view.setWeekBack(back)
       }
+      /// "week" (the card) or "ring" (today's exact ring and time, around the owner's face).
+      Prop("mode") { (view: ScreenTimeReportView, mode: String) in
+        view.setMode(mode)
+      }
     }
 
     AsyncFunction("stop") { () in
@@ -84,12 +91,22 @@ public class ScreenTimeModule: Module {
     center.stopMonitoring([activity])
     if sel.applicationTokens.isEmpty && sel.categoryTokens.isEmpty && sel.webDomainTokens.isEmpty { return false }
     var events: [DeviceActivityEvent.Name: DeviceActivityEvent] = [:]
+    // iOS 17.4+: count the whole day from midnight, even when counting (re)starts mid-day.
+    var past = false
     for m in thresholds {
-      events[DeviceActivityEvent.Name("t\(m)")] = DeviceActivityEvent(applications: sel.applicationTokens, categories: sel.categoryTokens, webDomains: sel.webDomainTokens, threshold: DateComponents(hour: m / 60, minute: m % 60))
+      let threshold = DateComponents(hour: m / 60, minute: m % 60)
+      if #available(iOS 17.4, *) {
+        events[DeviceActivityEvent.Name("t\(m)")] = DeviceActivityEvent(applications: sel.applicationTokens, categories: sel.categoryTokens, webDomains: sel.webDomainTokens, threshold: threshold, includesPastActivity: true)
+        past = true
+      } else {
+        events[DeviceActivityEvent.Name("t\(m)")] = DeviceActivityEvent(applications: sel.applicationTokens, categories: sel.categoryTokens, webDomains: sel.webDomainTokens, threshold: threshold)
+      }
     }
     let schedule = DeviceActivitySchedule(intervalStart: DateComponents(hour: 0, minute: 0), intervalEnd: DateComponents(hour: 23, minute: 59), repeats: true)
     var obj = ScreenStore.read()
     obj["startedAt"] = Date().timeIntervalSince1970
+    // With past activity counted, the burst of milestones right after starting is real: keep it.
+    obj["past"] = past
     ScreenStore.write(obj)
     do {
       try center.startMonitoring(activity, during: schedule, events: events)
@@ -160,6 +177,8 @@ enum ScreenStore {
 /// FamCircle never sees the numbers; Apple draws them.
 class ScreenTimeReportView: ExpoView {
   private var host: UIHostingController<AnyView>?
+  private var mode = "week"
+  private var weekBack = 0
 
   required init(appContext: AppContext? = nil) {
     super.init(appContext: appContext)
@@ -167,20 +186,35 @@ class ScreenTimeReportView: ExpoView {
     show(weekBack: 0)
   }
 
-  func setWeekBack(_ back: Int) { show(weekBack: max(0, back)) }
+  func setWeekBack(_ back: Int) { weekBack = max(0, back); show(weekBack: weekBack) }
+  func setMode(_ m: String) { mode = m == "ring" ? "ring" : "week"; show(weekBack: weekBack) }
 
   private func show(weekBack: Int) {
+    if mode == "ring" { showRing(); return }
     let cal = Calendar.current
     let endDay = cal.date(byAdding: .day, value: -7 * weekBack, to: cal.startOfDay(for: Date()))!
     let start = cal.date(byAdding: .day, value: -6, to: endDay)!
     let end = weekBack == 0 ? Date() : cal.date(byAdding: .day, value: 1, to: endDay)!
     let filter = DeviceActivityFilter(segment: .daily(during: DateInterval(start: start, end: end)), users: .all, devices: .init([.iPhone]))
     let report = AnyView(DeviceActivityReport(DeviceActivityReport.Context("fc.week"), filter: filter).background(Color.white))
+    place(report, clear: false)
+  }
+
+  /// Today only, drawn on a clear background so the face sits inside the ring.
+  private func showRing() {
+    let start = Calendar.current.startOfDay(for: Date())
+    let filter = DeviceActivityFilter(segment: .daily(during: DateInterval(start: start, end: Date())), users: .all, devices: .init([.iPhone]))
+    let report = AnyView(DeviceActivityReport(DeviceActivityReport.Context("fc.ring"), filter: filter))
+    place(report, clear: true)
+  }
+
+  private func place(_ report: AnyView, clear: Bool) {
     if let host {
       host.rootView = report
+      host.view.backgroundColor = clear ? .clear : .white
     } else {
       let h = UIHostingController(rootView: report)
-      h.view.backgroundColor = .white
+      h.view.backgroundColor = clear ? .clear : .white
       h.view.frame = bounds
       h.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
       addSubview(h.view)

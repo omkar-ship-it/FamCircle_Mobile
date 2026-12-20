@@ -9,11 +9,30 @@ import SwiftUI
 struct ScreenTimeReport: DeviceActivityReportExtension {
   var body: some DeviceActivityReportScene {
     WeekReport { WeekView(model: $0) }
+    RingReport { RingView(seconds: $0) }
   }
 }
 
 extension DeviceActivityReport.Context {
   static let week = Self("fc.week")
+  static let ring = Self("fc.ring")
+}
+
+/// Today's exact total, for the ring around the owner's face on their profile.
+struct RingReport: DeviceActivityReportScene {
+  let context: DeviceActivityReport.Context = .ring
+  let content: (TimeInterval) -> RingView
+
+  func makeConfiguration(representing data: DeviceActivityResults<DeviceActivityData>) async -> TimeInterval {
+    var total: TimeInterval = 0
+    let today = Calendar.current.startOfDay(for: Date())
+    for await d in data {
+      for await seg in d.activitySegments where seg.dateInterval.start >= today {
+        total += seg.totalActivityDuration
+      }
+    }
+    return total
+  }
 }
 
 struct AppStat: Identifiable {
@@ -86,6 +105,32 @@ private let ink = Color(red: 0.086, green: 0.125, blue: 0.106)
 private let soft = Color(red: 0.41, green: 0.44, blue: 0.42)
 private let faint = Color(red: 0.60, green: 0.63, blue: 0.61)
 private let sunk = Color(red: 0.93, green: 0.92, blue: 0.89)
+
+/// The ring (110 pt, the app puts the face inside it) and "5h 14m today" under it.
+/// Same look as the app's own ring: full at 6 hours.
+struct RingView: View {
+  let seconds: TimeInterval
+  @State private var shown: CGFloat = 0
+  private let size: CGFloat = 110, width: CGFloat = 5
+
+  var body: some View {
+    let fill = CGFloat(max(0.04, min(1, seconds / (6 * 3600))))
+    VStack(spacing: 6) {
+      ZStack {
+        Circle().stroke(Color(red: 0.086, green: 0.125, blue: 0.106).opacity(0.08), lineWidth: width)
+        Circle()
+          .trim(from: 0, to: shown)
+          .stroke(zone(seconds), style: StrokeStyle(lineWidth: width, lineCap: .round))
+          .rotationEffect(.degrees(-90))
+      }
+      .padding(width / 2)
+      .frame(width: size, height: size)
+      Text("\(hm(seconds)) today").font(.system(size: 14, weight: .semibold)).foregroundColor(soft).monospacedDigit()
+    }
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    .onAppear { withAnimation(.easeOut(duration: 0.9)) { shown = fill } }
+  }
+}
 
 struct WeekView: View {
   let model: WeekModel

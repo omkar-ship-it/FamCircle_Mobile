@@ -59,7 +59,8 @@ enum ScreenStore {
   static func record(minutes: Int) {
     var obj = read()
     // Right after monitoring (re)starts, iOS can fire past milestones at once; ignore that burst.
-    if let started = obj["startedAt"] as? Double, Date().timeIntervalSince1970 - started < 45 { return }
+    // (Not when counting from midnight: then that burst is the real day so far.)
+    if obj["past"] as? Bool != true, let started = obj["startedAt"] as? Double, Date().timeIntervalSince1970 - started < 45 { return }
     var days = obj["days"] as? [String: Int] ?? [:]
     let key = today()
     if minutes > (days[key] ?? 0) { days[key] = minutes }

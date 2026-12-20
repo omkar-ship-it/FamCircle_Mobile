@@ -13,7 +13,7 @@ import type { Pos, ShareStatus } from "../lib/location";
 import { STYLE, ring } from "../lib/mapbox";
 import { C, num, shadow } from "../lib/theme";
 import { FloatHeart, HoldHeart } from "./Delight";
-import { prefetchScreen, ScreenCard, today, UsageRing } from "./Screen";
+import { ExactRing, hasExactRing, prefetchScreen, ScreenCard, today, UsageRing } from "./Screen";
 import { DriveCard } from "./Drive";
 import { hm } from "../lib/screenKinds";
 import { Avatar, Button, PLACE_ICON, Press, SPRING, Sheet, T, useToast } from "./ui";
@@ -153,8 +153,12 @@ function MemberBody({ m, meId, myPos, onNudge, onCheckin, now }: { m: Member; me
   const [asked, setAsked] = useState(false);
   return (
     <View style={{ paddingTop: 12, paddingBottom: 8, alignItems: "center" }}>
-      <UsageRing screen={m.screen} size={92} width={5} gap={4}><Avatar p={m} size={92} /></UsageRing>
-      {today(m.screen) ? <T style={[{ marginTop: 6, fontSize: 14, fontWeight: "600", color: C.soft }, num]}>{hm(today(m.screen)!.total, today(m.screen)!.approx)} today</T> : null}
+      {mine && hasExactRing(m.screen) ? <ExactRing><Avatar p={m} size={92} /></ExactRing> : (
+        <>
+          <UsageRing screen={m.screen} size={92} width={5} gap={4}><Avatar p={m} size={92} /></UsageRing>
+          {today(m.screen) ? <T style={[{ marginTop: 6, fontSize: 14, fontWeight: "600", color: C.soft }, num]}>{hm(today(m.screen)!.total, today(m.screen)!.approx)} today</T> : null}
+        </>
+      )}
       <T style={{ marginTop: 12, fontSize: 24, fontWeight: "600", letterSpacing: -0.5 }}>{mine ? "You" : m.name}</T>
       {m.nickname && !mine ? <T style={{ fontSize: 14, color: C.faint }}>{m.nickname}</T> : null}
       <T style={{ marginTop: 6, fontSize: 16, color: w.tone === "brand" ? C.brand : C.soft, fontWeight: w.tone === "brand" ? "600" : "400", textAlign: "center" }}>{w.line}</T>

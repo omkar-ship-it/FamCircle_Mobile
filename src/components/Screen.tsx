@@ -11,7 +11,7 @@ import Svg, { Circle, Path } from "react-native-svg";
 import { BookOpen, Calculator, Camera, ChevronLeft, ChevronRight, Clock, Contact, Folder, Gamepad2, Globe, Heart, Image as ImageIcon, LayoutGrid, MessageCircle, Music, Phone, Play, Settings, Share2, Smartphone, Users } from "lucide-react-native";
 import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
-import { ReportView } from "../../modules/screen-time/src";
+import { ReportView, RingReport } from "../../modules/screen-time/src";
 import { API, ago, api, first, upload, type Member, type Post } from "../lib/api";
 import { enableScreen, rechooseApps, screenStatus, screenSupported, startScreenSyncTask, syncScreen, type ScreenStatus } from "../lib/screen";
 import { appLook, fixDay, hm, isDark, localDay, ringFill, ZONES, zone, type ScreenDay } from "../lib/screenKinds";
@@ -69,6 +69,23 @@ export function UsageRing({ screen, size, width = 3, gap = 2, badge = false, chi
           <T style={[{ fontSize: 10, fontWeight: "700", color, lineHeight: 13 }, num]}>{short(t.total)}{t.approx ? "+" : ""}</T>
         </View>
       ) : null}
+    </View>
+  );
+}
+
+/**
+ * Your own face on your iPhone profile: Apple draws the ring and today's exact
+ * time (the same numbers as your card below), the face sits inside it.
+ * Only where `hasExactRing`; elsewhere callers use the usual ring.
+ */
+export const hasExactRing = (screen: Latest) => Boolean(RingReport && today(screen)?.approx);
+export function ExactRing({ children }: { children: React.ReactNode }) {
+  const Ring = RingReport;
+  if (!Ring) return null;
+  return (
+    <View style={{ width: 200, height: 136, alignItems: "center" }}>
+      <Ring mode="ring" pointerEvents="none" style={{ position: "absolute", top: 0, left: 0, width: 200, height: 136 }} />
+      <View style={{ marginTop: 9 }}>{children}</View>
     </View>
   );
 }
