@@ -178,16 +178,24 @@ function MemberBody({ m, meId, myPos, onNudge, onCheckin, now }: { m: Member; me
 }
 
 function LocRow({ on, name, onChange }: { on: boolean; name: string; onChange: (v: boolean) => Promise<void> }) {
-  const [v, setV] = useState(on);
-  const [busy, setBusy] = useState(false);
-  // Follow the server when it changes elsewhere (another device, the Circle tab).
-  if (!busy && v !== on) setV(on);
+  // What you last asked for, shown at once and kept until the server agrees (no snap-back).
+  const [want, setWant] = useState<boolean | null>(null);
+  const shown = want ?? on;
+  if (want !== null && want === on) setWant(null);
+  const latest = useRef<boolean | null>(null);
+  const toggle = async () => {
+    const next = !shown;
+    feel.tap();
+    setWant(next);
+    latest.current = next;
+    try { await onChange(next); } catch { if (latest.current === next) setWant(null); }
+  };
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 20, paddingBottom: 6 }}>
-      <MapPin size={15} color={v ? C.brand : C.faint} />
-      <T numberOfLines={1} style={{ flex: 1, fontSize: 13, color: C.soft }}>{v ? "Sharing my location with " : "My location is hidden from "}<T style={{ fontSize: 13, fontWeight: "600", color: C.ink }}>{name}</T></T>
-      <Switch accessibilityLabel={`Share my location with ${name}`} value={v} disabled={busy} onValueChange={async (next) => { feel.tap(); setV(next); setBusy(true); await onChange(next).catch(() => setV(!next)); setBusy(false); }} trackColor={{ true: C.brand, false: C.line }} thumbColor="#fff" style={Platform.OS === "ios" ? { transform: [{ scale: 0.8 }] } : undefined} />
-    </View>
+    <Press onPress={toggle} scale={0.99} accessibilityRole="switch" accessibilityState={{ checked: shown }} accessibilityLabel={`Share my location with ${name}`} hitSlop={6} style={{ flexDirection: "row", alignItems: "center", gap: 8, marginHorizontal: 12, paddingHorizontal: 8, paddingVertical: 6, marginBottom: 2, borderRadius: 14 }}>
+      <MapPin size={15} color={shown ? C.brand : C.faint} />
+      <T numberOfLines={1} style={{ flex: 1, fontSize: 13, color: C.soft }}>{shown ? "Sharing my location with " : "My location is hidden from "}<T style={{ fontSize: 13, fontWeight: "600", color: C.ink }}>{name}</T></T>
+      <View pointerEvents="none"><Switch value={shown} trackColor={{ true: C.brand, false: C.line }} thumbColor="#fff" /></View>
+    </Press>
   );
 }
 

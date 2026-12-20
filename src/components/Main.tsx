@@ -462,7 +462,7 @@ export function Main({ me, circles, reload, onAddCircle, onSignOut, onDeleteAcco
       <View style={{ flex: 1 }}>
         <View style={{ flex: 1, display: tab === "map" ? "flex" : "none" }}>
           <MapTab
-            onSharing={async (v) => { await api(`/api/circles/${current.id}/me`, { method: "PATCH", body: { sharing: v } }); refresh(); reload(); }}
+            onSharing={async (v) => { await api(`/api/circles/${current.id}/me`, { method: "PATCH", body: { sharing: v } }); await refresh(); reload(); }}
             state={state} meId={me.id} myPos={share.pos} share={share.status} onShare={onShare} onCheckin={() => setSheet("checkin")} onSos={sos} onNudge={nudge}
             focus={focus} onFocused={() => setFocus(null)} onSwitch={() => setSheet("switch")} onBuzz={(m) => buzz(m)} onLove={(m) => setLoveTo({ person: m, circleId: current.id })} top={top}
             notice={<><AlertsNotice />{state.sharing && share.status === "live" ? <BackgroundNotice onAsk={() => setSheet("background")} /> : null}<TodayStrip plans={planData?.plans ?? null} onOpen={() => setTab("calendar")} /></>}
