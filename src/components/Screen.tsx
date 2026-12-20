@@ -209,6 +209,13 @@ function Setup({ status, onDone }: { status: ScreenStatus; onDone: () => void })
 const cache = new Map<string, Data>();
 const key = (user: string, circle: string) => `${user}:${circle}`;
 
+/** Load everyone's screen time in this circle in one go, so tapping a person shows their card at once. */
+export async function prefetchScreen(circleId: string) {
+  const r = await api<{ people: Record<string, Data> }>(`/api/screen-time?circle=${circleId}&all=1`).catch(() => null);
+  if (!r) return;
+  for (const [id, d] of Object.entries(r.people)) cache.set(key(id, circleId), d);
+}
+
 /** The screen-time card on someone's profile. Tap a bar for that day; ‹ for the week before. */
 export function ScreenCard({ m, mine, circleId, circleName }: { m: Member; mine: boolean; circleId: string; circleName: string }) {
   const [data, setData] = useState<Data | null>(() => cache.get(key(m.id, circleId)) ?? null);
@@ -217,14 +224,19 @@ export function ScreenCard({ m, mine, circleId, circleName }: { m: Member; mine:
   const [picked, setPicked] = useState<string | null>(null);
   const [weekBack, setWeekBack] = useState(0);
   const load = useCallback(async () => {
-    if (mine) {
-      const s = await screenStatus();
-      setStatus(s);
-      if (s === "on") { await syncScreen(true); startScreenSyncTask(); }
+    const get = async () => {
+      const d = await api<Data>(`/api/screen-time?user=${m.id}&circle=${circleId}`).catch(() => null);
+      if (d) cache.set(key(m.id, circleId), d);
+      setData((x) => d ?? x ?? { shared: false, days: [] });
+    };
+    if (!mine) return get();
+    // Your own card: show what we have now; send your latest in the background, then refresh.
+    const [s] = await Promise.all([screenStatus(), get()]);
+    setStatus(s);
+    if (s === "on") {
+      startScreenSyncTask();
+      syncScreen(true).then((sent) => { if (sent) get(); });
     }
-    const d = await api<Data>(`/api/screen-time?user=${m.id}&circle=${circleId}`).catch(() => null);
-    if (d) cache.set(key(m.id, circleId), d);
-    setData((x) => d ?? x ?? { shared: false, days: [] });
   }, [m.id, mine, circleId]);
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { load(); }, [load]);
