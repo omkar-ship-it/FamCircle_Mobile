@@ -66,7 +66,7 @@ export function UsageRing({ screen, size, width = 3, gap = 2, badge = false, chi
       {children}
       {badge ? (
         <View style={{ position: "absolute", bottom: -6, alignSelf: "center", borderRadius: 999, backgroundColor: "#fff", paddingHorizontal: 5, paddingVertical: 1, shadowColor: "#000", shadowOpacity: 0.14, shadowRadius: 3, shadowOffset: { width: 0, height: 1 }, elevation: 2 }}>
-          <T style={[{ fontSize: 10, fontWeight: "700", color, lineHeight: 13 }, num]}>{t.approx ? "~" : ""}{short(t.total)}</T>
+          <T style={[{ fontSize: 10, fontWeight: "700", color, lineHeight: 13 }, num]}>{short(t.total)}{t.approx ? "+" : ""}</T>
         </View>
       ) : null}
     </View>
@@ -290,7 +290,7 @@ export function ScreenCard({ m, mine, circleId, circleName }: { m: Member; mine:
       <Animated.View key={shown?.day ?? "none"} entering={FadeIn.duration(180)}>
         {shown ? (
           <>
-            <T style={{ marginTop: 2, fontSize: 12.5, fontWeight: "500", color: C.faint }}>{dayName(shown.day)}{shown.approx ? " · iPhone, approximate" : ""}{shown.day === localDay() && shown.updatedAt ? ` · updated ${ago(shown.updatedAt)}` : ""}</T>
+            <T style={{ marginTop: 2, fontSize: 12.5, fontWeight: "500", color: C.faint }}>{dayName(shown.day)}{shown.approx ? " · iPhone, at least" : ""}{shown.day === localDay() && shown.updatedAt ? ` · updated ${ago(shown.updatedAt)}` : ""}</T>
             <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
               <T style={[{ fontSize: 28, fontWeight: "700", letterSpacing: -0.5, color: ZONES[zone(shown.total)] }, num]}>{hm(shown.total, shown.approx)}</T>
               <Diff total={shown.total} usual={usual} />

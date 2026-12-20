@@ -66,6 +66,8 @@ export async function sendDrives() {
   await AsyncStorage.setItem(QUEUE_KEY, JSON.stringify(left)).catch(() => {});
 }
 
+let feeding: Promise<unknown> = Promise.resolve();
+
 /** A drive ended: keep it, send it, and go back to the light, battery-friendly tracking. */
 async function finishDrive(points: Pt[]) {
   await queueDrive(points);
@@ -74,12 +76,36 @@ async function finishDrive(points: Pt[]) {
 }
 
 /** The phone parked and went quiet: close the drive (run on app open and on the ~15-minute wake-up). */
-export async function driveHousekeeping() {
-  const r = closeIfQuiet(await loadDrive(), Date.now());
-  if (r.ended) { await saveDrive(r.state); await finishDrive(r.ended); }
-  else await sendDrives();
+export function driveHousekeeping() {
+  const run = feeding.then(async () => {
+    const r = closeIfQuiet(await loadDrive(), Date.now());
+    if (r.ended) { await saveDrive(r.state); await finishDrive(r.ended); }
+    else await sendDrives();
+  });
+  feeding = run.catch(() => {});
+  return run;
 }
 onBackgroundTick(driveHousekeeping);
+
+/**
+ * Fixes into the drive spotter, one batch at a time (the background task and the
+ * open app both feed it, and must not overwrite each other's state).
+ */
+function feedDrive(fixes: Location.LocationObject[]): Promise<DriveState> {
+  const run = feeding.then(async () => {
+    let s = await loadDrive();
+    for (const l of fixes) {
+      const r = step(s, { lat: l.coords.latitude, lng: l.coords.longitude, t: l.timestamp, speed: l.coords.speed ?? null, accuracy: l.coords.accuracy ?? null });
+      s = r.state;
+      if (r.ended) { await saveDrive(s); await finishDrive(r.ended); }
+      if (r.started) { await saveDrive(s); await setMode("driving"); }
+    }
+    await saveDrive(s);
+    return s;
+  });
+  feeding = run.catch(() => {});
+  return run;
+}
 
 let lastSent = 0;
 
@@ -92,14 +118,7 @@ let lastSent = 0;
 TaskManager.defineTask<{ locations: Location.LocationObject[] }>(TASK, async ({ data, error }) => {
   if (error || !data?.locations?.length) return;
   const fixes = [...data.locations].sort((a, b) => a.timestamp - b.timestamp);
-  let s = await loadDrive();
-  for (const l of fixes) {
-    const r = step(s, { lat: l.coords.latitude, lng: l.coords.longitude, t: l.timestamp, speed: l.coords.speed ?? null, accuracy: l.coords.accuracy ?? null });
-    s = r.state;
-    if (r.ended) { await saveDrive(s); await finishDrive(r.ended); }
-    if (r.started) { await saveDrive(s); await setMode("driving"); }
-  }
-  await saveDrive(s);
+  const s = await feedDrive(fixes);
   // The family's map: every fix normally; while driving, every 30 seconds is plenty.
   const latest = fixes[fixes.length - 1];
   if (s.mode !== "driving" || Date.now() - lastSent > 30_000) {
@@ -214,7 +233,7 @@ export function useSharing(enabled: boolean, fast = false) {
     if (watch.current) return;
     watch.current = await Location.watchPositionAsync(
       { accuracy: Location.Accuracy.High, distanceInterval: 10, timeInterval: 5_000 },
-      (l) => { setStatus("live"); send(l.coords); },
+      (l) => { setStatus("live"); send(l.coords); feedDrive([l]).catch(() => {}); },
     ).catch(() => null);
     if (!watch.current) setStatus("unsupported");
   }, [send]);

@@ -46,11 +46,11 @@ export function zone(minutes: number): keyof typeof ZONES {
 /** How far round the ring goes: full at 6 hours. */
 export const ringFill = (minutes: number) => Math.max(0.04, Math.min(1, minutes / 360));
 
-/** 3h 20m · 45m · 0m. With `approx`, "about 3h 15m". */
+/** 3h 20m · 45m · 0m. With `approx` (iPhone: the last milestone Apple reported, so a floor), "3h 15m+". */
 export function hm(minutes: number, approx = false) {
   const h = Math.floor(minutes / 60), m = Math.round(minutes % 60);
   const s = h ? (m ? `${h}h ${m}m` : `${h}h`) : `${m}m`;
-  return approx ? `about ${s}` : s;
+  return approx ? `${s}+` : s;
 }
 
 /** The phone's own date, YYYY-MM-DD. */
