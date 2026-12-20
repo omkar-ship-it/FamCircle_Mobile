@@ -8,6 +8,7 @@ import * as TaskManager from "expo-task-manager";
 import { Platform } from "react-native";
 import Native, { type NativeDay } from "../../modules/screen-time/src";
 import { API, getToken } from "./api";
+import { pref } from "./prefs";
 
 export const screenSupported = Boolean(Native) && (Platform.OS === "android" || Platform.OS === "ios");
 export type ScreenStatus = "unsupported" | "off" | "needsApps" | "denied" | "on";
@@ -15,6 +16,8 @@ export type ScreenStatus = "unsupported" | "off" | "needsApps" | "denied" | "on"
 export async function screenStatus(): Promise<ScreenStatus> {
   if (!Native) return "unsupported";
   const s = await Native.status().catch(() => "off");
+  // iPhone: Apple's picker was closed without choosing any apps, so nothing is counted.
+  if (s === "on" && Platform.OS === "ios" && pref.get(APPS_KEY) === "0") return "needsApps";
   return (["off", "needsApps", "denied", "on"].includes(s) ? s : "off") as ScreenStatus;
 }
 
@@ -33,12 +36,21 @@ export async function enableScreen(): Promise<ScreenStatus> {
     const r = await Native.requestAuth?.().catch(() => "denied");
     if (r !== "approved") return "denied";
   }
-  const ok = await Native.pickApps?.().catch(() => false);
-  return ok ? "on" : await screenStatus();
+  return (await rechooseApps()) ? "on" : "needsApps";
 }
 
-/** iPhone only: choose which apps count again. */
-export const rechooseApps = () => Native?.pickApps?.().catch(() => false);
+const APPS_KEY = "fc_screen_apps";
+/**
+ * iPhone only: Apple's app picker. Returns false if nothing was chosen (or it
+ * was cancelled before anything was ever chosen), so we can ask again.
+ */
+export async function rechooseApps() {
+  const ok = Boolean(await Native?.pickApps?.().catch(() => false));
+  if (ok) pref.set(APPS_KEY, "1");
+  else if (pref.get(APPS_KEY) !== "1") pref.set(APPS_KEY, "0");
+  if (ok) syncScreen(true);
+  return ok;
+}
 
 async function readDays(): Promise<NativeDay[]> {
   if (!Native) return [];

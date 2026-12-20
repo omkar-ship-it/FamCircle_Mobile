@@ -194,6 +194,11 @@ function Setup({ status, onDone }: { status: ScreenStatus; onDone: () => void })
           : "FamCircle reads how long you use each app on this phone. Only you see it until you choose to show it to your family: a ring around your face, your top apps and categories. It never sees what you do inside apps."}
       </T>
       {status === "denied" ? <T style={{ marginTop: 8, fontSize: 13, color: C.sos }}>Screen Time access is off. Turn it on in Settings → Screen Time, then try again.</T> : null}
+      {status === "needsApps" ? (
+        <View style={{ marginTop: 10, borderRadius: 12, backgroundColor: "#fff4e5", padding: 10 }}>
+          <T style={{ fontSize: 13.5, lineHeight: 19, color: "#8a4b0f" }}>No apps were chosen, so nothing can be counted. In Apple&apos;s list, tap <T style={{ fontSize: 13.5, fontWeight: "700", color: "#8a4b0f" }}>All Apps & Categories</T> at the top, then <T style={{ fontSize: 13.5, fontWeight: "700", color: "#8a4b0f" }}>Done</T>.</T>
+        </View>
+      ) : null}
       <Button title={ios ? (status === "needsApps" ? "Choose apps to count" : "Turn on screen time") : "Open Usage access"} busy={busy} onPress={go} style={{ marginTop: 14 }} />
       {!ios ? <T style={{ marginTop: 8, fontSize: 12.5, color: C.faint, textAlign: "center" }}>Find FamCircle in the list, switch it on, then come back.</T> : null}
     </View>
@@ -232,13 +237,13 @@ export function ScreenCard({ m, mine, circleId }: { m: Member; mine: boolean; ci
   if (!data || !status) return <View style={[card, { height: 150, backgroundColor: "rgba(255,255,255,0.6)" }]} />;
   if (mine && screenSupported && status !== "on" && status !== "unsupported") return <Setup status={status} onDone={load} />;
   // Your own iPhone: Apple's exact report, and what your family sees underneath.
-  if (mine && Platform.OS === "ios" && status === "on" && ReportView) return <IosOwnCard data={data} setData={(d) => { setData(d); cache.set(m.id, d); }} circleId={circleId} onApps={async () => { await rechooseApps(); load(); }} />;
+  if (mine && Platform.OS === "ios" && status === "on" && ReportView) return <IosOwnCard data={data} setData={(d) => { setData(d); cache.set(m.id, d); }} circleId={circleId} onApps={async () => { await rechooseApps(); setTimeout(load, 1500); }} />;
   if (!data.shared || !data.days.length) {
     return (
       <View style={[card, { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: "transparent", borderWidth: 1, borderStyle: "dashed", borderColor: C.line }]}>
         <Smartphone size={22} color={C.faint} />
         <T style={{ flex: 1, fontSize: 14, lineHeight: 19, color: C.soft }}>
-          {mine ? (screenSupported ? (Platform.OS === "ios" ? "Counting… your first number shows after a minute or two of phone use." : "Screen time is on. Your first numbers show up here in a few minutes.") : "Update FamCircle to share your screen time.") : `${first(m.name)} hasn't shared screen time yet.`}
+          {mine ? (screenSupported ? (Platform.OS === "ios" ? "Counting… your first number shows after a minute or two of phone use." : "Screen time is on. Your first numbers show up here in a few minutes.") : "Update FamCircle to share your screen time.") : data.shared ? `Waiting for ${first(m.name)}'s phone to send its first numbers.` : `${first(m.name)} hasn't shared screen time yet.`}
         </T>
       </View>
     );
@@ -334,6 +339,12 @@ function IosOwnCard({ data, setData, circleId, onApps }: { data: Data; setData: 
         </View>
       </View>
       <Report weekBack={weekBack} style={{ marginTop: 6, height: 410 }} />
+      {data.share && !t ? (
+        <Press onPress={onApps} style={{ marginTop: 10, borderRadius: 14, backgroundColor: "#fff4e5", padding: 12, gap: 4 }}>
+          <T style={{ fontSize: 13.5, fontWeight: "600", color: "#8a4b0f" }}>Your family can&apos;t see your total yet</T>
+          <T style={{ fontSize: 13, lineHeight: 18, color: "#8a4b0f" }}>Tap here and choose <T style={{ fontSize: 13, fontWeight: "700", color: "#8a4b0f" }}>All Apps & Categories</T> in Apple&apos;s list, then Done.</T>
+        </Press>
+      ) : null}
       <View style={{ marginTop: 10, borderRadius: 14, backgroundColor: C.sunk, paddingHorizontal: 12, paddingVertical: 9 }}>
         <T style={{ fontSize: 12.5, lineHeight: 17, color: C.soft }}>
           {data.share
