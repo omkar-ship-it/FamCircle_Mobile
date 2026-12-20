@@ -102,7 +102,11 @@ class ScreenTimeModule : Module() {
     val usm = ctx.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
     // Look back an hour so an app already open at midnight is counted from midnight.
     val events = usm.queryEvents(start - 3_600_000L, end)
+    // Only one app is on screen at a time (as Digital Wellbeing counts it).
+    // Some phones (OnePlus, Oppo…) skip an app's "paused" event; without this, that
+    // app kept counting behind every other app until the screen went off.
     val open = HashMap<String, Long>()
+    val screens = HashMap<String, MutableSet<String>>() // an app's screens now showing
     val perApp = HashMap<String, Long>()
     var late = 0L
     var pickups = 0
@@ -121,6 +125,11 @@ class ScreenTimeModule : Module() {
     fun closeAll(at: Long) {
       for ((pkg, from) in open) add(pkg, from, at)
       open.clear()
+      screens.clear()
+    }
+    fun close(pkg: String, at: Long) {
+      open.remove(pkg)?.let { add(pkg, it, at) }
+      screens.remove(pkg)
     }
 
     val e = UsageEvents.Event()
@@ -128,8 +137,19 @@ class ScreenTimeModule : Module() {
       events.getNextEvent(e)
       val t = e.timeStamp
       when (e.eventType) {
-        UsageEvents.Event.ACTIVITY_RESUMED -> if (!open.containsKey(e.packageName)) open[e.packageName] = t
-        UsageEvents.Event.ACTIVITY_PAUSED -> open.remove(e.packageName)?.let { add(e.packageName, it, t) }
+        UsageEvents.Event.ACTIVITY_RESUMED -> {
+          val pkg = e.packageName
+          for (other in open.keys.filter { it != pkg }) close(other, t)
+          screens.getOrPut(pkg) { mutableSetOf() }.add(e.className ?: "")
+          if (!open.containsKey(pkg)) open[pkg] = t
+        }
+        UsageEvents.Event.ACTIVITY_PAUSED, UsageEvents.Event.ACTIVITY_STOPPED -> {
+          val pkg = e.packageName
+          val left = screens[pkg]
+          left?.remove(e.className ?: "")
+          // Still showing another of its own screens: keep counting.
+          if (left.isNullOrEmpty()) close(pkg, t)
+        }
         UsageEvents.Event.SCREEN_INTERACTIVE -> screenOnAt = t
         UsageEvents.Event.SCREEN_NON_INTERACTIVE -> {
           closeAll(t)
