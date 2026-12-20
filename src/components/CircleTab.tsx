@@ -198,6 +198,11 @@ export function CircleTab({ state, meId, circles, myPos, onRefresh, onSwitch, on
   const me = state.members.find((m) => m.id === meId);
   const admin = state.role === "admin";
 
+  const setSpeedAlert = async (v: number | null) => {
+    feel.tap();
+    await api(`/api/circles/${state.circle.id}`, { method: "PATCH", body: { speedAlert: v } }).catch(() => {});
+    onRefresh(); say(v ? `Alerts above ${v} km/h` : "Driving alerts off");
+  };
   const setSharing = async (v: boolean) => {
     await api(`/api/circles/${state.circle.id}/me`, { method: "PATCH", body: { sharing: v } }).catch(() => {});
     onRefresh(); say(v ? `Sharing with ${state.circle.name}` : `${state.circle.name} can't see you now`);
@@ -259,6 +264,20 @@ export function CircleTab({ state, meId, circles, myPos, onRefresh, onSwitch, on
               )}
             </Row>
           ))}
+        </Card>
+      </View>
+
+      <View>
+        <Label>Driving alerts</Label>
+        <Card style={{ borderRadius: 24, padding: 16 }}>
+          <T style={{ fontSize: 14, lineHeight: 20, color: C.soft }}>Tell {state.circle.name} when someone who shares their drives goes faster than:</T>
+          <View style={{ marginTop: 12, flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+            {([null, 80, 100, 120] as const).map((v) => {
+              const on = (state.circle.speedAlert ?? null) === v;
+              return <Chip key={String(v)} label={v === null ? "Off" : `${v} km/h`} on={on} onPress={() => setSpeedAlert(v)} />;
+            })}
+          </View>
+          <T style={{ marginTop: 8, fontSize: 12, color: C.faint }}>One alert per drive, after it ends. Drives marked “I was a passenger” never alert.</T>
         </Card>
       </View>
 

@@ -9,7 +9,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { API, ago, api, first, prefetch, query, upload, useAreaName, usePoll, type CircleState, type CircleSummary, type Me, type Member, type Notice, type Person } from "../lib/api";
 import { feel } from "../lib/feel";
 import { useKeyboard } from "../lib/keyboard";
-import { backgroundState, enableBackground, stopBackground, useSharing, type Pos } from "../lib/location";
+import { backgroundState, driveHousekeeping, enableBackground, stopBackground, useSharing, type Pos } from "../lib/location";
 import { pref } from "../lib/prefs";
 import { startScreenSyncTask, syncScreen } from "../lib/screen";
 import { clearBadge, enablePush, pushState, type PushState } from "../lib/push";
@@ -433,7 +433,8 @@ export function Main({ me, circles, reload, onAddCircle, onSignOut, onDeleteAcco
     // Screen time: send the latest when the app opens or comes back, then refresh the rings.
     syncScreen(true).then((sent) => sent && reload());
     startScreenSyncTask();
-    const sub = AppState.addEventListener("change", (s) => { if (s === "active") { clearBadge(); reload(); syncScreen().then((sent) => sent && reload()); } });
+    driveHousekeeping();
+    const sub = AppState.addEventListener("change", (s) => { if (s === "active") { clearBadge(); reload(); syncScreen().then((sent) => sent && reload()); driveHousekeeping(); } });
     return () => sub.remove();
   }, [reload]);
 

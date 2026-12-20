@@ -115,9 +115,14 @@ async function sendIcons(t: string, days: NativeDay[]) {
  * family's view stays fresh. Android keeps to it; iPhone runs it when iOS allows.
  */
 const TASK = "fc-screen-sync";
+/** Other jobs that ride along on the ~15-minute wake-up (closing a finished drive, sending it). */
+const ticks: (() => Promise<unknown>)[] = [];
+export const onBackgroundTick = (fn: () => Promise<unknown>) => { ticks.push(fn); };
+
 TaskManager.defineTask(TASK, async () => {
   try {
-    await syncScreen(true);
+    await syncScreen(true).catch(() => false);
+    for (const fn of ticks) await fn().catch(() => {});
     return BackgroundTask.BackgroundTaskResult.Success;
   } catch {
     return BackgroundTask.BackgroundTaskResult.Failed;
@@ -125,7 +130,6 @@ TaskManager.defineTask(TASK, async () => {
 });
 
 export async function startScreenSyncTask() {
-  if (!Native || (await screenStatus()) !== "on") return;
   if (await TaskManager.isTaskRegisteredAsync(TASK).catch(() => false)) return;
   await BackgroundTask.registerTaskAsync(TASK, { minimumInterval: 15 }).catch(() => {});
 }

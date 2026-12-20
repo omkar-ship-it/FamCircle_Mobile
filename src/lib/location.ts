@@ -3,8 +3,10 @@ import * as Location from "expo-location";
 import * as TaskManager from "expo-task-manager";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { API, getToken } from "./api";
-import { syncScreen } from "./screen";
+import { closeIfQuiet, fresh, step, type DriveState, type Pt } from "./drive";
+import { onBackgroundTick, syncScreen } from "./screen";
 
 export type Pos = { lat: number; lng: number; accuracy: number };
 export type ShareStatus = "idle" | "asking" | "live" | "denied" | "unsupported";
@@ -33,16 +35,77 @@ async function sendPoint(c: Location.LocationObjectCoords) {
   }).catch(() => {});
 }
 
+/* ------------------------------------------------------------------ drives */
+
+const DRIVE_KEY = "fc_drive";
+const QUEUE_KEY = "fc_drive_queue";
+
+async function loadDrive(): Promise<DriveState> {
+  try { return JSON.parse((await AsyncStorage.getItem(DRIVE_KEY)) ?? "") as DriveState; } catch { return fresh(); }
+}
+const saveDrive = (s: DriveState) => AsyncStorage.setItem(DRIVE_KEY, JSON.stringify(s)).catch(() => {});
+
+/** Finished drives waiting to be sent (kept if the phone was offline). */
+async function queueDrive(points: Pt[]) {
+  const q = JSON.parse((await AsyncStorage.getItem(QUEUE_KEY).catch(() => null)) ?? "[]") as Pt[][];
+  q.push(points);
+  await AsyncStorage.setItem(QUEUE_KEY, JSON.stringify(q.slice(-10))).catch(() => {});
+}
+
+export async function sendDrives() {
+  const t = await getToken();
+  if (!t) return;
+  const q = JSON.parse((await AsyncStorage.getItem(QUEUE_KEY).catch(() => null)) ?? "[]") as Pt[][];
+  const left: Pt[][] = [];
+  for (const points of q) {
+    const ok = await fetch(API + "/api/trips", { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${t}` }, body: JSON.stringify({ points }) })
+      .then((r) => r.ok || (r.status >= 400 && r.status < 500))
+      .catch(() => false);
+    if (!ok) left.push(points);
+  }
+  await AsyncStorage.setItem(QUEUE_KEY, JSON.stringify(left)).catch(() => {});
+}
+
+/** A drive ended: keep it, send it, and go back to the light, battery-friendly tracking. */
+async function finishDrive(points: Pt[]) {
+  await queueDrive(points);
+  await setMode("normal");
+  await sendDrives();
+}
+
+/** The phone parked and went quiet: close the drive (run on app open and on the ~15-minute wake-up). */
+export async function driveHousekeeping() {
+  const r = closeIfQuiet(await loadDrive(), Date.now());
+  if (r.ended) { await saveDrive(r.state); await finishDrive(r.ended); }
+  else await sendDrives();
+}
+onBackgroundTick(driveHousekeeping);
+
+let lastSent = 0;
+
 /**
  * Where you are while FamCircle is closed. The phone wakes this when you've
  * moved, so "Riya arrived at School" reaches the family without anyone
- * opening the app.
+ * opening the app. The same fixes spot drives: faster than 25 km/h twice in a
+ * row, and the phone records closely until the drive ends.
  */
 TaskManager.defineTask<{ locations: Location.LocationObject[] }>(TASK, async ({ data, error }) => {
   if (error || !data?.locations?.length) return;
-  // Only the newest point of a batch matters.
-  const latest = data.locations.reduce((a, b) => (b.timestamp > a.timestamp ? b : a));
-  await sendPoint(latest.coords);
+  const fixes = [...data.locations].sort((a, b) => a.timestamp - b.timestamp);
+  let s = await loadDrive();
+  for (const l of fixes) {
+    const r = step(s, { lat: l.coords.latitude, lng: l.coords.longitude, t: l.timestamp, speed: l.coords.speed ?? null, accuracy: l.coords.accuracy ?? null });
+    s = r.state;
+    if (r.ended) { await saveDrive(s); await finishDrive(r.ended); }
+    if (r.started) { await saveDrive(s); await setMode("driving"); }
+  }
+  await saveDrive(s);
+  // The family's map: every fix normally; while driving, every 30 seconds is plenty.
+  const latest = fixes[fixes.length - 1];
+  if (s.mode !== "driving" || Date.now() - lastSent > 30_000) {
+    lastSent = Date.now();
+    await sendPoint(latest.coords);
+  }
   // While we're awake anyway: keep the family's view of screen time fresh (at most every 10 minutes).
   await syncScreen().catch(() => {});
 });
@@ -55,24 +118,41 @@ export async function backgroundState(): Promise<"on" | "off" | "denied"> {
   return (await Location.hasStartedLocationUpdatesAsync(TASK).catch(() => false)) ? "on" : "off";
 }
 
-async function startBackground() {
-  if (await Location.hasStartedLocationUpdatesAsync(TASK).catch(() => false)) return;
-  await Location.startLocationUpdatesAsync(TASK, {
-    accuracy: Location.Accuracy.Balanced,
-    distanceInterval: 40,
-    timeInterval: 60_000,
-    deferredUpdatesInterval: 60_000,
-    deferredUpdatesDistance: 40,
+/** Light tracking most of the time; close tracking (a fix every few seconds) only while driving. */
+function options(mode: "normal" | "driving"): Location.LocationTaskOptions {
+  const driving = mode === "driving";
+  return {
+    accuracy: driving ? Location.Accuracy.BestForNavigation : Location.Accuracy.Balanced,
+    distanceInterval: driving ? 15 : 40,
+    timeInterval: driving ? 5_000 : 60_000,
+    deferredUpdatesInterval: driving ? 0 : 60_000,
+    deferredUpdatesDistance: driving ? 0 : 40,
     pausesUpdatesAutomatically: false,
-    activityType: Location.ActivityType.Other,
+    activityType: driving ? Location.ActivityType.AutomotiveNavigation : Location.ActivityType.Other,
     showsBackgroundLocationIndicator: false,
     foregroundService: {
-      notificationTitle: "FamCircle is sharing where you are",
-      notificationBody: "Your circle sees you got there safely. Pause any time from the app.",
+      notificationTitle: driving ? "FamCircle is recording your drive" : "FamCircle is sharing where you are",
+      notificationBody: driving ? "Your circle sees you got there safely. It stops when you park." : "Your circle sees you got there safely. Pause any time from the app.",
       notificationColor: "#1d5a45",
       killServiceOnDestroy: false,
     },
-  });
+  };
+}
+
+let currentMode: "normal" | "driving" | null = null;
+/** Switch between light and close tracking (restarting updates with the new settings). */
+async function setMode(mode: "normal" | "driving") {
+  if (currentMode === mode) return;
+  if (!(await Location.hasStartedLocationUpdatesAsync(TASK).catch(() => false))) return;
+  currentMode = mode;
+  await Location.startLocationUpdatesAsync(TASK, options(mode)).catch(() => { currentMode = null; });
+}
+
+async function startBackground() {
+  if (await Location.hasStartedLocationUpdatesAsync(TASK).catch(() => false)) return;
+  const mode = (await loadDrive()).mode === "driving" ? "driving" : "normal";
+  currentMode = mode;
+  await Location.startLocationUpdatesAsync(TASK, options(mode));
 }
 
 /** Ask for "Always" and start. Foreground permission must come first. */

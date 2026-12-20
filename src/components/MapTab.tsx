@@ -14,6 +14,7 @@ import { STYLE, ring } from "../lib/mapbox";
 import { C, num, shadow } from "../lib/theme";
 import { FloatHeart, HoldHeart } from "./Delight";
 import { prefetchScreen, ScreenCard, today, UsageRing } from "./Screen";
+import { DriveCard } from "./Drive";
 import { hm } from "../lib/screenKinds";
 import { Avatar, Button, PLACE_ICON, Press, SPRING, Sheet, T, useToast } from "./ui";
 
@@ -125,11 +126,12 @@ function Pin({ m, me, sos, now }: { m: Member; me: boolean; sos: boolean; now: n
   );
 }
 
-export function MemberSheet({ circleId, circleName, m, meId, open, onClose, myPos, onNudge, onCheckin, now, onBuzz, onLove }: { circleId: string; circleName: string; m: Member | null; meId: string; open: boolean; onClose: () => void; myPos: Pos | null; onNudge: (m: Member) => void; onCheckin: () => void; now: number; onBuzz: (m: Member) => void; onLove: (m: Member) => void }) {
+export function MemberSheet({ circleId, circleName, speedLimit, m, meId, open, onClose, myPos, onNudge, onCheckin, now, onBuzz, onLove }: { circleId: string; circleName: string; speedLimit?: number | null; m: Member | null; meId: string; open: boolean; onClose: () => void; myPos: Pos | null; onNudge: (m: Member) => void; onCheckin: () => void; now: number; onBuzz: (m: Member) => void; onLove: (m: Member) => void }) {
   return (
     <Sheet open={open} onClose={onClose}>
       {m ? <MemberBody m={m} meId={meId} myPos={myPos} onNudge={onNudge} onCheckin={onCheckin} now={now} /> : null}
       {m ? <ScreenCard key={m.id} m={m} mine={m.id === meId} circleId={circleId} circleName={circleName} /> : null}
+      {m ? <DriveCard key={`d-${m.id}`} m={m} mine={m.id === meId} circleId={circleId} circleName={circleName} limit={speedLimit ?? null} /> : null}
       {m && m.id !== meId ? <HoldHeart name={first(m.name)} onSend={() => onBuzz(m)} onNote={() => { onClose(); setTimeout(() => onLove(m), 300); }} /> : null}
     </Sheet>
   );
@@ -392,7 +394,7 @@ export function MapTab({ state, meId, myPos, share, onShare, onCheckin, onSos, o
         </ScrollView>
       </Animated.View>
 
-      <MemberSheet circleId={state.circle.id} circleName={state.circle.name} m={live} meId={meId} open={open} onClose={() => setOpen(false)} myPos={myPos} onNudge={onNudge} onCheckin={() => { setOpen(false); setTimeout(onCheckin, 300); }} now={now} onBuzz={onBuzz} onLove={onLove} />
+      <MemberSheet circleId={state.circle.id} circleName={state.circle.name} speedLimit={state.circle.speedAlert} m={live} meId={meId} open={open} onClose={() => setOpen(false)} myPos={myPos} onNudge={onNudge} onCheckin={() => { setOpen(false); setTimeout(onCheckin, 300); }} now={now} onBuzz={onBuzz} onLove={onLove} />
     </View>
   );
 }

@@ -62,6 +62,9 @@ export function LinkCard({ link }: { link: Link }) {
 
 /* ------------------------------------------------------------------ when a surprise opens */
 
+/** An arrival that ended a drive carries its minutes and kilometres. */
+const driveOf = (p: Post) => ((p.data as { drive?: { min: number; km: number } } | null)?.drive ?? null);
+
 function whenChoices(now: number) {
   const at = (h: number, m = 0, addDays = 0) => { const d = new Date(now); d.setDate(d.getDate() + addDays); d.setHours(h, m, 0, 0); return d; };
   const sunday = (() => { const d = at(10); d.setDate(d.getDate() + ((7 - d.getDay()) % 7 || 7)); return d; })();
@@ -477,7 +480,7 @@ function Activity({ items, me }: { items: Post[]; me: Person }) {
         const e = EVENT[p.kind] ?? EVENT.joined;
         const sos = p.kind === "sos";
         const line =
-          p.kind === "arrived" ? <>arrived at <T style={{ fontWeight: "600", color: C.brand }}>{p.placeName}</T></>
+          p.kind === "arrived" ? <>arrived at <T style={{ fontWeight: "600", color: C.brand }}>{p.placeName}</T>{driveOf(p) ? <T style={{ color: C.soft }}>{` · ${driveOf(p)!.min} min drive`}</T> : null}</>
           : p.kind === "left" ? <>left <T style={{ fontWeight: "600" }}>{p.placeName}</T></>
           : p.kind === "joined" ? p.text ?? "joined"
           : <>sent an SOS{p.placeName ? ` near ${p.placeName}` : ""}</>;

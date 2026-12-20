@@ -15,7 +15,7 @@ const MARK: Record<string, { icon: string; bg: string }> = {
   sos: { icon: "🚨", bg: C.sos }, safe: { icon: "✓", bg: C.brand }, checkin: { icon: "✓", bg: C.brand },
   post: { icon: "✎", bg: "#3b6fd8" }, photo: { icon: "◼", bg: "#3b6fd8" }, voice: { icon: "🎙", bg: "#3b6fd8" },
   reply: { icon: "💬", bg: "#7b5bd6" }, mention: { icon: "@", bg: "#7b5bd6" }, reaction: { icon: "❤", bg: "#e05a7a" },
-  arrived: { icon: "📍", bg: C.brand }, left: { icon: "↗", bg: "#8a8f8c" }, joined: { icon: "👋", bg: C.warm },
+  arrived: { icon: "📍", bg: C.brand }, left: { icon: "↗", bg: "#8a8f8c" }, speed: { icon: "⚠️", bg: "#d64545" }, joined: { icon: "👋", bg: C.warm },
   drop: { icon: "🎁", bg: "#e0864a" }, opened: { icon: "🎁", bg: "#e0864a" }, buzz: { icon: "💛", bg: "#e8a43a" },
   plan: { icon: "📅", bg: "#3b82d6" }, nudge: { icon: "🤍", bg: C.warm }, test: { icon: "🔔", bg: "#8a8f8c" },
 };

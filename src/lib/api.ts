@@ -21,7 +21,7 @@ export type Member = {
 };
 export type Place = { id: string; name: string; kind: PlaceKind; lat: number; lng: number; radius: number };
 export type CircleState = {
-  circle: { id: string; name: string; emoji: string }; role: "admin" | "member"; sharing: boolean;
+  circle: { id: string; name: string; emoji: string; speedAlert?: number | null }; role: "admin" | "member"; sharing: boolean;
   members: Member[]; places: Place[]; invite: { code: string; expiresAt: string };
   sos: { id: string; by: string; name: string | null; lat: number | null; lng: number | null; at: string } | null;
 };
