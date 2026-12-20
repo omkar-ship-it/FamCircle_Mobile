@@ -207,10 +207,11 @@ function Setup({ status, onDone }: { status: ScreenStatus; onDone: () => void })
 
 /** Opened profiles show at once; the numbers refresh behind them. */
 const cache = new Map<string, Data>();
+const key = (user: string, circle: string) => `${user}:${circle}`;
 
 /** The screen-time card on someone's profile. Tap a bar for that day; ‹ for the week before. */
-export function ScreenCard({ m, mine, circleId }: { m: Member; mine: boolean; circleId: string }) {
-  const [data, setData] = useState<Data | null>(() => cache.get(m.id) ?? null);
+export function ScreenCard({ m, mine, circleId, circleName }: { m: Member; mine: boolean; circleId: string; circleName: string }) {
+  const [data, setData] = useState<Data | null>(() => cache.get(key(m.id, circleId)) ?? null);
   const [status, setStatus] = useState<ScreenStatus | null>(mine ? null : "on");
   const [sharing, setSharing] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
@@ -221,10 +222,10 @@ export function ScreenCard({ m, mine, circleId }: { m: Member; mine: boolean; ci
       setStatus(s);
       if (s === "on") { await syncScreen(true); startScreenSyncTask(); }
     }
-    const d = await api<Data>(`/api/screen-time?user=${m.id}`).catch(() => null);
-    if (d) cache.set(m.id, d);
+    const d = await api<Data>(`/api/screen-time?user=${m.id}&circle=${circleId}`).catch(() => null);
+    if (d) cache.set(key(m.id, circleId), d);
     setData((x) => d ?? x ?? { shared: false, days: [] });
-  }, [m.id, mine]);
+  }, [m.id, mine, circleId]);
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { load(); }, [load]);
   // Back from Settings → Usage access: check again.
@@ -237,7 +238,7 @@ export function ScreenCard({ m, mine, circleId }: { m: Member; mine: boolean; ci
   if (!data || !status) return <View style={[card, { height: 150, backgroundColor: "rgba(255,255,255,0.6)" }]} />;
   if (mine && screenSupported && status !== "on" && status !== "unsupported") return <Setup status={status} onDone={load} />;
   // Your own iPhone: Apple's exact report, and what your family sees underneath.
-  if (mine && Platform.OS === "ios" && status === "on" && ReportView) return <IosOwnCard data={data} setData={(d) => { setData(d); cache.set(m.id, d); }} circleId={circleId} onApps={async () => { await rechooseApps(); setTimeout(load, 1500); }} />;
+  if (mine && Platform.OS === "ios" && status === "on" && ReportView) return <IosOwnCard data={data} setData={(d) => { setData(d); cache.set(key(m.id, circleId), d); }} circleId={circleId} circleName={circleName} onApps={async () => { await rechooseApps(); setTimeout(load, 1500); }} />;
   if (!data.shared || !data.days.length) {
     return (
       <View style={[card, { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: "transparent", borderWidth: 1, borderStyle: "dashed", borderColor: C.line }]}>
@@ -261,8 +262,8 @@ export function ScreenCard({ m, mine, circleId }: { m: Member; mine: boolean; ci
   const weekTotal = week.reduce((s, b) => s + b.m, 0), weekDays = week.filter((b) => b.m > 0).length;
   const setShare = async (share: boolean) => {
     const next = { ...data, share };
-    setData(next); cache.set(m.id, next);
-    await api("/api/me", { method: "PATCH", body: { screenShare: share } }).catch(() => setData(data));
+    setData(next); cache.set(key(m.id, circleId), next);
+    await api(`/api/circles/${circleId}/me`, { method: "PATCH", body: { screenShare: share } }).catch(() => setData(data));
   };
   return (
     <View style={card}>
@@ -297,8 +298,8 @@ export function ScreenCard({ m, mine, circleId }: { m: Member; mine: boolean; ci
         <>
           <View style={{ marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderColor: C.line, flexDirection: "row", alignItems: "center", gap: 12 }}>
             <View style={{ flex: 1 }}>
-              <T style={{ fontSize: 14, fontWeight: "500" }}>Show to my family</T>
-              <T style={{ fontSize: 12.5, color: C.faint }}>{data.share ? "Everyone in your circles sees your ring and this card" : "Only you can see this. Turn on to share it."}</T>
+              <T style={{ fontSize: 14, fontWeight: "500" }}>Show to {circleName}</T>
+              <T style={{ fontSize: 12.5, color: C.faint }}>{data.share ? `Everyone in ${circleName} sees your ring and this card` : `Hidden from ${circleName}. Your other circles have their own switch.`}</T>
             </View>
             <Switch value={data.share === true} onValueChange={setShare} trackColor={{ true: C.brand, false: C.line }} thumbColor="#fff" />
           </View>
@@ -318,7 +319,7 @@ export function ScreenCard({ m, mine, circleId }: { m: Member; mine: boolean; ci
  * Your own iPhone: Apple's exact report (today and past days, per app, with
  * real icons), then what your family sees: the approximate total.
  */
-function IosOwnCard({ data, setData, circleId, onApps }: { data: Data; setData: (d: Data) => void; circleId: string; onApps: () => void }) {
+function IosOwnCard({ data, setData, circleId, circleName, onApps }: { data: Data; setData: (d: Data) => void; circleId: string; circleName: string; onApps: () => void }) {
   const Report = ReportView!;
   const [weekBack, setWeekBack] = useState(0);
   const [sharing, setSharing] = useState(false);
@@ -326,7 +327,7 @@ function IosOwnCard({ data, setData, circleId, onApps }: { data: Data; setData: 
   const t = data.days.find((d) => d.day === localDay());
   const setShare = async (share: boolean) => {
     setData({ ...data, share });
-    await api("/api/me", { method: "PATCH", body: { screenShare: share } }).catch(() => setData(data));
+    await api(`/api/circles/${circleId}/me`, { method: "PATCH", body: { screenShare: share } }).catch(() => setData(data));
   };
   return (
     <View style={card}>
@@ -349,13 +350,13 @@ function IosOwnCard({ data, setData, circleId, onApps }: { data: Data; setData: 
         <T style={{ fontSize: 12.5, lineHeight: 17, color: C.soft }}>
           {data.share
             ? t ? <>Your family sees about <T style={[{ fontSize: 12.5, fontWeight: "600", color: C.ink }, num]}>{hm(t.total)}</T> today{t.updatedAt ? ` (updated ${ago(t.updatedAt)})` : ""}. App names stay on this iPhone.</> : "Your family sees your total once you've used your phone for a minute or two."
-            : "Only you can see this. Turn on below to show your family your total."}
+            : `Hidden from ${circleName}. Turn on below to show them your total.`}
         </T>
       </View>
       <View style={{ marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderColor: C.line, flexDirection: "row", alignItems: "center", gap: 12 }}>
         <View style={{ flex: 1 }}>
-          <T style={{ fontSize: 14, fontWeight: "500" }}>Show to my family</T>
-          <T style={{ fontSize: 12.5, color: C.faint }}>{data.share ? "Everyone in your circles sees your ring and total" : "Only you can see this. Turn on to share it."}</T>
+          <T style={{ fontSize: 14, fontWeight: "500" }}>Show to {circleName}</T>
+          <T style={{ fontSize: 12.5, color: C.faint }}>{data.share ? `Everyone in ${circleName} sees your ring and total` : `Hidden from ${circleName}. Your other circles have their own switch.`}</T>
         </View>
         <Switch value={data.share === true} onValueChange={setShare} trackColor={{ true: C.brand, false: C.line }} thumbColor="#fff" />
       </View>

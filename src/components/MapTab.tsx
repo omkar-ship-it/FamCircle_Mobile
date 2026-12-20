@@ -1,8 +1,8 @@
 import * as Clipboard from "expo-clipboard";
 import * as Linking from "expo-linking";
-import { BatteryCharging, BatteryFull, BatteryLow, BatteryMedium, ChevronUp, Crosshair, HandHeart, Heart, Copy, LocateFixed, Navigation, Phone, Share2 } from "lucide-react-native";
+import { BatteryCharging, BatteryFull, BatteryLow, BatteryMedium, ChevronUp, Crosshair, HandHeart, Heart, Copy, LocateFixed, MapPin, Navigation, Phone, Share2 } from "lucide-react-native";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Platform, Pressable, ScrollView, Share, View, useWindowDimensions } from "react-native";
+import { Platform, Pressable, ScrollView, Share, Switch, View, useWindowDimensions } from "react-native";
 import QRCode from "react-native-qrcode-svg";
 import { Camera, FillLayer, LineLayer, MapView, MarkerView, ShapeSource } from "@rnmapbox/maps";
 import Animated, { Easing, FadeIn, FadeOut, cancelAnimation, useAnimatedProps, useAnimatedStyle, useSharedValue, withRepeat, withSpring, withTiming } from "react-native-reanimated";
@@ -125,11 +125,11 @@ function Pin({ m, me, sos, now }: { m: Member; me: boolean; sos: boolean; now: n
   );
 }
 
-export function MemberSheet({ circleId, m, meId, open, onClose, myPos, onNudge, onCheckin, now, onBuzz, onLove }: { circleId: string; m: Member | null; meId: string; open: boolean; onClose: () => void; myPos: Pos | null; onNudge: (m: Member) => void; onCheckin: () => void; now: number; onBuzz: (m: Member) => void; onLove: (m: Member) => void }) {
+export function MemberSheet({ circleId, circleName, m, meId, open, onClose, myPos, onNudge, onCheckin, now, onBuzz, onLove }: { circleId: string; circleName: string; m: Member | null; meId: string; open: boolean; onClose: () => void; myPos: Pos | null; onNudge: (m: Member) => void; onCheckin: () => void; now: number; onBuzz: (m: Member) => void; onLove: (m: Member) => void }) {
   return (
     <Sheet open={open} onClose={onClose}>
       {m ? <MemberBody m={m} meId={meId} myPos={myPos} onNudge={onNudge} onCheckin={onCheckin} now={now} /> : null}
-      {m ? <ScreenCard key={m.id} m={m} mine={m.id === meId} circleId={circleId} /> : null}
+      {m ? <ScreenCard key={m.id} m={m} mine={m.id === meId} circleId={circleId} circleName={circleName} /> : null}
       {m && m.id !== meId ? <HoldHeart name={first(m.name)} onSend={() => onBuzz(m)} onNote={() => { onClose(); setTimeout(() => onLove(m), 300); }} /> : null}
     </Sheet>
   );
@@ -173,6 +173,20 @@ function MemberBody({ m, meId, myPos, onNudge, onCheckin, now }: { m: Member; me
           <T style={{ marginTop: 16, fontSize: 13, color: C.faint, textAlign: "center" }}>“You okay?” sends {first(m.name)} a gentle notification. One tap lets you know they&apos;re fine.</T>
         </>
       )}
+    </View>
+  );
+}
+
+function LocRow({ on, name, onChange }: { on: boolean; name: string; onChange: (v: boolean) => Promise<void> }) {
+  const [v, setV] = useState(on);
+  const [busy, setBusy] = useState(false);
+  // Follow the server when it changes elsewhere (another device, the Circle tab).
+  if (!busy && v !== on) setV(on);
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 20, paddingBottom: 6 }}>
+      <MapPin size={15} color={v ? C.brand : C.faint} />
+      <T numberOfLines={1} style={{ flex: 1, fontSize: 13, color: C.soft }}>{v ? "Sharing my location with " : "My location is hidden from "}<T style={{ fontSize: 13, fontWeight: "600", color: C.ink }}>{name}</T></T>
+      <Switch accessibilityLabel={`Share my location with ${name}`} value={v} disabled={busy} onValueChange={async (next) => { feel.tap(); setV(next); setBusy(true); await onChange(next).catch(() => setV(!next)); setBusy(false); }} trackColor={{ true: C.brand, false: C.line }} thumbColor="#fff" style={Platform.OS === "ios" ? { transform: [{ scale: 0.8 }] } : undefined} />
     </View>
   );
 }
@@ -222,8 +236,8 @@ function SosButton({ onFire }: { onFire: () => void }) {
   );
 }
 
-export function MapTab({ state, meId, myPos, share, onShare, onCheckin, onSos, onNudge, focus, onFocused, onSwitch, notice, onBuzz, onLove, top }: {
-  state: CircleState; meId: string; myPos: Pos | null; share: ShareStatus; onShare: () => void;
+export function MapTab({ state, meId, myPos, share, onShare, onCheckin, onSos, onNudge, focus, onFocused, onSwitch, notice, onBuzz, onLove, top, onSharing }: {
+  state: CircleState; meId: string; myPos: Pos | null; share: ShareStatus; onShare: () => void; onSharing: (on: boolean) => Promise<void>;
   onCheckin: () => void; onSos: () => void; onNudge: (m: Member) => void; focus: string | null; onFocused: () => void; onSwitch: () => void; notice?: ReactNode; onBuzz: (m: Member) => void; onLove: (m: Member) => void; top: number;
 }) {
   const cam = useRef<Camera>(null);
@@ -342,6 +356,8 @@ export function MapTab({ state, meId, myPos, share, onShare, onCheckin, onSos, o
             <View style={{ transform: [{ rotate: tall ? "180deg" : "0deg" }] }}><ChevronUp size={17} color={C.soft} /></View>
           </Press>
         </View>
+        {/* Location for this circle only: one switch, always in reach. */}
+        <LocRow on={state.sharing} name={state.circle.name} onChange={onSharing} />
         <ScrollView contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: 12 }}>
           {notice}
           {share !== "live" && state.sharing ? (
@@ -358,7 +374,7 @@ export function MapTab({ state, meId, myPos, share, onShare, onCheckin, onSos, o
         </ScrollView>
       </Animated.View>
 
-      <MemberSheet circleId={state.circle.id} m={live} meId={meId} open={open} onClose={() => setOpen(false)} myPos={myPos} onNudge={onNudge} onCheckin={() => { setOpen(false); setTimeout(onCheckin, 300); }} now={now} onBuzz={onBuzz} onLove={onLove} />
+      <MemberSheet circleId={state.circle.id} circleName={state.circle.name} m={live} meId={meId} open={open} onClose={() => setOpen(false)} myPos={myPos} onNudge={onNudge} onCheckin={() => { setOpen(false); setTimeout(onCheckin, 300); }} now={now} onBuzz={onBuzz} onLove={onLove} />
     </View>
   );
 }
