@@ -6,7 +6,7 @@ import { Camera, FillLayer, LineLayer, MapView, ShapeSource } from "@rnmapbox/ma
 import Animated, { FadeInDown } from "react-native-reanimated";
 import QRCode from "react-native-qrcode-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { api, searchPlaces, useNow, type CircleState, type CircleSummary, type Found, type PlaceKind } from "../lib/api";
+import { api, searchPlaces, useNow, type CircleState, type CircleSummary, type Found, type Place, type PlaceKind } from "../lib/api";
 import { feel } from "../lib/feel";
 import type { Pos } from "../lib/location";
 import { STYLE, ring } from "../lib/mapbox";
@@ -14,17 +14,18 @@ import { C, shadow } from "../lib/theme";
 import { Avatar, Button, Card, Chip, Field, Input, Label, PLACE_ICON, Press, Sheet, Spinner, T, Toggle, useToast } from "./ui";
 
 const KINDS: { k: PlaceKind; label: string }[] = [{ k: "home", label: "Home" }, { k: "school", label: "School" }, { k: "work", label: "Work" }, { k: "gym", label: "Gym" }, { k: "other", label: "Other" }];
-const SIZES = [20, 50, 100, 150, 250, 400, 600];
+const SIZES = [50, 100, 150, 250, 400, 600];
 /** Close enough to see the whole ring with a little room around it. */
 const zoomFor = (r: number) => Math.max(13.5, Math.min(19, 16.3 - Math.log2(r / 100)));
 const SITE = "https://www.famcircle.in";
 
-function PlaceSheet({ open, onClose, circleId, myPos, onSaved }: { open: boolean; onClose: () => void; circleId: string; myPos: Pos | null; onSaved: () => void }) {
+function PlaceSheet({ open, onClose, circleId, myPos, onSaved, place }: { open: boolean; onClose: () => void; circleId: string; myPos: Pos | null; onSaved: () => void; place?: Place | null }) {
   const cam = useRef<Camera>(null);
-  const [center, setCenter] = useState(() => myPos ?? { lat: 12.9716, lng: 77.5946 });
-  const [name, setName] = useState("");
-  const [kind, setKind] = useState<PlaceKind>("home");
-  const [radius, setRadius] = useState(150);
+  const [center, setCenter] = useState(() => (place ? { lat: place.lat, lng: place.lng } : myPos ?? { lat: 12.9716, lng: 77.5946 }));
+  const [name, setName] = useState(place?.name ?? "");
+  const [kind, setKind] = useState<PlaceKind>(place?.kind ?? "home");
+  const [radius, setRadius] = useState(place ? Math.max(50, place.radius) : 150);
+  const [sure, setSure] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -53,12 +54,21 @@ function PlaceSheet({ open, onClose, circleId, myPos, onSaved }: { open: boolean
   const save = async () => {
     setBusy(true); setErr(null);
     try {
-      await api(`/api/circles/${circleId}/places`, { body: { name: name || KINDS.find((x) => x.k === kind)!.label, kind, lat: center.lat, lng: center.lng, radius } });
+      const b = { name: name || KINDS.find((x) => x.k === kind)!.label, kind, lat: center.lat, lng: center.lng, radius };
+      if (place) await api(`/api/places/${place.id}`, { method: "PATCH", body: b });
+      else await api(`/api/circles/${circleId}/places`, { body: b });
       say("Place saved"); setName(""); setBusy(false); onSaved(); onClose();
     } catch (e) { setErr((e as Error).message); setBusy(false); }
   };
+  const remove = async () => {
+    if (!place) return;
+    if (!sure) { feel.tap(); setSure(true); return; }
+    setBusy(true);
+    await api(`/api/places/${place.id}`, { method: "DELETE" }).catch(() => {});
+    say("Place removed"); setBusy(false); onSaved(); onClose();
+  };
   return (
-    <Sheet open={open} onClose={onClose} title="Add a place" tall scrollLocked={dragging}>
+    <Sheet open={open} onClose={onClose} title={place ? "Edit place" : "Add a place"} tall scrollLocked={dragging}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8, borderRadius: 16, backgroundColor: "#fff", borderWidth: 1.5, borderColor: q ? C.brand : C.line, paddingHorizontal: 12, marginBottom: 10 }}>
         <Search size={18} color={C.soft} />
         <Input accessibilityLabel="Search an address or place" value={q} onChangeText={setQ} placeholder="Search an address or place" returnKeyType="search" autoCorrect={false} style={{ flex: 1, minHeight: 48, fontSize: 16, color: C.ink }} />
@@ -85,7 +95,7 @@ function PlaceSheet({ open, onClose, circleId, myPos, onSaved }: { open: boolean
           // Tap a spot and the pin goes there.
           onPress={(f) => { const [lng, lat] = (f.geometry as GeoJSON.Point).coordinates; feel.tap(); cam.current?.setCamera({ centerCoordinate: [lng, lat], animationDuration: 350 }); }}
         >
-          <Camera ref={cam} defaultSettings={{ centerCoordinate: [center.lng, center.lat], zoomLevel: zoomFor(150) }} />
+          <Camera ref={cam} defaultSettings={{ centerCoordinate: [center.lng, center.lat], zoomLevel: zoomFor(radius) }} />
           <ShapeSource id="pick" shape={{ type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [ring(center.lat, center.lng, radius)] } }}>
             <FillLayer id="pick-fill" style={{ fillColor: "#1d5a45", fillOpacity: 0.12 }} />
             <LineLayer id="pick-line" style={{ lineColor: "#1d5a45", lineWidth: 2 }} />
@@ -114,9 +124,15 @@ function PlaceSheet({ open, onClose, circleId, myPos, onSaved }: { open: boolean
       <View style={{ marginTop: 8, flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
         {SIZES.map((s) => <Chip key={s} on={radius === s} onPress={() => { setRadius(s); cam.current?.setCamera({ zoomLevel: zoomFor(s), animationDuration: 400 }); }} label={`${s} m`} style={{ minWidth: 64, justifyContent: "center", paddingHorizontal: 10 }} />)}
       </View>
-      <T style={{ marginTop: 6, paddingHorizontal: 2, fontSize: 12, color: C.faint }}>{radius <= 50 ? "Small places work best when the phone has a clear view of the sky." : "Arrivals count anywhere inside the ring."}</T>
+      <T style={{ marginTop: 6, paddingHorizontal: 2, fontSize: 12, color: C.faint }}>{radius <= 50 ? "50 m fits a house or flat. Phones drift a little indoors, so smaller rings would flicker." : "Arrivals count anywhere inside the ring."}</T>
       {err ? <T style={{ marginTop: 8, fontSize: 14, color: C.sos }}>{err}</T> : null}
-      <Button title="Save place" busy={busy} onPress={save} style={{ marginTop: 16 }} />
+      <Button title={place ? "Save changes" : "Save place"} busy={busy} onPress={save} style={{ marginTop: 16 }} />
+      {place ? (
+        <Press onPress={remove} disabled={busy} style={{ marginTop: 8, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingVertical: 12 }}>
+          <Trash2 size={17} color={C.sos} />
+          <T style={{ fontSize: 15, fontWeight: "600", color: C.sos }}>{sure ? "Tap again to remove" : "Remove place"}</T>
+        </Press>
+      ) : null}
       <T style={{ marginTop: 12, textAlign: "center", fontSize: 13, color: C.faint }}>Everyone in the circle sees arrivals and departures here.</T>
     </Sheet>
   );
@@ -172,6 +188,7 @@ export function CircleTab({ state, meId, circles, myPos, onRefresh, onSwitch, on
   const say = useToast();
   const insets = useSafeAreaInsets();
   const [placeOpen, setPlaceOpen] = useState(false);
+  const [editPlace, setEditPlace] = useState<Place | null>(null);
   const [rename, setRename] = useState(false);
   const [name, setName] = useState(state.circle.name);
   const [leaving, setLeaving] = useState(false);
@@ -185,7 +202,6 @@ export function CircleTab({ state, meId, circles, myPos, onRefresh, onSwitch, on
     await api(`/api/circles/${state.circle.id}/me`, { method: "PATCH", body: { sharing: v } }).catch(() => {});
     onRefresh(); say(v ? `Sharing with ${state.circle.name}` : `${state.circle.name} can't see you now`);
   };
-  const removePlace = async (id: string) => { await api(`/api/places/${id}`, { method: "DELETE" }).catch(() => {}); onRefresh(); };
   const saveName = async () => { await api(`/api/circles/${state.circle.id}`, { method: "PATCH", body: { name } }).catch(() => {}); setRename(false); onRefresh(); };
   const removeMember = async (id: string, who: string) => {
     setRemoving(null);
@@ -250,14 +266,16 @@ export function CircleTab({ state, meId, circles, myPos, onRefresh, onSwitch, on
         <Label>Places</Label>
         <Card style={{ borderRadius: 24 }}>
           {state.places.map((p, i) => (
-            <Row key={p.id} first={!i}>
-              <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: C.brandSoft, alignItems: "center", justifyContent: "center" }}><T style={{ fontSize: 20 }}>{PLACE_ICON[p.kind]}</T></View>
-              <View style={{ flex: 1 }}>
-                <T numberOfLines={1} style={{ fontSize: 16, fontWeight: "600" }}>{p.name}</T>
-                <T style={{ fontSize: 13, color: C.soft }}>{p.radius} m around</T>
-              </View>
-              <Press accessibilityLabel={`Remove ${p.name}`} onPress={() => removePlace(p.id)} style={{ width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" }}><X size={17} color={C.faint} /></Press>
-            </Row>
+            <Press key={p.id} accessibilityLabel={`Edit ${p.name}`} onPress={() => setEditPlace(p)} scale={0.99}>
+              <Row first={!i}>
+                <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: C.brandSoft, alignItems: "center", justifyContent: "center" }}><T style={{ fontSize: 20 }}>{PLACE_ICON[p.kind]}</T></View>
+                <View style={{ flex: 1 }}>
+                  <T numberOfLines={1} style={{ fontSize: 16, fontWeight: "600" }}>{p.name}</T>
+                  <T style={{ fontSize: 13, color: C.soft }}>{Math.max(50, p.radius)} m around</T>
+                </View>
+                <ChevronRight size={18} color={C.faint} />
+              </Row>
+            </Press>
           ))}
           <Press onPress={() => setPlaceOpen(true)} scale={0.99}>
             <Row first={!state.places.length}>
@@ -336,6 +354,7 @@ export function CircleTab({ state, meId, circles, myPos, onRefresh, onSwitch, on
         </Card>
       </View>
       <PlaceSheet key={placeOpen ? "o" : "c"} open={placeOpen} onClose={() => setPlaceOpen(false)} circleId={state.circle.id} myPos={myPos} onSaved={onRefresh} />
+      <PlaceSheet key={editPlace?.id ?? "none"} open={Boolean(editPlace)} onClose={() => setEditPlace(null)} circleId={state.circle.id} myPos={myPos} onSaved={onRefresh} place={editPlace} />
     </ScrollView>
   );
 }
