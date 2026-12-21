@@ -13,7 +13,9 @@ export type Fix = { lat: number; lng: number; t: number; speed: number | null; a
 /** lat, lng, km/h, unix ms: what the server takes. */
 export type Pt = [number, number, number, number];
 type Rough = { lat: number; lng: number; t: number; acc: number };
-export type DriveState = { mode: "idle" | "driving"; fast: number; last: { lat: number; lng: number; t: number; kmh: number } | null; points: Pt[]; slowSince: number | null; fastAt?: number; recent?: Rough[] };
+export type DriveState = { mode: "idle" | "driving"; fast: number; last: { lat: number; lng: number; t: number; kmh: number } | null; points: Pt[]; slowSince: number | null; fastAt?: number; recent?: Rough[]; roughAt?: number };
+/** The last time this drive heard from the phone (a good fix or a rough one). */
+const seen = (s: DriveState) => Math.max(s.last?.t ?? 0, s.roughAt ?? 0);
 
 export const START_KMH = 25;
 export const STOP_KMH = 5;
@@ -24,6 +26,8 @@ const MAX_POINTS = 4000;
 const PRECISE = 100;
 const ROUGH_MAX = 2000;
 const ROUGH_MIN_GAP = 45_000, ROUGH_WINDOW = 5 * 60_000;
+/** While driving, rough fixes up to this are kept (only when nothing better comes). */
+const ROUGH_IN_DRIVE = 500;
 
 export const fresh = (): DriveState => ({ mode: "idle", fast: 0, last: null, points: [], slowSince: null });
 
@@ -52,7 +56,7 @@ export function step(s: DriveState, f: Fix): { state: DriveState; started?: bool
   const precise = acc <= PRECISE;
   let ended: Pt[] | undefined;
   // Silent for a long time while "driving": that drive ended at its last point.
-  if (s.mode === "driving" && s.last && f.t - s.last.t > GAP_ENDS) {
+  if (s.mode === "driving" && s.last && f.t - seen(s) > GAP_ENDS) {
     ended = s.points;
     s = fresh();
   }
@@ -75,8 +79,13 @@ export function step(s: DriveState, f: Fix): { state: DriveState; started?: bool
     }
     return { state: { ...s, fast, fastAt: fastNow ? f.t : s.fastAt, last, recent }, ended };
   }
-  // Driving (close tracking): only good fixes shape the route.
-  if (!precise) return { state: s, ended };
+  // Driving. Good fixes shape the route. If the phone isn't giving any (it didn't
+  // switch to GPS), a rough fix every 30 s keeps the drive from coming out empty;
+  // it never sets the speed or the "stopped" clock.
+  if (!precise) {
+    if (acc > ROUGH_IN_DRIVE || f.t - seen(s) < 30_000) return { state: s, ended };
+    return { state: { ...s, roughAt: f.t, points: [...s.points, [f.lat, f.lng, 0, f.t] as Pt] }, ended };
+  }
   const kmh = Math.min(300, kmhOf(s, f));
   const last = { lat: f.lat, lng: f.lng, t: f.t, kmh };
   const points = [...s.points, [f.lat, f.lng, Math.round(kmh), f.t] as Pt];
@@ -89,6 +98,6 @@ export function step(s: DriveState, f: Fix): { state: DriveState; started?: bool
 
 /** No fixes coming in (phone parked and still): close a drive that's gone quiet. */
 export function closeIfQuiet(s: DriveState, now: number): { state: DriveState; ended?: Pt[] } {
-  if (s.mode === "driving" && s.last && now - s.last.t > GAP_ENDS) return { state: fresh(), ended: s.points };
+  if (s.mode === "driving" && s.last && now - seen(s) > GAP_ENDS) return { state: fresh(), ended: s.points };
   return { state: s };
 }

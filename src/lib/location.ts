@@ -101,6 +101,9 @@ function feedDrive(fixes: Location.LocationObject[]): Promise<DriveState> {
       if (r.started) { await saveDrive(s); await setMode("driving"); }
     }
     await saveDrive(s);
+    // Keep the phone's tracking in step with the drive (a switch that failed, e.g.
+    // Android refusing while the app was closed, is tried again).
+    await setMode(s.mode === "driving" ? "driving" : "normal");
     return s;
   });
   feeding = run.catch(() => {});
