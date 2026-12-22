@@ -2,7 +2,7 @@
  * Today's Game, for the screens: what the server sends, and how the reveal
  * adds answers up. Copied to the app (src/lib/gameKinds.ts): keep in step.
  */
-export type GameQuestion = { id: string; kind: "pick" | "who" | "say"; text: string; options?: string[] };
+export type GameQuestion = { id?: string; kind: "pick" | "who" | "say"; text: string; options?: string[]; /** The right option, for questions that have one (once revealed). */ answer?: number };
 export type GameAnswer = { userId: string; answers: string[] };
 export type Game = {
   type: "family" | "couple";
@@ -46,3 +46,19 @@ export function sameAs(meId: string, i: number, answers: GameAnswer[]) {
 export function joinNames(names: string[]) {
   return names.length <= 1 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
 }
+
+/** A game someone started (quiz, pack, trivia), as one person sees it. */
+export type Played = {
+  id: string; kind: "quiz" | "pack" | "trivia"; title: string; emoji: string; createdBy: string; live: boolean;
+  /** Own time: "open" | "done". Live: "lobby" | "question" | "reveal" | "done". */
+  phase: string; step: number; stepAt: string | null; serverNow: string; liveSecs: number;
+  people: { id: string; name: string | null; photoUrl: string | null; hue: number }[];
+  players: string[]; joined: string[]; finished: string[]; answeredNow: string[];
+  questions: GameQuestion[]; count: number;
+  mine: (string | null)[] | null;
+  answers: GameAnswer[] | null;
+  scores: { userId: string; score: number }[] | null;
+  scored: boolean;
+};
+export type GameRow = { id: string; kind: Played["kind"]; title: string; emoji: string; createdBy: string; live: boolean; status: "your-turn" | "waiting" | "results" | "lobby" | "live"; players: number; finished: number; createdAt: string };
+export type GamesHub = { games: GameRow[]; packs: { id: string; title: string; emoji: string; blurb: string; count: number }[]; trivia: { calendar: number; facts: number } };

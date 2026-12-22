@@ -1,0 +1,445 @@
+/**
+ * The Games tab in the app: Today's Game, games to start together (make a
+ * quiz, festival packs, family trivia, play live), and your games. Mirrors
+ * components/Games.tsx on the website.
+ */
+import { useCallback, useEffect, useState } from "react";
+import { ScrollView, StyleSheet, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import * as Haptics from "expo-haptics";
+import Animated, { FadeIn, LinearTransition } from "react-native-reanimated";
+import { Check, Plus, Trash2, X } from "lucide-react-native";
+import { api, first, usePoll, type CircleState, type Person } from "../lib/api";
+import type { GameRow, GamesHub, Played } from "../lib/gameKinds";
+import { C, num } from "../lib/theme";
+import { Avatar, Button, Field, Press, Sheet, T, useToast } from "./ui";
+import { Ask, GameCard, Reveal, Stepper } from "./Game";
+
+type Draft = { text: string; options: string[]; answer: number | null };
+type Start = { kind: "quiz" | "pack" | "trivia"; pack?: string; title?: string; emoji?: string; questions?: Draft[]; live: boolean };
+type Flow = null | { t: "quiz"; live: boolean } | { t: "trivia"; live: boolean } | { t: "live" } | { t: "start"; start: Start };
+
+const STATUS: Record<GameRow["status"], { label: string; tone: string }> = {
+  "your-turn": { label: "Your turn", tone: C.brand },
+  waiting: { label: "Waiting", tone: C.faint },
+  results: { label: "Results", tone: "#c2621a" },
+  lobby: { label: "Live · join now", tone: "#e0577a" },
+  live: { label: "Live now", tone: "#e0577a" },
+};
+const Label = ({ children, style }: { children: React.ReactNode; style?: object }) => <T style={[{ fontSize: 12, fontWeight: "600", letterSpacing: 0.9, color: C.faint }, style]}>{children}</T>;
+
+export function GamesTab({ state, me, bell, focusGame, onFocused }: { state: CircleState; me: Person; bell?: React.ReactNode; focusGame?: string | null; onFocused?: () => void }) {
+  const insets = useSafeAreaInsets();
+  const { data: hub, refresh } = usePoll<GamesHub>(`/api/circles/${state.circle.id}/games`, 20_000);
+  const [flow, setFlow] = useState<Flow>(null);
+  const [open, setOpen] = useState<string | null>(null);
+  useEffect(() => {
+    if (!focusGame) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setOpen(focusGame);
+    onFocused?.();
+  }, [focusGame, onFocused]);
+  const pack = hub?.packs[0];
+  const triviaReady = (hub?.trivia.calendar ?? 0) + (hub?.trivia.facts ?? 0);
+  const tiles = [
+    { e: "✍️", t: "Make a quiz", sub: "How well do they know you?", go: () => setFlow({ t: "quiz", live: false }) },
+    { e: pack?.emoji ?? "🎆", t: pack?.title ?? "Festival pack", sub: pack?.blurb ?? "", go: () => pack && setFlow({ t: "start", start: { kind: "pack", pack: pack.id, title: pack.title, emoji: pack.emoji, live: false } }) },
+    { e: "🧠", t: "Family trivia", sub: triviaReady ? `${triviaReady} questions about your family` : "Questions about your family", go: () => setFlow({ t: "trivia", live: false }) },
+    { e: "⚡", t: "Play live", sub: "Everyone at once, right now", go: () => setFlow({ t: "live" }) },
+  ];
+  return (
+    <View style={{ flex: 1 }}>
+      <View style={{ paddingTop: Math.max(insets.top, 14) + 4, paddingHorizontal: 20, paddingBottom: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: C.line, flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: C.bg }}>
+        <View style={{ flex: 1 }}>
+          <T style={{ fontSize: 28, fontWeight: "700", letterSpacing: -0.9 }}>Games</T>
+          <T numberOfLines={1} style={{ marginTop: 1, fontSize: 13, color: C.soft }}>{state.circle.emoji} {state.circle.name} · play together, every day</T>
+        </View>
+        {bell}
+      </View>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 32 }}>
+        <GameCard state={state} me={me} />
+        <Label style={{ marginTop: 20, marginBottom: 10, paddingHorizontal: 6 }}>PLAY TOGETHER</Label>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
+          {tiles.map((x) => (
+            <Press key={x.t} onPress={x.go} style={{ width: "48.4%", borderRadius: 20, backgroundColor: "#fff", padding: 14 }}>
+              <T style={{ fontSize: 26 }}>{x.e}</T>
+              <T style={{ marginTop: 6, fontSize: 14.5, fontWeight: "600" }}>{x.t}</T>
+              <T style={{ marginTop: 2, fontSize: 12.5, lineHeight: 16, color: C.soft }}>{x.sub}</T>
+            </Press>
+          ))}
+        </View>
+        {hub && hub.games.length > 0 ? (
+          <>
+            <Label style={{ marginTop: 22, marginBottom: 10, paddingHorizontal: 6 }}>YOUR GAMES</Label>
+            <View style={{ borderRadius: 22, backgroundColor: "#fff", overflow: "hidden" }}>
+              {hub.games.map((g, i) => (
+                <Press key={g.id} scale={0.99} onPress={() => setOpen(g.id)} style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 12, borderTopWidth: i ? 1 : 0, borderColor: C.line }}>
+                  <View style={{ width: 40, height: 40, borderRadius: 13, backgroundColor: C.sunk, alignItems: "center", justifyContent: "center" }}><T style={{ fontSize: 20 }}>{g.emoji}</T></View>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <T numberOfLines={1} style={{ fontSize: 15, fontWeight: "600" }}>{g.title}</T>
+                    <T style={{ fontSize: 12.5, color: C.soft }}>{g.createdBy === me.id ? "You started it" : `From ${first(state.members.find((m) => m.id === g.createdBy)?.name)}`} · {g.live ? "live" : `${g.finished} of ${g.players} played`}</T>
+                  </View>
+                  <T style={{ fontSize: 12.5, fontWeight: "600", color: STATUS[g.status].tone }}>{STATUS[g.status].label}</T>
+                </Press>
+              ))}
+            </View>
+          </>
+        ) : null}
+      </ScrollView>
+
+      <QuizSheet open={flow?.t === "quiz"} onClose={() => setFlow(null)} onNext={(title, questions) => setFlow({ t: "start", start: { kind: "quiz", title, emoji: "✍️", questions, live: flow?.t === "quiz" && flow.live } })} />
+      <TriviaSheet open={flow?.t === "trivia"} onClose={() => setFlow(null)} circleId={state.circle.id} hub={hub} onChanged={refresh} onNext={() => setFlow({ t: "start", start: { kind: "trivia", title: "Family trivia", emoji: "🧠", live: flow?.t === "trivia" && flow.live } })} />
+      <Sheet open={flow?.t === "live"} onClose={() => setFlow(null)} title="Play live">
+        <T style={{ paddingBottom: 12, fontSize: 14, lineHeight: 19, color: C.soft }}>Everyone plays at the same time on their own phone, 20 seconds a question, scores after each one. What shall we play?</T>
+        <View style={{ gap: 8, paddingBottom: 8 }}>
+          {[
+            ...(pack ? [{ e: pack.emoji, t: pack.title, go: () => setFlow({ t: "start", start: { kind: "pack", pack: pack.id, title: pack.title, emoji: pack.emoji, live: true } }) }] : []),
+            { e: "🧠", t: "Family trivia", go: () => setFlow({ t: "trivia", live: true }) },
+            { e: "✍️", t: "Make a quiz first", go: () => setFlow({ t: "quiz", live: true }) },
+          ].map((x) => (
+            <Press key={x.t} onPress={x.go} style={{ flexDirection: "row", alignItems: "center", gap: 12, borderRadius: 18, backgroundColor: "#fff", borderWidth: 1, borderColor: C.line, paddingHorizontal: 16, paddingVertical: 14 }}>
+              <T style={{ fontSize: 24 }}>{x.e}</T><T style={{ flex: 1, fontSize: 15.5, fontWeight: "600" }}>{x.t}</T>
+            </Press>
+          ))}
+        </View>
+      </Sheet>
+      <StartSheet open={flow?.t === "start"} start={flow?.t === "start" ? flow.start : null} onClose={() => setFlow(null)} state={state} me={me} onStarted={(id) => { setFlow(null); refresh(); setOpen(id); }} />
+      <GameSheet id={open} me={me} onClose={() => { setOpen(null); refresh(); }} />
+    </View>
+  );
+}
+
+/** Write a quiz: up to 10 questions, 2–4 answers, tap the right one. */
+function QuizSheet({ open, onClose, onNext }: { open: boolean; onClose: () => void; onNext: (title: string, q: Draft[]) => void }) {
+  const say = useToast();
+  const blank = (): Draft => ({ text: "", options: ["", ""], answer: null });
+  const [title, setTitle] = useState("");
+  const [qs, setQs] = useState<Draft[]>([blank()]);
+  const set = (i: number, d: Partial<Draft>) => setQs((x) => x.map((q, k) => (k === i ? { ...q, ...d } : q)));
+  const next = () => {
+    const ready = qs.filter((q) => q.text.trim() || q.options.some((o) => o.trim()));
+    for (const [i, q] of ready.entries()) {
+      if (!q.text.trim()) return say(`Question ${i + 1} needs words.`);
+      if (q.options.filter((o) => o.trim()).length < 2) return say(`Question ${i + 1} needs at least 2 answers.`);
+      if (q.answer === null || !q.options[q.answer]?.trim()) return say(`Tap the right answer for question ${i + 1}.`);
+    }
+    if (!ready.length) return say("Add a question.");
+    onNext(title.trim(), ready.map((q) => { const opts = q.options.map((o) => o.trim()); const kept = opts.filter(Boolean); return { text: q.text.trim(), options: kept, answer: kept.indexOf(opts[q.answer!]) }; }));
+  };
+  return (
+    <Sheet open={open} onClose={onClose} title="Make a quiz" tall>
+      <Field value={title} onChangeText={setTitle} maxLength={60} placeholder="Name it, e.g. How well do you know me?" />
+      <View style={{ marginTop: 12, gap: 12 }}>
+        {qs.map((q, i) => (
+          <View key={i} style={{ borderRadius: 20, backgroundColor: "#fff", borderWidth: 1, borderColor: C.line, padding: 14 }}>
+            <View style={{ flexDirection: "row", alignItems: "center" }}>
+              <Label style={{ flex: 1 }}>QUESTION {i + 1}</Label>
+              {qs.length > 1 ? <Press accessibilityLabel="Remove question" onPress={() => setQs((x) => x.filter((_, k) => k !== i))}><Trash2 size={16} color={C.faint} /></Press> : null}
+            </View>
+            <Field value={q.text} onChangeText={(v) => set(i, { text: v })} maxLength={140} placeholder="e.g. What's my favourite sweet?" style={{ marginTop: 8 }} />
+            <View style={{ marginTop: 8, gap: 6 }}>
+              {q.options.map((o, k) => (
+                <View key={k} style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                  <Press accessibilityLabel="Right answer" onPress={() => set(i, { answer: k })} style={{ width: 28, height: 28, borderRadius: 14, borderWidth: 2, borderColor: q.answer === k ? "#2e9e6e" : C.line, backgroundColor: q.answer === k ? "#2e9e6e" : "#fff", alignItems: "center", justifyContent: "center" }}>
+                    {q.answer === k ? <Check size={15} color="#fff" strokeWidth={3} /> : null}
+                  </Press>
+                  <Field value={o} onChangeText={(v) => set(i, { options: q.options.map((x, n) => (n === k ? v : x)) })} maxLength={60} placeholder={`Answer ${k + 1}`} style={{ flex: 1, paddingVertical: 9 }} />
+                  {q.options.length > 2 ? <Press accessibilityLabel="Remove answer" onPress={() => set(i, { options: q.options.filter((_, n) => n !== k), answer: q.answer === k ? null : q.answer !== null && q.answer > k ? q.answer - 1 : q.answer })}><X size={16} color={C.faint} /></Press> : null}
+                </View>
+              ))}
+              {q.options.length < 4 ? <Press onPress={() => set(i, { options: [...q.options, ""] })} style={{ paddingLeft: 36, paddingVertical: 4 }}><T style={{ fontSize: 13, fontWeight: "500", color: C.brand }}>+ Add an answer</T></Press> : null}
+            </View>
+            <T style={{ marginTop: 4, paddingLeft: 36, fontSize: 12, color: C.faint }}>Tap the circle next to the right answer.</T>
+          </View>
+        ))}
+      </View>
+      {qs.length < 10 ? <Press onPress={() => setQs((x) => [...x, blank()])} style={{ marginTop: 12, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, borderRadius: 16, paddingVertical: 12, borderWidth: 1, borderStyle: "dashed", borderColor: C.line }}><Plus size={16} color={C.brand} /><T style={{ fontSize: 14.5, fontWeight: "600", color: C.brand }}>Add a question</T></Press> : null}
+      <Button title="Next: choose who plays" onPress={next} style={{ marginTop: 12, marginBottom: 8 }} />
+    </Sheet>
+  );
+}
+
+type Fact = { id: string; question: string; mine: boolean; answer?: string };
+
+/** Family trivia: what's ready, the facts, and adding one. */
+function TriviaSheet({ open, onClose, circleId, hub, onChanged, onNext }: { open: boolean; onClose: () => void; circleId: string; hub: GamesHub | null; onChanged: () => void; onNext: () => void }) {
+  const say = useToast();
+  const [facts, setFacts] = useState<Fact[] | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [q, setQ] = useState(""), [a, setA] = useState(""), [w, setW] = useState(["", "", ""]);
+  const load = useCallback(() => api<{ facts: Fact[] }>(`/api/circles/${circleId}/facts`).then((d) => setFacts(d.facts)).catch(() => {}), [circleId]);
+  useEffect(() => { if (open) load(); }, [open, load]);
+  const add = async () => {
+    try {
+      await api(`/api/circles/${circleId}/facts`, { body: { question: q, answer: a, wrong: w } });
+      say("Fact added"); setQ(""); setA(""); setW(["", "", ""]); setAdding(false); load(); onChanged();
+    } catch (e) { say((e as Error).message); }
+  };
+  const remove = async (id: string) => { await api(`/api/circles/${circleId}/facts/${id}`, { method: "DELETE" }).catch(() => {}); load(); onChanged(); };
+  const ready = (hub?.trivia.calendar ?? 0) + (facts?.length ?? hub?.trivia.facts ?? 0);
+  return (
+    <Sheet open={open} onClose={onClose} title="Family trivia" tall>
+      <T style={{ fontSize: 14, lineHeight: 19, color: C.soft }}>Questions about your own family: birthdays and anniversaries from your calendar, and facts anyone adds. <T style={{ fontWeight: "700", color: C.ink }}>{ready} ready.</T></T>
+      {adding ? (
+        <View style={{ marginTop: 12, gap: 8, borderRadius: 20, backgroundColor: "#fff", borderWidth: 1, borderColor: C.line, padding: 14 }}>
+          <Field autoFocus value={q} onChangeText={setQ} maxLength={140} placeholder="Question, e.g. What was Nanna's first job?" />
+          <Field value={a} onChangeText={setA} maxLength={60} placeholder="The right answer" style={{ borderColor: "#2e9e6e", borderWidth: 1.5 }} />
+          {w.map((x, i) => <Field key={i} value={x} onChangeText={(v) => setW(w.map((y, k) => (k === i ? v : y)))} maxLength={60} placeholder={i ? "Another wrong answer (optional)" : "A wrong answer"} />)}
+          <View style={{ flexDirection: "row", gap: 8, paddingTop: 4 }}>
+            <Button title="Cancel" kind="ghost" onPress={() => setAdding(false)} style={{ flex: 1 }} />
+            <Button title="Add fact" onPress={add} disabled={!q.trim() || !a.trim() || !w.some((x) => x.trim())} style={{ flex: 1 }} />
+          </View>
+        </View>
+      ) : (
+        <Press onPress={() => setAdding(true)} style={{ marginTop: 12, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, borderRadius: 16, backgroundColor: C.brandSoft, paddingVertical: 12 }}><Plus size={16} color={C.brandInk} /><T style={{ fontSize: 14.5, fontWeight: "600", color: C.brandInk }}>Add a family fact</T></Press>
+      )}
+      {facts && facts.length ? (
+        <View style={{ marginTop: 12, borderRadius: 18, backgroundColor: "#fff", borderWidth: 1, borderColor: C.line, overflow: "hidden" }}>
+          {facts.map((f, i) => (
+            <View key={f.id} style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 14, paddingVertical: 10, borderTopWidth: i ? 1 : 0, borderColor: C.line }}>
+              <View style={{ flex: 1 }}>
+                <T style={{ fontSize: 14, lineHeight: 19 }}>{f.question}</T>
+                {f.mine && f.answer ? <T style={{ fontSize: 12, color: C.faint }}>Answer: {f.answer}</T> : null}
+              </View>
+              {f.mine ? <Press accessibilityLabel="Remove fact" onPress={() => remove(f.id)}><Trash2 size={15} color={C.faint} /></Press> : null}
+            </View>
+          ))}
+        </View>
+      ) : null}
+      <T style={{ marginTop: 8, fontSize: 12.5, lineHeight: 17, color: C.faint }}>Answers to facts stay hidden from everyone except whoever added them, so nobody&apos;s spoilt.</T>
+      <Button title={ready < 3 ? `Add ${3 - ready} more to play` : "Next: choose who plays"} disabled={ready < 3} onPress={onNext} style={{ marginTop: 12, marginBottom: 8 }} />
+    </Sheet>
+  );
+}
+
+/** Who plays, and how: in their own time or live, right now. */
+function StartSheet({ open, start, onClose, state, me, onStarted }: { open: boolean; start: Start | null; onClose: () => void; state: CircleState; me: Person; onStarted: (id: string) => void }) {
+  const say = useToast();
+  const others = state.members.filter((m) => m.id !== me.id);
+  const [picked, setPicked] = useState<string[] | null>(null);
+  const [live, setLive] = useState<boolean | null>(null);
+  const [busy, setBusy] = useState(false);
+  const chosen = picked ?? others.map((m) => m.id);
+  const isLive = live ?? start?.live ?? false;
+  const close = () => { setPicked(null); setLive(null); onClose(); };
+  const go = async () => {
+    if (!start) return;
+    setBusy(true);
+    try {
+      const r = await api<{ id: string }>(`/api/circles/${state.circle.id}/games`, { body: { kind: start.kind, pack: start.pack, title: start.title, questions: start.questions, players: chosen, live: isLive } });
+      say(isLive ? "Live game ready. Start when everyone's in." : "Sent! Everyone can play whenever they like.");
+      setPicked(null); setLive(null);
+      onStarted(r.id);
+    } catch (e) { say((e as Error).message); }
+    setBusy(false);
+  };
+  return (
+    <Sheet open={open} onClose={close} title={start ? `${start.emoji ?? ""} ${start.title ?? ""}`.trim() : "Start"}>
+      <Label>WHO PLAYS</Label>
+      <View style={{ marginTop: 8, flexDirection: "row", flexWrap: "wrap" }}>
+        {others.map((m) => {
+          const on = chosen.includes(m.id);
+          return (
+            <Press key={m.id} onPress={() => setPicked(on ? chosen.filter((x) => x !== m.id) : [...chosen, m.id])} style={{ width: "25%", alignItems: "center", gap: 4, paddingVertical: 8, opacity: on ? 1 : 0.45 }}>
+              <View>
+                <Avatar p={m} size={46} />
+                {on ? <View style={{ position: "absolute", right: -2, bottom: -2, width: 20, height: 20, borderRadius: 10, backgroundColor: C.brand, borderWidth: 2, borderColor: C.bg, alignItems: "center", justifyContent: "center" }}><Check size={11} color="#fff" strokeWidth={3} /></View> : null}
+              </View>
+              <T numberOfLines={1} style={{ fontSize: 12.5, fontWeight: "500" }}>{first(m.name)}</T>
+            </Press>
+          );
+        })}
+      </View>
+      <T style={{ marginTop: 4, fontSize: 12.5, lineHeight: 17, color: C.faint }}>{start?.kind === "quiz" ? "You made it, so you'll watch the answers come in." : "You play too."} Only the people picked see this game.</T>
+      <Label style={{ marginTop: 20 }}>HOW</Label>
+      <View style={{ marginTop: 8, flexDirection: "row", gap: 8 }}>
+        {[{ v: false, t: "Anytime", sub: "Everyone plays when they like" }, { v: true, t: "Live now ⚡", sub: "Together, 20 s a question" }].map((o) => (
+          <Press key={o.t} onPress={() => setLive(o.v)} style={{ flex: 1, borderRadius: 16, backgroundColor: "#fff", borderWidth: 1.5, borderColor: isLive === o.v ? C.brand : C.line, padding: 12 }}>
+            <T style={{ fontSize: 14.5, fontWeight: "600" }}>{o.t}</T>
+            <T style={{ fontSize: 12.5, lineHeight: 16, color: C.soft }}>{o.sub}</T>
+          </Press>
+        ))}
+      </View>
+      <Button title={busy ? "Starting…" : isLive ? "Open the live game" : `Send to ${chosen.length} ${chosen.length === 1 ? "person" : "people"}`} onPress={go} disabled={busy || !chosen.length} style={{ marginTop: 20, marginBottom: 8 }} />
+    </Sheet>
+  );
+}
+
+/** One game: play it, wait, see results; or the live room. */
+function GameSheet({ id, me, onClose }: { id: string | null; me: Person; onClose: () => void }) {
+  const say = useToast();
+  const [g, setG] = useState<Played | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [offset, setOffset] = useState(0);
+  const take = useCallback((x: Played) => { setOffset(Date.parse(x.serverNow) - Date.now()); setG(x); }, []);
+  const load = useCallback(async () => { if (!id) return; await api<Played>(`/api/games/${id}`).then(take).catch(() => {}); }, [id, take]);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (!id) { setG(null); return; }
+    let stop = false;
+    (async () => {
+      const got = await api<Played>(`/api/games/${id}`).catch(() => null);
+      if (stop) return;
+      if (!got) { say("Game not found."); onClose(); return; }
+      // Live: you're in the room as soon as you open it.
+      if (got.live && got.players.includes(me.id) && !got.joined.includes(me.id) && got.phase !== "done") take(await api<Played>(`/api/games/${id}/join`, { body: {} }));
+      else take(got);
+    })();
+    return () => { stop = true; };
+  }, [id, me.id, take, say, onClose]);
+  useEffect(() => {
+    if (!id || !g || g.phase === "done") return;
+    const t = setInterval(load, g.live ? 1500 : 5000);
+    return () => clearInterval(t);
+  }, [id, g, load]);
+  const name = (uid: string) => (uid === me.id ? "You" : first(g?.people.find((p) => p.id === uid)?.name ?? "Someone"));
+  const host = g?.createdBy === me.id;
+  const player = g ? g.players.includes(me.id) : false;
+  const remove = async () => { if (!g) return; await api(`/api/games/${g.id}`, { method: "DELETE" }).catch(() => {}); say("Game removed"); onClose(); };
+  const sendAll = async (answers: string[]) => {
+    if (!g) return;
+    setBusy(true);
+    try { const r = await api<{ game: Played }>(`/api/games/${g.id}/answer`, { body: { answers } }); take(r.game); Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {}); say(r.game.phase === "done" ? "🎉 Everyone's in! See the results." : "Done! Results open when everyone has played."); } catch (e) { say((e as Error).message); }
+    setBusy(false);
+  };
+  const sendOne = async (v: string) => {
+    if (!g) return;
+    setBusy(true);
+    try { const r = await api<{ game: Played }>(`/api/games/${g.id}/answer`, { body: { i: g.step, v } }); take(r.game); } catch (e) { say((e as Error).message); load(); }
+    setBusy(false);
+  };
+  const next = async () => { if (!g) return; setBusy(true); await api<Played>(`/api/games/${g.id}/next`, { body: {} }).then(take).catch((e) => say((e as Error).message)); setBusy(false); };
+  return (
+    <Sheet open={Boolean(id)} onClose={onClose} title={g ? `${g.emoji} ${g.title}` : "Game"} tall>
+      {!g ? <View style={{ height: 160 }} /> : g.live ? (
+        <LiveRoom g={g} me={me} host={host} player={player} busy={busy} offset={offset} name={name} onAnswer={sendOne} onNext={next} />
+      ) : g.phase === "done" ? (
+        <Results g={g} me={me} name={name} />
+      ) : player && !g.mine ? (
+        <Stepper questions={g.questions} people={g.people} meId={me.id} busy={busy} onDone={sendAll} />
+      ) : (
+        <Waiting g={g} name={name} host={host} />
+      )}
+      {g && host ? <Press onPress={remove} style={{ marginTop: 24, marginBottom: 8, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 }}><Trash2 size={14} color={C.faint} /><T style={{ fontSize: 13, fontWeight: "500", color: C.faint }}>Remove this game</T></Press> : null}
+    </Sheet>
+  );
+}
+
+function Faces({ g, ids, name, dim }: { g: Played; ids: string[]; name: (id: string) => string; dim: (id: string) => boolean }) {
+  return (
+    <View style={{ marginTop: 14, flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 14 }}>
+      {ids.map((p) => { const who = g.people.find((x) => x.id === p); return who ? <View key={p} style={{ alignItems: "center", gap: 4, opacity: dim(p) ? 0.35 : 1 }}><Avatar p={who} size={44} /><T style={{ fontSize: 12 }}>{name(p)}</T></View> : null; })}
+    </View>
+  );
+}
+
+function Waiting({ g, name, host }: { g: Played; name: (id: string) => string; host: boolean }) {
+  const left = g.players.filter((p) => !g.finished.includes(p));
+  return (
+    <View style={{ paddingTop: 4 }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}><Check size={17} color={C.brand} /><T style={{ fontSize: 15, fontWeight: "600", color: C.brand }}>{host && g.kind === "quiz" ? "Your quiz is out" : "You're done!"}</T></View>
+      <T style={{ marginTop: 4, fontSize: 14, lineHeight: 19, color: C.soft }}>Results open when everyone has played. Waiting for {left.map(name).join(", ")}.</T>
+      <Faces g={g} ids={g.players} name={name} dim={(p) => !g.finished.includes(p)} />
+    </View>
+  );
+}
+
+function Scoreboard({ g, name }: { g: Played; name: (id: string) => string }) {
+  if (!g.scores?.length) return null;
+  const medal = ["🥇", "🥈", "🥉"];
+  return (
+    <View style={{ marginTop: 10, borderRadius: 18, backgroundColor: "#fff", borderWidth: 1, borderColor: C.line, overflow: "hidden" }}>
+      {g.scores.map((s, i) => { const who = g.people.find((p) => p.id === s.userId); return (
+        <Animated.View key={s.userId} layout={LinearTransition.springify()} style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 14, paddingVertical: 10, borderTopWidth: i ? 1 : 0, borderColor: C.line }}>
+          <View style={{ width: 24, alignItems: "center" }}>{s.score > 0 && i < 3 ? <T style={{ fontSize: 16 }}>{medal[i]}</T> : <T style={{ fontSize: 13, color: C.faint }}>{i + 1}</T>}</View>
+          {who ? <Avatar p={who} size={30} /> : null}
+          <T style={{ flex: 1, fontSize: 14.5, fontWeight: "500" }}>{name(s.userId)}</T>
+          <T style={[{ fontSize: 15, fontWeight: "700" }, num]}>{s.score}</T>
+        </Animated.View>
+      ); })}
+    </View>
+  );
+}
+
+function Results({ g, me, name }: { g: Played; me: Person; name: (id: string) => string }) {
+  return (
+    <View>
+      <T style={{ fontSize: 15, fontWeight: "600" }}>🎉 Everyone played!</T>
+      {g.scored ? <><Label style={{ marginTop: 14 }}>SCORES</Label><Scoreboard g={g} name={name} /></> : null}
+      <Label style={{ marginTop: 20 }}>ANSWERS</Label>
+      {g.answers ? <Reveal questions={g.questions} answers={g.answers} meId={me.id} members={g.people} name={name} /> : null}
+    </View>
+  );
+}
+
+/** Live: lobby, the open question with its clock, the reveal, the podium. */
+function LiveRoom({ g, me, host, player, busy, offset, name, onAnswer, onNext }: { g: Played; me: Person; host: boolean; player: boolean; busy: boolean; offset: number; name: (id: string) => string; onAnswer: (v: string) => void; onNext: () => void }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (g.phase !== "question") return;
+    const t = setInterval(() => setNow(Date.now()), 200);
+    return () => clearInterval(t);
+  }, [g.phase]);
+  const inRoom = g.players.filter((p) => g.joined.includes(p));
+  if (g.phase === "lobby") {
+    return (
+      <View style={{ paddingTop: 8, alignItems: "center" }}>
+        <T style={{ fontSize: 54 }}>{g.emoji}</T>
+        <T style={{ fontSize: 15, color: C.soft }}>{g.count} questions · 20 seconds each</T>
+        <Label style={{ marginTop: 20 }}>IN THE ROOM · {inRoom.length} OF {g.players.length}</Label>
+        <Faces g={g} ids={g.players} name={name} dim={(p) => !g.joined.includes(p)} />
+        {host ? (
+          <Button title={inRoom.some((p) => p !== me.id) ? "Start the game" : "Waiting for someone to join…"} onPress={onNext} disabled={busy || !inRoom.some((p) => p !== me.id)} style={{ marginTop: 24, alignSelf: "stretch" }} />
+        ) : (
+          <T style={{ marginTop: 24, fontSize: 14.5, fontWeight: "500", color: C.soft }}>Waiting for {name(g.createdBy)} to start…</T>
+        )}
+      </View>
+    );
+  }
+  if (g.phase === "done") {
+    return (
+      <View>
+        <T style={{ paddingTop: 4, textAlign: "center", fontSize: 17, fontWeight: "600" }}>{g.scored ? "🏆 Final scores" : "🎉 That's the game!"}</T>
+        {g.scored ? <Scoreboard g={g} name={name} /> : null}
+        <Label style={{ marginTop: 20 }}>ALL ANSWERS</Label>
+        {g.answers ? <Reveal questions={g.questions} answers={g.answers} meId={me.id} members={g.people} name={name} /> : null}
+      </View>
+    );
+  }
+  const q = g.questions[g.step];
+  const left = Math.max(0, (Date.parse(g.stepAt ?? g.serverNow) + g.liveSecs * 1000 - (now + offset)) / 1000);
+  const mineNow = g.mine?.[g.step] != null;
+  const last = g.step >= g.count - 1;
+  const red = left < 5;
+  return (
+    <View>
+      <View style={{ flexDirection: "row", alignItems: "center" }}>
+        <Label style={{ flex: 1 }}>QUESTION {g.step + 1} OF {g.count}</Label>
+        {g.phase === "question" ? <T style={[{ fontSize: 15, fontWeight: "700", color: red ? C.sos : C.ink }, num]}>{Math.ceil(left)}s</T> : null}
+      </View>
+      {g.phase === "question" ? <View style={{ marginTop: 8, height: 6, borderRadius: 3, backgroundColor: C.line, overflow: "hidden" }}><View style={{ height: 6, width: `${(left / g.liveSecs) * 100}%`, borderRadius: 3, backgroundColor: red ? C.sos : C.brand }} /></View> : null}
+      <Animated.View key={`${g.step}-${g.phase}`} entering={FadeIn.duration(220)}>
+        {g.phase === "question" ? (
+          <>
+            <T style={{ marginTop: 12, fontSize: 21, fontWeight: "600", lineHeight: 28 }}>{q?.text}</T>
+            {player && !mineNow && q ? (
+              <Ask key={g.step} q={q} people={g.people} meId={me.id} busy={busy} onAnswer={onAnswer} />
+            ) : (
+              <View style={{ marginTop: 20, borderRadius: 18, backgroundColor: "#fff", borderWidth: 1, borderColor: C.line, padding: 16, alignItems: "center" }}>
+                <T style={{ fontSize: 15, fontWeight: "600" }}>{player ? "✓ Locked in" : "Answers are coming in…"}</T>
+                <T style={{ marginTop: 2, fontSize: 13.5, color: C.soft }}>{g.answeredNow.length} of {inRoom.length} answered</T>
+              </View>
+            )}
+            {host ? <Press onPress={onNext} disabled={busy} style={{ marginTop: 16, alignItems: "center" }}><T style={{ fontSize: 13, fontWeight: "500", color: C.faint }}>Skip this question</T></Press> : null}
+          </>
+        ) : (
+          <>
+            {g.answers && q ? <Reveal questions={[q]} from={g.step} answers={g.answers} meId={me.id} members={g.people} name={name} /> : null}
+            {g.questions.slice(0, g.step + 1).some((x) => x.answer !== undefined) ? <><Label style={{ marginTop: 18 }}>SCORES</Label><Scoreboard g={g} name={name} /></> : null}
+            {host ? <Button title={last ? "See final scores" : "Next question"} onPress={onNext} disabled={busy} style={{ marginTop: 18 }} /> : <T style={{ marginTop: 18, textAlign: "center", fontSize: 14, color: C.soft }}>{name(g.createdBy)} will move on in a moment…</T>}
+          </>
+        )}
+      </Animated.View>
+    </View>
+  );
+}

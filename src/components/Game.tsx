@@ -4,8 +4,7 @@
  * components/Game.tsx on the website.
  */
 import { useState } from "react";
-import { ScrollView, StyleSheet, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
 import Animated, { FadeInRight, FadeOutLeft } from "react-native-reanimated";
@@ -23,37 +22,6 @@ const card = { marginBottom: 12, borderRadius: 24, backgroundColor: "#fff", over
 export const useGame = (circleId: string) => usePoll<Game>(`/api/circles/${circleId}/game`, 60_000);
 /** Today's game is out and you haven't played. */
 export const gameWaiting = (g: Game | null) => Boolean(g?.drop && !g.drop.mine);
-
-const SOON = [["✍️", "Make your own quiz", "How well do they know you?"], ["🪔", "Festival packs", "Special games for festivals"], ["⚡", "Play live together", "Everyone at once, at dinner"], ["🧠", "Family trivia", "Your family's own story"]];
-
-/** The Games tab: Today's Game, and what's coming. */
-export function GamesTab({ state, me, bell }: { state: CircleState; me: Person; bell?: React.ReactNode }) {
-  const insets = useSafeAreaInsets();
-  return (
-    <View style={{ flex: 1 }}>
-      <View style={{ paddingTop: Math.max(insets.top, 14) + 4, paddingHorizontal: 20, paddingBottom: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: C.line, flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: C.bg }}>
-        <View style={{ flex: 1 }}>
-          <T style={{ fontSize: 28, fontWeight: "700", letterSpacing: -0.9 }}>Games</T>
-          <T numberOfLines={1} style={{ marginTop: 1, fontSize: 13, color: C.soft }}>{state.circle.emoji} {state.circle.name} · play together, every day</T>
-        </View>
-        {bell}
-      </View>
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 32 }}>
-        <GameCard state={state} me={me} />
-        <T style={{ marginTop: 20, marginBottom: 10, paddingHorizontal: 6, fontSize: 12, fontWeight: "600", letterSpacing: 1, color: C.faint }}>COMING SOON</T>
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
-          {SOON.map(([e, t, sub]) => (
-            <View key={t} style={{ width: "48.4%", borderRadius: 20, backgroundColor: "rgba(255,255,255,0.7)", borderWidth: 1, borderColor: C.line, padding: 14 }}>
-              <T style={{ fontSize: 24 }}>{e}</T>
-              <T style={{ marginTop: 6, fontSize: 14, fontWeight: "600" }}>{t}</T>
-              <T style={{ marginTop: 2, fontSize: 12.5, lineHeight: 16, color: C.faint }}>{sub}</T>
-            </View>
-          ))}
-        </View>
-      </ScrollView>
-    </View>
-  );
-}
 
 /** One line in Space that leads to the Games tab. */
 export function GameTeaser({ state, onOpen }: { state: CircleState; onOpen: () => void }) {
@@ -81,6 +49,7 @@ export function GameCard({ state, me }: { state: CircleState; me: Person }) {
   const { data: g, setData, refresh } = useGame(state.circle.id);
   const [playing, setPlaying] = useState(false);
   const [typeOpen, setTypeOpen] = useState(false);
+  const [results, setResults] = useState(false);
   if (!g) return null;
   const members = state.members;
   const name = (id: string) => (id === me.id ? "You" : first(members.find((m) => m.id === id)?.name ?? "Someone"));
@@ -113,9 +82,17 @@ export function GameCard({ state, me }: { state: CircleState; me: Person }) {
             <Faces members={members} played={d.played} />
           </>
         ) : (
-          <Reveal questions={d.questions} answers={d.answers} meId={me.id} members={members} name={name} />
+          <>
+            <T style={{ marginTop: 8, fontSize: 14, fontWeight: "500", color: C.brand }}>🎉 Everyone played!</T>
+            <T style={{ marginTop: 2, fontSize: 13.5, lineHeight: 18, color: C.soft }}>See who picked what and who got the most votes.</T>
+            <Faces members={members} played={d.played} />
+            <Button title="See answers" onPress={() => setResults(true)} style={{ marginTop: 12 }} />
+          </>
         )}
       </View>
+      <Sheet open={results} onClose={() => setResults(false)} title="Today's answers">
+        {d?.answers ? <View style={{ paddingBottom: 12 }}><Reveal questions={d.questions} answers={d.answers} meId={me.id} members={members} name={name} /></View> : null}
+      </Sheet>
       <PlaySheet open={playing} onClose={() => setPlaying(false)} game={g} members={members} me={me} path={path} onDone={(fresh) => { setData(fresh); setPlaying(false); }} />
       <TypeSheet open={typeOpen} onClose={() => setTypeOpen(false)} game={g} circleId={state.circle.id} size={members.length} onChanged={async () => { await refresh(); setTypeOpen(false); }} />
     </View>
@@ -138,117 +115,145 @@ function Faces({ members, played }: { members: Members; played: string[] }) {
   );
 }
 
-function Reveal({ questions, answers, meId, members, name }: { questions: GameQuestion[]; answers: GameAnswer[]; meId: string; members: Members; name: (id: string) => string }) {
+type Who = { id: string; name: string | null; photoUrl: string | null; hue: number };
+
+/** Everyone's answers to a set of questions: who picked what (and the right answer), votes, words. */
+export function Reveal({ questions, answers, meId, members, name, from = 0 }: { questions: GameQuestion[]; answers: GameAnswer[]; meId: string; members: Who[]; name: (id: string) => string; from?: number }) {
   const person = (id: string) => members.find((m) => m.id === id);
   return (
-    <View style={{ marginTop: 8, gap: 16 }}>
-      <T style={{ fontSize: 13.5, fontWeight: "500", color: C.brand }}>🎉 Everyone played! Here&apos;s what you all said.</T>
-      {questions.map((q, i) => (
-        <View key={q.id}>
-          <T style={{ fontSize: 14.5, fontWeight: "600", lineHeight: 20 }}>{q.text}</T>
-          {q.kind === "pick" ? (
-            <View style={{ marginTop: 8, gap: 6 }}>
-              {pickTally(q, i, answers).filter((o) => o.by.length).sort((a, b) => b.by.length - a.by.length).map((o) => (
-                <View key={o.label} style={{ borderRadius: 12, backgroundColor: C.sunk, overflow: "hidden" }}>
-                  <View style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: `${o.share * 100}%`, backgroundColor: "rgba(246,162,107,0.25)" }} />
-                  <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 12, paddingVertical: 9 }}>
-                    <T style={{ flex: 1, fontSize: 14, fontWeight: "500" }}>{o.label}</T>
-                    <View style={{ flexDirection: "row" }}>{o.by.map((id, k) => (person(id) ? <View key={id} style={{ marginLeft: k ? -6 : 0 }}><Avatar p={person(id)!} size={22} ring={1.5} /></View> : null))}</View>
+    <View style={{ marginTop: 8, gap: 18 }}>
+      {questions.map((q, k) => {
+        const i = from + k;
+        const right = q.answer;
+        return (
+          <View key={i}>
+            <T style={{ fontSize: 14.5, fontWeight: "600", lineHeight: 20 }}>{q.text}</T>
+            {q.kind === "pick" ? (
+              <View style={{ marginTop: 8, gap: 6 }}>
+                {pickTally(q, i, answers).map((o, n) => ({ ...o, n })).filter((o) => o.by.length || o.n === right).sort((a, b) => (b.n === right ? 1 : 0) - (a.n === right ? 1 : 0) || b.by.length - a.by.length).map((o) => (
+                  <View key={o.label} style={{ borderRadius: 12, backgroundColor: o.n === right ? "#e2f3ea" : C.sunk, overflow: "hidden", borderWidth: o.n === right ? 1.5 : 0, borderColor: "#2e9e6e" }}>
+                    <View style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: `${o.share * 100}%`, backgroundColor: o.n === right ? "rgba(46,158,110,0.18)" : "rgba(246,162,107,0.25)" }} />
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 12, paddingVertical: 9 }}>
+                      <T style={{ flex: 1, fontSize: 14, fontWeight: "500" }}>{o.n === right ? "✓ " : ""}{o.label}</T>
+                      <View style={{ flexDirection: "row" }}>{o.by.map((id, j) => (person(id) ? <View key={id} style={{ marginLeft: j ? -6 : 0 }}><Avatar p={person(id)!} size={22} ring={1.5} /></View> : null))}</View>
+                    </View>
                   </View>
-                </View>
-              ))}
-              {(() => { const same = sameAs(meId, i, answers); return same.length ? <T style={{ fontSize: 12.5, color: C.soft }}>✨ You matched with {joinNames(same.map(name))}</T> : null; })()}
-            </View>
-          ) : q.kind === "who" ? (
-            <View style={{ marginTop: 8, flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-              {whoTally(i, answers).map((w, k, all) => (
-                <View key={w.id} style={{ flexDirection: "row", alignItems: "center", gap: 6, borderRadius: 999, backgroundColor: C.sunk, paddingVertical: 4, paddingLeft: 4, paddingRight: 10 }}>
-                  {person(w.id) ? <Avatar p={person(w.id)!} size={24} /> : null}
-                  <T style={{ fontSize: 13.5, fontWeight: "500" }}>{k === 0 && w.votes > (all[1]?.votes ?? 0) ? "🏆 " : ""}{name(w.id)}</T>
-                  <T style={[{ fontSize: 12.5, color: C.faint }, num]}>{w.votes} {w.votes === 1 ? "vote" : "votes"}</T>
-                </View>
-              ))}
-            </View>
-          ) : (
-            <View style={{ marginTop: 8, gap: 8 }}>
-              {answers.map((a) => (
-                <View key={a.userId} style={{ flexDirection: "row", alignItems: "flex-start", gap: 8 }}>
-                  {person(a.userId) ? <Avatar p={person(a.userId)!} size={26} /> : null}
-                  <View style={{ flex: 1, borderRadius: 14, borderTopLeftRadius: 4, backgroundColor: C.sunk, paddingHorizontal: 12, paddingVertical: 8 }}>
-                    <T style={{ fontSize: 14, lineHeight: 19 }}><T style={{ fontWeight: "600" }}>{name(a.userId)}</T> {a.answers[i]}</T>
+                ))}
+                {right === undefined ? (() => { const same = sameAs(meId, i, answers); return same.length ? <T style={{ fontSize: 12.5, color: C.soft }}>✨ You matched with {joinNames(same.map(name))}</T> : null; })() : null}
+              </View>
+            ) : q.kind === "who" ? (
+              <View style={{ marginTop: 8, flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+                {whoTally(i, answers).map((w, n, all) => (
+                  <View key={w.id} style={{ flexDirection: "row", alignItems: "center", gap: 6, borderRadius: 999, backgroundColor: C.sunk, paddingVertical: 4, paddingLeft: 4, paddingRight: 10 }}>
+                    {person(w.id) ? <Avatar p={person(w.id)!} size={24} /> : null}
+                    <T style={{ fontSize: 13.5, fontWeight: "500" }}>{n === 0 && w.votes > (all[1]?.votes ?? 0) ? "🏆 " : ""}{name(w.id)}</T>
+                    <T style={[{ fontSize: 12.5, color: C.faint }, num]}>{w.votes} {w.votes === 1 ? "vote" : "votes"}</T>
                   </View>
-                </View>
-              ))}
-            </View>
-          )}
-        </View>
-      ))}
+                ))}
+              </View>
+            ) : (
+              <View style={{ marginTop: 8, gap: 8 }}>
+                {answers.filter((a) => a.answers[i]).map((a) => (
+                  <View key={a.userId} style={{ flexDirection: "row", alignItems: "flex-start", gap: 8 }}>
+                    {person(a.userId) ? <Avatar p={person(a.userId)!} size={26} /> : null}
+                    <View style={{ flex: 1, borderRadius: 14, borderTopLeftRadius: 4, backgroundColor: C.sunk, paddingHorizontal: 12, paddingVertical: 8 }}>
+                      <T style={{ fontSize: 14, lineHeight: 19 }}><T style={{ fontWeight: "600" }}>{name(a.userId)}</T> {a.answers[i]}</T>
+                    </View>
+                  </View>
+                ))}
+              </View>
+            )}
+          </View>
+        );
+      })}
     </View>
   );
 }
 
-/** The three questions, one at a time. */
-function PlaySheet({ open, onClose, game, members, me, path, onDone }: { open: boolean; onClose: () => void; game: Game; members: Members; me: Person; path: string; onDone: (g: Game) => void }) {
-  const say = useToast();
+/** One question to answer: options, faces, or a few words. */
+export function Ask({ q, people, meId, busy, onAnswer }: { q: GameQuestion; people: Who[]; meId: string; busy: boolean; onAnswer: (v: string) => void }) {
+  const [text, setText] = useState("");
+  const tap = (v: string) => { Haptics.selectionAsync().catch(() => {}); onAnswer(v); };
+  if (q.kind === "pick") {
+    return (
+      <View style={{ marginTop: 16, gap: 8 }}>
+        {(q.options ?? []).map((o, i) => (
+          <Press key={o} disabled={busy} onPress={() => tap(String(i))} style={{ borderRadius: 16, backgroundColor: "#fff", borderWidth: 1, borderColor: C.line, paddingHorizontal: 16, paddingVertical: 15 }}>
+            <T style={{ fontSize: 15.5, fontWeight: "500" }}>{o}</T>
+          </Press>
+        ))}
+      </View>
+    );
+  }
+  if (q.kind === "who") {
+    return (
+      <View style={{ marginTop: 16, flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
+        {people.map((m) => (
+          <Press key={m.id} disabled={busy} onPress={() => tap(m.id)} style={{ width: "31%", alignItems: "center", gap: 6, borderRadius: 16, backgroundColor: "#fff", borderWidth: 1, borderColor: C.line, paddingHorizontal: 6, paddingVertical: 12 }}>
+            <Avatar p={m} size={48} />
+            <T numberOfLines={1} style={{ fontSize: 13.5, fontWeight: "500" }}>{m.id === meId ? "Me" : first(m.name)}</T>
+          </Press>
+        ))}
+      </View>
+    );
+  }
+  return (
+    <View style={{ marginTop: 16 }}>
+      <Field autoFocus value={text} onChangeText={setText} maxLength={200} multiline placeholder="Type your answer…" style={{ minHeight: 88, textAlignVertical: "top" }} />
+      <Button title={busy ? "Sending…" : "Done"} disabled={busy || !text.trim()} onPress={() => { tap(text.trim()); setText(""); }} style={{ marginTop: 12 }} />
+    </View>
+  );
+}
+
+/** Questions one at a time; sends all answers at the end. */
+export function Stepper({ questions, people, meId, busy, onDone }: { questions: GameQuestion[]; people: Who[]; meId: string; busy: boolean; onDone: (answers: string[]) => void }) {
   const [step, setStep] = useState(0);
   const [picked, setPicked] = useState<string[]>([]);
-  const [text, setText] = useState("");
-  const [busy, setBusy] = useState(false);
-  const d = game.drop;
-  if (!d) return null;
-  const q = d.questions[step];
-  const reset = () => { setStep(0); setPicked([]); setText(""); };
-  const close = () => { reset(); onClose(); };
-  const answer = async (v: string) => {
-    Haptics.selectionAsync().catch(() => {});
+  const q = questions[step];
+  const answer = (v: string) => {
     const next = [...picked.slice(0, step), v];
     setPicked(next);
-    if (step < d.questions.length - 1) { setStep(step + 1); return; }
-    setBusy(true);
-    try {
-      const r = await api<{ game: Game; revealed: boolean }>(path, { body: { dropId: d.id, answers: next } });
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-      say(r.revealed ? "🎉 Everyone's in! See the answers." : "You're in! Answers open when everyone plays.");
-      reset();
-      onDone(r.game);
-    } catch (e) { say((e as Error).message); }
-    setBusy(false);
+    if (step < questions.length - 1) setStep(step + 1);
+    else onDone(next);
   };
   return (
-    <Sheet open={open} onClose={close} title="Today's Game">
+    <View>
       <View style={{ flexDirection: "row", gap: 6, paddingBottom: 16 }}>
-        {d.questions.map((x, i) => <View key={x.id} style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: i <= step ? C.brand : C.line }} />)}
+        {questions.map((_, i) => <View key={i} style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: i <= step ? C.brand : C.line }} />)}
       </View>
       {q ? (
-        <Animated.View key={q.id} entering={FadeInRight.duration(220)} exiting={FadeOutLeft.duration(160)} style={{ paddingBottom: 8 }}>
-          <T style={{ fontSize: 12, fontWeight: "600", letterSpacing: 0.8, color: C.faint }}>{LABEL[q.kind]}</T>
+        <Animated.View key={step} entering={FadeInRight.duration(220)} exiting={FadeOutLeft.duration(160)} style={{ paddingBottom: 8 }}>
+          <T style={{ fontSize: 12, fontWeight: "600", letterSpacing: 0.8, color: C.faint }}>{questions.length > 3 ? `QUESTION ${step + 1} OF ${questions.length}` : LABEL[q.kind]}</T>
           <T style={{ marginTop: 4, fontSize: 21, fontWeight: "600", lineHeight: 28 }}>{q.text}</T>
-          {q.kind === "pick" ? (
-            <View style={{ marginTop: 16, gap: 8 }}>
-              {(q.options ?? []).map((o, i) => (
-                <Press key={o} disabled={busy} onPress={() => answer(String(i))} style={{ borderRadius: 16, backgroundColor: "#fff", borderWidth: 1, borderColor: C.line, paddingHorizontal: 16, paddingVertical: 15 }}>
-                  <T style={{ fontSize: 15.5, fontWeight: "500" }}>{o}</T>
-                </Press>
-              ))}
-            </View>
-          ) : q.kind === "who" ? (
-            <View style={{ marginTop: 16, flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
-              {members.map((m) => (
-                <Press key={m.id} disabled={busy} onPress={() => answer(m.id)} style={{ width: "31%", alignItems: "center", gap: 6, borderRadius: 16, backgroundColor: "#fff", borderWidth: 1, borderColor: C.line, paddingHorizontal: 6, paddingVertical: 12 }}>
-                  <Avatar p={m} size={48} />
-                  <T numberOfLines={1} style={{ fontSize: 13.5, fontWeight: "500" }}>{m.id === me.id ? "Me" : first(m.name)}</T>
-                </Press>
-              ))}
-            </View>
-          ) : (
-            <View style={{ marginTop: 16 }}>
-              <Field autoFocus value={text} onChangeText={setText} maxLength={200} multiline placeholder="Type your answer…" style={{ minHeight: 88, textAlignVertical: "top" }} />
-              <Button title={busy ? "Sending…" : "Done"} disabled={busy || !text.trim()} onPress={() => answer(text.trim())} style={{ marginTop: 12 }} />
-            </View>
-          )}
+          <Ask key={step} q={q} people={people} meId={meId} busy={busy} onAnswer={answer} />
           {step > 0 ? <Press onPress={() => setStep(step - 1)} style={{ marginTop: 16, alignSelf: "flex-start" }}><T style={{ fontSize: 13.5, fontWeight: "500", color: C.soft }}>‹ Back</T></Press> : null}
         </Animated.View>
       ) : null}
+    </View>
+  );
+}
+
+/** Today's three questions. */
+function PlaySheet({ open, onClose, game, members, me, path, onDone }: { open: boolean; onClose: () => void; game: Game; members: Members; me: Person; path: string; onDone: (g: Game) => void }) {
+  const say = useToast();
+  const [busy, setBusy] = useState(false);
+  const [n, setN] = useState(0);
+  const d = game.drop;
+  if (!d) return null;
+  const send = async (answers: string[]) => {
+    setBusy(true);
+    try {
+      const r = await api<{ game: Game; revealed: boolean }>(path, { body: { dropId: d.id, answers } });
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      say(r.revealed ? "🎉 Everyone's in! See the answers." : "You're in! Answers open when everyone plays.");
+      onDone(r.game);
+    } catch (e) { say((e as Error).message); }
+    setBusy(false);
+    setN((x) => x + 1);
+  };
+  return (
+    <Sheet open={open} onClose={() => { setN((x) => x + 1); onClose(); }} title="Today's Game">
+      <Stepper key={n} questions={d.questions} people={members} meId={me.id} busy={busy} onDone={send} />
     </Sheet>
   );
 }

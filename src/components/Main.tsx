@@ -20,7 +20,8 @@ import { BuzzOverlay, LoveSheet } from "./Delight";
 import { useInbox } from "./Inbox";
 import { MapTab } from "./MapTab";
 import { Space, pickPhoto } from "./Space";
-import { GamesTab, gameWaiting, useGame } from "./Game";
+import { gameWaiting, useGame } from "./Game";
+import { GamesTab } from "./Games";
 import { Avatar, Button, Card, Chip, Field, Label, Press, Sheet, Spinner, T, useToast, Input } from "./ui";
 
 type Tab = "map" | "space" | "games" | "calendar" | "circle";
@@ -331,6 +332,7 @@ export function Main({ me, circles, reload, onAddCircle, onSignOut, onDeleteAcco
   const typing = useKeyboard() > 0;
   const [cid, setCid] = useState<string>(() => { const saved = pref.get("fc_circle"); return saved && circles.some((c) => c.id === saved) ? saved : circles[0].id; });
   const [tab, setTab] = useState<Tab>("map");
+  const [focusGame, setFocusGame] = useState<string | null>(null);
   const [focusEvent, setFocusEvent] = useState<string | null>(null);
   const [preset, setPreset] = useState<{ unlock: Date; text: string; n: number } | null>(null);
   const [sheet, setSheet] = useState<"me" | "checkin" | "switch" | "background" | null>(null);
@@ -356,7 +358,7 @@ export function Main({ me, circles, reload, onAddCircle, onSignOut, onDeleteAcco
     if (q.tab === "calendar") { setTab("calendar"); setFocusEvent(q.event ?? null); return; }
     if (n.postId && n.kind !== "sos" && n.kind !== "safe") { setTab("space"); setFocusPost(n.postId); return; }
     if (q.tab === "space") { setTab("space"); return; }
-    if (q.tab === "games") { setTab("games"); return; }
+    if (q.tab === "games") { setTab("games"); setFocusGame(q.game ?? null); return; }
     setTab("map");
     if (n.actor) setFocus(n.actor.id);
   }, [circles]);
@@ -487,7 +489,7 @@ export function Main({ me, circles, reload, onAddCircle, onSignOut, onDeleteAcco
             </View>
           ) : null}
         </View>
-        {tab === "games" ? <Animated.View key="games" entering={FadeIn.duration(180)} style={{ flex: 1 }}><GamesTab state={state} me={meMember} bell={inbox.bell()} /></Animated.View> : null}
+        {tab === "games" ? <Animated.View key="games" entering={FadeIn.duration(180)} style={{ flex: 1 }}><GamesTab state={state} me={meMember} bell={inbox.bell()} focusGame={focusGame} onFocused={() => setFocusGame(null)} /></Animated.View> : null}
         {tab === "space" ? <Animated.View key="space" entering={FadeIn.duration(180)} style={{ flex: 1 }}><Space onGames={() => setTab("games")} preset={preset} onPresetUsed={() => setPreset(null)} onCheckin={() => setSheet("checkin")} state={state} me={meMember} refreshKey={postKey} bell={inbox.bell()} focusPost={focusPost} onFocused={() => setFocusPost(null)} /></Animated.View> : null}
         {tab === "calendar" ? (
           <Animated.View key="calendar" entering={FadeIn.duration(180)} style={{ flex: 1 }}><CalendarTab
