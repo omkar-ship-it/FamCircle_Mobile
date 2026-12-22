@@ -9,7 +9,7 @@ import { Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Vie
 import Animated, { Easing, FadeIn, FadeInDown, FadeOut, LinearTransition, ZoomIn, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withSpring, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
-import { GameCard } from "./Game";
+import { GameTeaser } from "./Game";
 import { abs, ago, api, clock, dayLabel, first, staticMap, upload, useNow, usePoll, type CircleState, type Link, type Member, type Person, type Post } from "../lib/api";
 import { feel } from "../lib/feel";
 import { useKeyboard } from "../lib/keyboard";
@@ -686,7 +686,7 @@ function Thread({ p, me, onClose, onReact, onReply, onDelete }: { p: Post | null
 
 type Compose = { text: string; local?: string | null; n: number; start?: ComposeStart; unlock?: Date | null };
 
-export function Space({ state, me, refreshKey, bell, focusPost, onFocused, onCheckin, preset, onPresetUsed }: { state: CircleState; me: Person; refreshKey: number; bell?: React.ReactNode; focusPost?: string | null; onFocused?: () => void; onCheckin?: () => void; preset?: { unlock: Date; text: string; n: number } | null; onPresetUsed?: () => void }) {
+export function Space({ state, me, refreshKey, bell, focusPost, onFocused, onCheckin, preset, onPresetUsed, onGames }: { state: CircleState; me: Person; refreshKey: number; bell?: React.ReactNode; focusPost?: string | null; onFocused?: () => void; onCheckin?: () => void; preset?: { unlock: Date; text: string; n: number } | null; onPresetUsed?: () => void; onGames?: () => void }) {
   const say = useToast();
   const insets = useSafeAreaInsets();
   const kb = useKeyboard();
@@ -922,7 +922,7 @@ export function Space({ state, me, refreshKey, bell, focusPost, onFocused, onChe
               {i === 0 ? <View style={{ marginTop: 16, height: 160, borderRadius: 16, backgroundColor: C.sunk }} /> : null}
             </Card>
           ))}
-          <GameCard state={state} me={me} />
+          {onGames ? <GameTeaser state={state} onOpen={onGames} /> : null}
           {data && real === 0 ? (
             <View style={{ paddingHorizontal: 32, paddingTop: 40, paddingBottom: 8, alignItems: "center" }}>
               <T style={{ fontSize: 17, fontWeight: "600" }}>Your family&apos;s own feed</T>

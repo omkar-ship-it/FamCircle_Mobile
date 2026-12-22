@@ -4,7 +4,8 @@
  * components/Game.tsx on the website.
  */
 import { useState } from "react";
-import { View } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
 import Animated, { FadeInRight, FadeOutLeft } from "react-native-reanimated";
@@ -18,9 +19,66 @@ type Members = CircleState["members"];
 const LABEL: Record<GameQuestion["kind"], string> = { pick: "PICK ONE", who: "WHO'S IT GOING TO BE?", say: "IN YOUR OWN WORDS" };
 const card = { marginBottom: 12, borderRadius: 24, backgroundColor: "#fff", overflow: "hidden" as const };
 
+/** Today's Game for a circle, shared by the Games tab, the Space teaser and the tab badge. */
+export const useGame = (circleId: string) => usePoll<Game>(`/api/circles/${circleId}/game`, 60_000);
+/** Today's game is out and you haven't played. */
+export const gameWaiting = (g: Game | null) => Boolean(g?.drop && !g.drop.mine);
+
+const SOON = [["✍️", "Make your own quiz", "How well do they know you?"], ["🪔", "Festival packs", "Special games for festivals"], ["⚡", "Play live together", "Everyone at once, at dinner"], ["🧠", "Family trivia", "Your family's own story"]];
+
+/** The Games tab: Today's Game, and what's coming. */
+export function GamesTab({ state, me, bell }: { state: CircleState; me: Person; bell?: React.ReactNode }) {
+  const insets = useSafeAreaInsets();
+  return (
+    <View style={{ flex: 1 }}>
+      <View style={{ paddingTop: Math.max(insets.top, 14) + 4, paddingHorizontal: 20, paddingBottom: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: C.line, flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: C.bg }}>
+        <View style={{ flex: 1 }}>
+          <T style={{ fontSize: 28, fontWeight: "700", letterSpacing: -0.9 }}>Games</T>
+          <T numberOfLines={1} style={{ marginTop: 1, fontSize: 13, color: C.soft }}>{state.circle.emoji} {state.circle.name} · play together, every day</T>
+        </View>
+        {bell}
+      </View>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 32 }}>
+        <GameCard state={state} me={me} />
+        <T style={{ marginTop: 20, marginBottom: 10, paddingHorizontal: 6, fontSize: 12, fontWeight: "600", letterSpacing: 1, color: C.faint }}>COMING SOON</T>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
+          {SOON.map(([e, t, sub]) => (
+            <View key={t} style={{ width: "48.4%", borderRadius: 20, backgroundColor: "rgba(255,255,255,0.7)", borderWidth: 1, borderColor: C.line, padding: 14 }}>
+              <T style={{ fontSize: 24 }}>{e}</T>
+              <T style={{ marginTop: 6, fontSize: 14, fontWeight: "600" }}>{t}</T>
+              <T style={{ marginTop: 2, fontSize: 12.5, lineHeight: 16, color: C.faint }}>{sub}</T>
+            </View>
+          ))}
+        </View>
+      </ScrollView>
+    </View>
+  );
+}
+
+/** One line in Space that leads to the Games tab. */
+export function GameTeaser({ state, onOpen }: { state: CircleState; onOpen: () => void }) {
+  const { data: g } = useGame(state.circle.id);
+  const d = g?.drop;
+  if (!d) return null;
+  const line = !d.mine ? `3 questions waiting · ${d.played.length} of ${state.members.length} played` : d.revealed ? "Everyone played · see the answers" : `You're in · ${d.played.length} of ${state.members.length} played`;
+  return (
+    <Press onPress={onOpen} scale={0.98} style={{ marginBottom: 12, flexDirection: "row", alignItems: "center", gap: 12, borderRadius: 20, backgroundColor: "#fff", paddingHorizontal: 14, paddingVertical: 12 }}>
+      <LinearGradient colors={["#fde3cf", "#f8d0dc"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 40, height: 40, borderRadius: 14, alignItems: "center", justifyContent: "center" }}>
+        <T style={{ fontSize: 20 }}>{d.revealed && d.mine ? "🎉" : "🎲"}</T>
+      </LinearGradient>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <T style={{ fontSize: 15, fontWeight: "600" }}>Today&apos;s Game</T>
+        <T numberOfLines={1} style={{ fontSize: 13, color: C.soft }}>{line}</T>
+      </View>
+      <T style={{ fontSize: 14, fontWeight: "600", color: C.brand }}>{!d.mine ? "Play" : "Open"}</T>
+      <ChevronRight size={16} color={C.brand} />
+    </Press>
+  );
+}
+
 export function GameCard({ state, me }: { state: CircleState; me: Person }) {
   const path = `/api/circles/${state.circle.id}/game`;
-  const { data: g, setData, refresh } = usePoll<Game>(path, 60_000);
+  const { data: g, setData, refresh } = useGame(state.circle.id);
   const [playing, setPlaying] = useState(false);
   const [typeOpen, setTypeOpen] = useState(false);
   if (!g) return null;

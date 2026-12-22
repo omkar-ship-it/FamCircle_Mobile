@@ -1,7 +1,7 @@
 import * as Linking from "expo-linking";
 import * as Notifications from "expo-notifications";
 import { Image } from "expo-image";
-import { Bell, CalendarDays, Camera, Check, ChevronDown, HandHeart, LogOut, Map as MapIcon, MapPinOff, Navigation, Phone, Plus, Sparkles, Users } from "lucide-react-native";
+import { Bell, CalendarDays, Camera, Check, ChevronDown, Gamepad2, HandHeart, LogOut, Map as MapIcon, MapPinOff, Navigation, Phone, Plus, Sparkles, Users } from "lucide-react-native";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppState, Pressable, View } from "react-native";
 import Animated, { Easing, FadeIn, FadeOut, SlideInUp, SlideOutUp, ZoomIn, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from "react-native-reanimated";
@@ -20,9 +20,10 @@ import { BuzzOverlay, LoveSheet } from "./Delight";
 import { useInbox } from "./Inbox";
 import { MapTab } from "./MapTab";
 import { Space, pickPhoto } from "./Space";
+import { GamesTab, gameWaiting, useGame } from "./Game";
 import { Avatar, Button, Card, Chip, Field, Label, Press, Sheet, Spinner, T, useToast, Input } from "./ui";
 
-type Tab = "map" | "space" | "calendar" | "circle";
+type Tab = "map" | "space" | "games" | "calendar" | "circle";
 type Buzz = { person: Person; circleId: string | null; emoji: string; text: string | null };
 
 /* ------------------------------------------------------------------ check in */
@@ -355,6 +356,7 @@ export function Main({ me, circles, reload, onAddCircle, onSignOut, onDeleteAcco
     if (q.tab === "calendar") { setTab("calendar"); setFocusEvent(q.event ?? null); return; }
     if (n.postId && n.kind !== "sos" && n.kind !== "safe") { setTab("space"); setFocusPost(n.postId); return; }
     if (q.tab === "space") { setTab("space"); return; }
+    if (q.tab === "games") { setTab("games"); return; }
     setTab("map");
     if (n.actor) setFocus(n.actor.id);
   }, [circles]);
@@ -440,6 +442,8 @@ export function Main({ me, circles, reload, onAddCircle, onSignOut, onDeleteAcco
 
   const unreadElsewhere = circles.filter((c) => c.id !== current.id).reduce((n, c) => n + c.unread, 0);
   const unreadHere = tab === "space" ? 0 : current.unread;
+  const { data: game } = useGame(current.id);
+  const gameDot = tab !== "games" && gameWaiting(game) ? 1 : 0;
 
   const sos = async () => {
     setFiring(true);
@@ -483,7 +487,8 @@ export function Main({ me, circles, reload, onAddCircle, onSignOut, onDeleteAcco
             </View>
           ) : null}
         </View>
-        {tab === "space" ? <Animated.View key="space" entering={FadeIn.duration(180)} style={{ flex: 1 }}><Space preset={preset} onPresetUsed={() => setPreset(null)} onCheckin={() => setSheet("checkin")} state={state} me={meMember} refreshKey={postKey} bell={inbox.bell()} focusPost={focusPost} onFocused={() => setFocusPost(null)} /></Animated.View> : null}
+        {tab === "games" ? <Animated.View key="games" entering={FadeIn.duration(180)} style={{ flex: 1 }}><GamesTab state={state} me={meMember} bell={inbox.bell()} /></Animated.View> : null}
+        {tab === "space" ? <Animated.View key="space" entering={FadeIn.duration(180)} style={{ flex: 1 }}><Space onGames={() => setTab("games")} preset={preset} onPresetUsed={() => setPreset(null)} onCheckin={() => setSheet("checkin")} state={state} me={meMember} refreshKey={postKey} bell={inbox.bell()} focusPost={focusPost} onFocused={() => setFocusPost(null)} /></Animated.View> : null}
         {tab === "calendar" ? (
           <Animated.View key="calendar" entering={FadeIn.duration(180)} style={{ flex: 1 }}><CalendarTab
             state={state} me={meMember} plans={planData?.plans ?? null} refresh={refreshPlans} bell={inbox.bell()} focusEvent={focusEvent} onFocused={() => setFocusEvent(null)}
@@ -502,11 +507,11 @@ export function Main({ me, circles, reload, onAddCircle, onSignOut, onDeleteAcco
       </View>
 
       <View style={{ display: typing ? "none" : "flex", flexDirection: "row", borderTopWidth: 1, borderColor: C.line, backgroundColor: C.bg, paddingHorizontal: 8, paddingTop: 6, paddingBottom: Math.max(insets.bottom, 8) }}>
-        {([["map", "Map", MapIcon, 0], ["space", "Space", Sparkles, unreadHere], ["calendar", "Calendar", CalendarDays, 0], ["circle", "Circle", Users, 0]] as const).map(([t, label, Icon, n]) => {
+        {([["map", "Map", MapIcon, 0], ["space", "Space", Sparkles, unreadHere], ["games", "Games", Gamepad2, gameDot], ["calendar", "Calendar", CalendarDays, 0], ["circle", "Circle", Users, 0]] as const).map(([t, label, Icon, n]) => {
           const on = tab === t;
           return (
             <Pressable key={t} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={n ? `${label}, ${n} new` : label} onPress={() => { if (!on) feel.tap(); setTab(t); if (t === "space") reload(); if (t === "calendar") refreshPlans(); }} style={{ flex: 1, minHeight: 54, alignItems: "center", justifyContent: "center", gap: 2 }}>
-              <View style={{ height: 32, width: 64, alignItems: "center", justifyContent: "center" }}>
+              <View style={{ height: 32, width: 56, alignItems: "center", justifyContent: "center" }}>
                 {on ? <Animated.View entering={ZoomIn.springify().damping(16).stiffness(260)} style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, borderRadius: 16, backgroundColor: C.brandSoft }} /> : null}
                 <Icon size={21} strokeWidth={on ? 2.4 : 2} color={on ? C.brand : C.faint} />
                 {n > 0 ? <View style={{ position: "absolute", right: 8, top: 0, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: C.warm, paddingHorizontal: 4, alignItems: "center", justifyContent: "center" }}><T allowFontScaling={false} style={{ fontSize: 11, fontWeight: "700", color: "#fff" }}>{n}</T></View> : null}
