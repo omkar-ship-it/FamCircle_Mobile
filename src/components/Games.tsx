@@ -87,7 +87,7 @@ export function GamesTab({ state, me, bell, focusGame, onFocused }: { state: Cir
         ) : null}
       </ScrollView>
 
-      <QuizSheet open={flow?.t === "quiz"} onClose={() => setFlow(null)} onNext={(title, questions) => setFlow({ t: "start", start: { kind: "quiz", title, emoji: "✍️", questions, live: flow?.t === "quiz" && flow.live } })} />
+      <QuizSheet circleId={state.circle.id} open={flow?.t === "quiz"} onClose={() => setFlow(null)} onNext={(title, questions) => setFlow({ t: "start", start: { kind: "quiz", title, emoji: "✍️", questions, live: flow?.t === "quiz" && flow.live } })} />
       <TriviaSheet open={flow?.t === "trivia"} onClose={() => setFlow(null)} circleId={state.circle.id} hub={hub} onChanged={refresh} onNext={() => setFlow({ t: "start", start: { kind: "trivia", title: "Family trivia", emoji: "🧠", live: flow?.t === "trivia" && flow.live } })} />
       <Sheet open={flow?.t === "live"} onClose={() => setFlow(null)} title="Play live">
         <T style={{ paddingBottom: 12, fontSize: 14, lineHeight: 19, color: C.soft }}>Everyone plays at the same time on their own phone, 20 seconds a question, scores after each one. What shall we play?</T>
@@ -110,7 +110,7 @@ export function GamesTab({ state, me, bell, focusGame, onFocused }: { state: Cir
 }
 
 /** Write a quiz: up to 10 questions, 2–4 answers, tap the right one. */
-function QuizSheet({ open, onClose, onNext }: { open: boolean; onClose: () => void; onNext: (title: string, q: Draft[]) => void }) {
+function QuizSheet({ open, onClose, onNext, circleId }: { open: boolean; onClose: () => void; circleId: string; onNext: (title: string, q: Draft[]) => void }) {
   const say = useToast();
   const blank = (): Draft => ({ text: "", options: ["", ""], answer: null });
   const [title, setTitle] = useState("");
@@ -139,7 +139,7 @@ function QuizSheet({ open, onClose, onNext }: { open: boolean; onClose: () => vo
   };
   return (
     <Sheet open={open} onClose={() => { setBrowsing(false); onClose(); }} title={browsing ? "Add from library" : "Make a quiz"} tall footer={browsing ? <Button title={added.size ? `Done · ${added.size} in your quiz` : "Back to my quiz"} onPress={() => setBrowsing(false)} /> : undefined}>
-      {browsing ? <Library added={added} full={qs.length >= 10 && !qs.some((q) => !q.text.trim())} onAdd={addFromLibrary} /> : <>
+      {browsing ? <Library circleId={circleId} added={added} full={qs.length >= 10 && !qs.some((q) => !q.text.trim())} onAdd={addFromLibrary} /> : <>
       <Field value={title} onChangeText={setTitle} maxLength={60} placeholder="Name it, e.g. How well do you know me?" />
       <View style={{ marginTop: 12, gap: 12 }}>
         {qs.map((q, i) => (
@@ -177,24 +177,25 @@ function QuizSheet({ open, onClose, onNext }: { open: boolean; onClose: () => vo
 
 type LibItem = { text: string; options: string[] };
 type Topic = { id: string; title: string; emoji: string; items: LibItem[] };
-let topicsCache: Topic[] | null = null;
+const topicsCache = new Map<string, Topic[]>();
 
 /** The question library: pick a topic, tap questions to add them to your quiz. */
-function Library({ added, full, onAdd }: { added: Set<string>; full: boolean; onAdd: (item: LibItem) => void }) {
-  const [topics, setTopics] = useState<Topic[] | null>(topicsCache);
-  const [topic, setTopic] = useState(topicsCache?.[0]?.id ?? "about-me");
+function Library({ circleId, added, full, onAdd }: { circleId: string; added: Set<string>; full: boolean; onAdd: (item: LibItem) => void }) {
+  const [topics, setTopics] = useState<Topic[] | null>(() => topicsCache.get(circleId) ?? null);
+  const [topic, setTopic] = useState<string | null>(null);
   useEffect(() => {
-    if (topicsCache) return;
-    api<{ topics: Topic[] }>("/api/quiz-library").then((d) => { topicsCache = d.topics; setTopics(d.topics); }).catch(() => {});
-  }, []);
-  const items = topics?.find((t) => t.id === topic)?.items ?? [];
+    if (topicsCache.has(circleId)) return;
+    api<{ topics: Topic[] }>(`/api/quiz-library?circle=${circleId}`).then((d) => { topicsCache.set(circleId, d.topics); setTopics(d.topics); }).catch(() => {});
+  }, [circleId]);
+  const current = topic ?? topics?.[0]?.id;
+  const items = topics?.find((t) => t.id === current)?.items ?? [];
   return (
     <View>
       <T style={{ fontSize: 13.5, lineHeight: 18, color: C.soft }}>Tap questions to add them. You can change the answers, then mark the right one.</T>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 12, marginHorizontal: -20 }} contentContainerStyle={{ paddingHorizontal: 20, gap: 8 }}>
         {(topics ?? []).map((t) => (
-          <Press key={t.id} onPress={() => setTopic(t.id)} style={{ borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7, backgroundColor: topic === t.id ? C.brand : "#fff", borderWidth: topic === t.id ? 0 : 1, borderColor: C.line }}>
-            <T style={{ fontSize: 13.5, fontWeight: "500", color: topic === t.id ? "#fff" : C.ink }}>{t.emoji} {t.title}</T>
+          <Press key={t.id} onPress={() => setTopic(t.id)} style={{ borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7, backgroundColor: current === t.id ? C.brand : "#fff", borderWidth: current === t.id ? 0 : 1, borderColor: C.line }}>
+            <T style={{ fontSize: 13.5, fontWeight: "500", color: current === t.id ? "#fff" : C.ink }}>{t.emoji} {t.title}</T>
           </Press>
         ))}
       </ScrollView>
