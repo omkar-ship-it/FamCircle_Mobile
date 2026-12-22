@@ -8,7 +8,7 @@ import { ScrollView, StyleSheet, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
 import Animated, { cancelAnimation, Easing, FadeIn, FlipInYRight, LinearTransition, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withTiming, ZoomIn } from "react-native-reanimated";
-import { BookOpen, Check, Plus, Trash2, X } from "lucide-react-native";
+import { BookOpen, Check, ChevronRight, Plus, Trash2, X } from "lucide-react-native";
 import { api, first, usePoll, type CircleState, type Person } from "../lib/api";
 import { secretRange, type GameRow, type GamesHub, type Played } from "../lib/gameKinds";
 import { LinearGradient } from "expo-linear-gradient";
@@ -50,12 +50,41 @@ export function GamesTab({ state, me, bell, focusGame, onFocused }: { state: Cir
   const pack = hub?.packs[0];
   const triviaReady = (hub?.trivia.calendar ?? 0) + (hub?.trivia.facts ?? 0);
   const tiles = [
-    { e: "✍️", t: "Make a quiz", sub: "How well do they know you?", go: () => setFlow({ t: "quiz", live: false }) },
-    { e: pack?.emoji ?? "🎆", t: pack?.title ?? "Festival pack", sub: pack?.blurb ?? "", go: () => pack && setFlow({ t: "start", start: { kind: "pack", pack: pack.id, title: pack.title, emoji: pack.emoji, live: false } }) },
-    { e: "🧠", t: "Family trivia", sub: triviaReady ? `${triviaReady} questions about your family` : "Questions about your family", go: () => setFlow({ t: "trivia", live: false }) },
-    { e: "⚡", t: "Play live", sub: "Everyone at once, right now", go: () => setFlow({ t: "live" }) },
+    { e: "✍️", t: "Make a quiz", sub: "Your own questions", go: () => setFlow({ t: "quiz", live: false }) },
+    { e: pack?.emoji ?? "🎆", t: pack?.title ?? "Festival pack", sub: pack ? `${pack.count} questions` : "", go: () => pack && setFlow({ t: "start", start: { kind: "pack", pack: pack.id, title: pack.title, emoji: pack.emoji, live: false } }) },
+    { e: "🧠", t: "Family trivia", sub: triviaReady ? `${triviaReady} questions` : "About your family", go: () => setFlow({ t: "trivia", live: false }) },
   ];
   const secret100 = (live: boolean) => setFlow({ t: "start", start: { kind: "secret", title: "Secret100", emoji: "❓", live } });
+  // Games waiting on me go to the top; everything else sits under Recent.
+  const MINE: GameRow["status"][] = ["your-turn", "lobby", "live"];
+  const yourMove = hub?.games.filter((g) => MINE.includes(g.status)) ?? [];
+  const recent = hub?.games.filter((g) => !MINE.includes(g.status)) ?? [];
+  const list = (rows: GameRow[]) => (
+    <View style={{ borderRadius: 22, backgroundColor: "#fff", overflow: "hidden" }}>
+      {rows.map((g, i) => (
+        <View key={g.id} style={{ flexDirection: "row", alignItems: "center", borderTopWidth: i ? 1 : 0, borderColor: C.line }}>
+          <Press scale={0.99} onPress={() => setOpen(g.id)} style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 12, paddingLeft: 16, paddingRight: g.status === "results" ? 6 : 16, paddingVertical: 12 }}>
+            {g.kind === "secret" ? <SecretMark size={40} /> : <View style={{ width: 40, height: 40, borderRadius: 13, backgroundColor: C.sunk, alignItems: "center", justifyContent: "center" }}><T style={{ fontSize: 20 }}>{g.emoji}</T></View>}
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <T numberOfLines={1} style={{ fontSize: 15, fontWeight: "600" }}>{g.title}</T>
+              <T numberOfLines={1} style={{ fontSize: 12.5, color: C.soft }}>{g.kind === "secret" ? `${g.createdBy === me.id ? "You challenged" : `${first(state.members.find((m) => m.id === g.createdBy)?.name)} challenged you`}${g.live ? " · live" : ""}` : `${g.createdBy === me.id ? "You started it" : `From ${first(state.members.find((m) => m.id === g.createdBy)?.name)}`} · ${g.live ? "live" : `${g.finished} of ${g.players} played`}`}</T>
+            </View>
+            {confirm !== g.id ? (MINE.includes(g.status)
+              ? <View style={{ borderRadius: 999, backgroundColor: g.status === "your-turn" ? C.brand : "#e0577a", paddingHorizontal: 12, paddingVertical: 6 }}><T style={{ fontSize: 12.5, fontWeight: "600", color: "#fff" }}>{g.status === "your-turn" ? "Play" : "Join"}</T></View>
+              : <T style={{ fontSize: 12.5, fontWeight: "600", color: STATUS[g.status].tone }}>{STATUS[g.status].label}</T>) : null}
+          </Press>
+          {g.status === "results" ? (confirm === g.id ? (
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingRight: 12 }}>
+              <Press onPress={() => setConfirm(null)} style={{ paddingHorizontal: 10, paddingVertical: 6 }}><T style={{ fontSize: 12.5, fontWeight: "600", color: C.soft }}>Keep</T></Press>
+              <Press onPress={() => remove(g)} style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: "#fdecea" }}><T style={{ fontSize: 12.5, fontWeight: "600", color: "#c0392b" }}>{g.createdBy === me.id ? "Delete" : "Remove"}</T></Press>
+            </View>
+          ) : (
+            <Press accessibilityLabel="Remove game" onPress={() => setConfirm(g.id)} hitSlop={8} style={{ paddingLeft: 4, paddingRight: 16, paddingVertical: 12 }}><Trash2 size={16} color={C.faint} /></Press>
+          )) : null}
+        </View>
+      ))}
+    </View>
+  );
   return (
     <View style={{ flex: 1 }}>
       <View style={{ paddingTop: Math.max(insets.top, 14) + 4, paddingHorizontal: 20, paddingBottom: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: C.line, flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: C.bg }}>
@@ -67,50 +96,39 @@ export function GamesTab({ state, me, bell, focusGame, onFocused }: { state: Cir
       </View>
       <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 32 }}>
         <GameCard state={state} me={me} />
-        <Label style={{ marginTop: 20, marginBottom: 10, paddingHorizontal: 6 }}>GAMES</Label>
-        <View style={{ flexDirection: "row", gap: 10 }}>
-          <SecretTile onPress={() => secret100(false)} />
-          <View style={{ width: "48.4%", aspectRatio: 1, borderRadius: 26, borderWidth: 2, borderStyle: "dashed", borderColor: "rgba(22,32,27,.12)", alignItems: "center", justifyContent: "center", padding: 16 }}>
-            <T style={{ fontSize: 30, opacity: 0.6 }}>🎮</T>
-            <T style={{ marginTop: 4, fontSize: 13, fontWeight: "600", color: C.soft }}>More games</T>
-            <T style={{ fontSize: 12, color: C.faint }}>coming soon</T>
-          </View>
-        </View>
+        {yourMove.length > 0 ? (
+          <>
+            <View style={{ marginTop: 20, marginBottom: 10, paddingHorizontal: 6, flexDirection: "row", alignItems: "center", gap: 6 }}>
+              <Label>YOUR MOVE</Label>
+              <View style={{ minWidth: 18, height: 18, borderRadius: 9, backgroundColor: C.brand, alignItems: "center", justifyContent: "center", paddingHorizontal: 5 }}><T style={[{ fontSize: 11, fontWeight: "700", color: "#fff" }, num]}>{yourMove.length}</T></View>
+            </View>
+            {list(yourMove)}
+          </>
+        ) : null}
+        <Label style={{ marginTop: 22, marginBottom: 10, paddingHorizontal: 6 }}>GAMES</Label>
+        <SecretTile onPress={() => secret100(false)} />
         <Label style={{ marginTop: 22, marginBottom: 10, paddingHorizontal: 6 }}>QUIZZES</Label>
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
+        <View style={{ flexDirection: "row", gap: 10 }}>
           {tiles.map((x) => (
-            <Press key={x.t} onPress={x.go} style={{ width: "48.4%", borderRadius: 20, backgroundColor: "#fff", padding: 14 }}>
-              <T style={{ fontSize: 26 }}>{x.e}</T>
-              <T style={{ marginTop: 6, fontSize: 14.5, fontWeight: "600" }}>{x.t}</T>
-              <T style={{ marginTop: 2, fontSize: 12.5, lineHeight: 16, color: C.soft }}>{x.sub}</T>
+            <Press key={x.t} onPress={x.go} style={{ flex: 1, minWidth: 0, borderRadius: 20, backgroundColor: "#fff", padding: 12 }}>
+              <T style={{ fontSize: 24 }}>{x.e}</T>
+              <T numberOfLines={2} style={{ marginTop: 6, fontSize: 14, lineHeight: 18, fontWeight: "600" }}>{x.t}</T>
+              <T numberOfLines={2} style={{ marginTop: 2, fontSize: 12, lineHeight: 15, color: C.soft }}>{x.sub}</T>
             </Press>
           ))}
         </View>
-        {hub && hub.games.length > 0 ? (
+        <Press onPress={() => setFlow({ t: "live" })} style={{ marginTop: 10, flexDirection: "row", alignItems: "center", gap: 12, borderRadius: 20, backgroundColor: "#fff", paddingHorizontal: 14, paddingVertical: 12 }}>
+          <View style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: "#fde8ee", alignItems: "center", justifyContent: "center" }}><T style={{ fontSize: 20 }}>⚡</T></View>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <T style={{ fontSize: 14.5, fontWeight: "600" }}>Play live</T>
+            <T numberOfLines={1} style={{ fontSize: 12.5, color: C.soft }}>Any quiz, everyone at once, right now</T>
+          </View>
+          <ChevronRight size={18} color={C.faint} />
+        </Press>
+        {recent.length > 0 ? (
           <>
-            <Label style={{ marginTop: 22, marginBottom: 10, paddingHorizontal: 6 }}>YOUR GAMES</Label>
-            <View style={{ borderRadius: 22, backgroundColor: "#fff", overflow: "hidden" }}>
-              {hub.games.map((g, i) => (
-                <View key={g.id} style={{ flexDirection: "row", alignItems: "center", borderTopWidth: i ? 1 : 0, borderColor: C.line }}>
-                  <Press scale={0.99} onPress={() => setOpen(g.id)} style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 12, paddingLeft: 16, paddingRight: g.status === "results" ? 6 : 16, paddingVertical: 12 }}>
-                    {g.kind === "secret" ? <SecretMark size={40} /> : <View style={{ width: 40, height: 40, borderRadius: 13, backgroundColor: C.sunk, alignItems: "center", justifyContent: "center" }}><T style={{ fontSize: 20 }}>{g.emoji}</T></View>}
-                    <View style={{ flex: 1, minWidth: 0 }}>
-                      <T numberOfLines={1} style={{ fontSize: 15, fontWeight: "600" }}>{g.title}</T>
-                      <T numberOfLines={1} style={{ fontSize: 12.5, color: C.soft }}>{g.kind === "secret" ? `${g.createdBy === me.id ? "You challenged" : `${first(state.members.find((m) => m.id === g.createdBy)?.name)} challenged you`}${g.live ? " · live" : ""}` : `${g.createdBy === me.id ? "You started it" : `From ${first(state.members.find((m) => m.id === g.createdBy)?.name)}`} · ${g.live ? "live" : `${g.finished} of ${g.players} played`}`}</T>
-                    </View>
-                    {confirm !== g.id ? <T style={{ fontSize: 12.5, fontWeight: "600", color: STATUS[g.status].tone }}>{STATUS[g.status].label}</T> : null}
-                  </Press>
-                  {g.status === "results" ? (confirm === g.id ? (
-                    <View style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingRight: 12 }}>
-                      <Press onPress={() => setConfirm(null)} style={{ paddingHorizontal: 10, paddingVertical: 6 }}><T style={{ fontSize: 12.5, fontWeight: "600", color: C.soft }}>Keep</T></Press>
-                      <Press onPress={() => remove(g)} style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: "#fdecea" }}><T style={{ fontSize: 12.5, fontWeight: "600", color: "#c0392b" }}>{g.createdBy === me.id ? "Delete" : "Remove"}</T></Press>
-                    </View>
-                  ) : (
-                    <Press accessibilityLabel="Remove game" onPress={() => setConfirm(g.id)} hitSlop={8} style={{ paddingLeft: 4, paddingRight: 16, paddingVertical: 12 }}><Trash2 size={16} color={C.faint} /></Press>
-                  )) : null}
-                </View>
-              ))}
-            </View>
+            <Label style={{ marginTop: 22, marginBottom: 10, paddingHorizontal: 6 }}>RECENT</Label>
+            {list(recent)}
           </>
         ) : null}
       </ScrollView>
@@ -463,23 +481,23 @@ function SecretMark({ size = 40 }: { size?: number }) {
   );
 }
 
-/** The square Secret100 tile in Games. */
+/** The Secret100 banner in Games: full width while it's the only game (2-up squares once more arrive). */
 function SecretTile({ onPress }: { onPress: () => void }) {
   const bob = useSharedValue(0);
   useEffect(() => { bob.value = withRepeat(withTiming(1, { duration: 1400, easing: Easing.inOut(Easing.quad) }), -1, true); }, [bob]);
   const a = useAnimatedStyle(() => ({ transform: [{ translateY: -5 * bob.value }, { rotate: "10deg" }] }));
   const b = useAnimatedStyle(() => ({ transform: [{ translateY: 4 * bob.value }, { rotate: "-8deg" }] }));
   return (
-    <Press onPress={onPress} haptic scale={0.96} style={{ width: "48.4%", aspectRatio: 1 }}>
-      <LinearGradient colors={ARENA} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flex: 1, borderRadius: 26, padding: 16, overflow: "hidden" }}>
-        <T style={{ position: "absolute", right: -14, top: -40, fontSize: 150, lineHeight: 170, fontWeight: "900", color: "rgba(255,255,255,.08)" }}>?</T>
-        <Animated.View style={[{ position: "absolute", right: "14%", top: "38%", borderRadius: 9, backgroundColor: "rgba(255,255,255,.15)", paddingHorizontal: 8, paddingVertical: 2 }, a]}><T style={{ color: "#fff", fontSize: 13, fontWeight: "700" }}>37</T></Animated.View>
-        <Animated.View style={[{ position: "absolute", right: "36%", top: "17%", borderRadius: 9, backgroundColor: "rgba(255,255,255,.10)", paddingHorizontal: 8, paddingVertical: 2 }, b]}><T style={{ color: "rgba(255,255,255,.8)", fontSize: 12, fontWeight: "700" }}>82</T></Animated.View>
-        <SecretMark size={46} />
-        <View style={{ position: "absolute", left: 16, right: 16, bottom: 16 }}>
+    <Press onPress={onPress} haptic scale={0.97}>
+      <LinearGradient colors={ARENA} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ minHeight: 108, borderRadius: 24, padding: 16, overflow: "hidden", flexDirection: "row", alignItems: "center", gap: 14 }}>
+        <T style={{ position: "absolute", right: -8, top: -46, fontSize: 150, lineHeight: 170, fontWeight: "900", color: "rgba(255,255,255,.08)" }}>?</T>
+        <Animated.View style={[{ position: "absolute", right: "9%", top: "18%", borderRadius: 9, backgroundColor: "rgba(255,255,255,.15)", paddingHorizontal: 8, paddingVertical: 2 }, a]}><T style={{ color: "#fff", fontSize: 13, fontWeight: "700" }}>37</T></Animated.View>
+        <Animated.View style={[{ position: "absolute", right: "23%", bottom: "16%", borderRadius: 9, backgroundColor: "rgba(255,255,255,.10)", paddingHorizontal: 8, paddingVertical: 2 }, b]}><T style={{ color: "rgba(255,255,255,.8)", fontSize: 12, fontWeight: "700" }}>82</T></Animated.View>
+        <SecretMark size={52} />
+        <View style={{ flex: 1, minWidth: 0 }}>
           <T style={{ color: "#fff", fontSize: 19, fontWeight: "800", letterSpacing: -0.4 }}>Secret100</T>
           <T style={{ color: "rgba(255,255,255,.75)", fontSize: 12.5, lineHeight: 16 }}>Crack their number first</T>
-          <View style={{ marginTop: 8, alignSelf: "flex-start", borderRadius: 999, backgroundColor: GOLD, paddingHorizontal: 8, paddingVertical: 2 }}><T style={{ color: "#2a1f4d", fontSize: 11, fontWeight: "800" }}>1 vs 1</T></View>
+          <View style={{ marginTop: 7, alignSelf: "flex-start", borderRadius: 999, backgroundColor: GOLD, paddingHorizontal: 8, paddingVertical: 2 }}><T style={{ color: "#2a1f4d", fontSize: 11, fontWeight: "800" }}>1 vs 1</T></View>
         </View>
       </LinearGradient>
     </Press>

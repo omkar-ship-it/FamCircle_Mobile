@@ -82,12 +82,13 @@ export function GameCard({ state, me }: { state: CircleState; me: Person }) {
             <Faces members={members} played={d.played} />
           </>
         ) : (
-          <>
-            <T style={{ marginTop: 8, fontSize: 14, fontWeight: "500", color: C.brand }}>🎉 Everyone played!</T>
-            <T style={{ marginTop: 2, fontSize: 13.5, lineHeight: 18, color: C.soft }}>See who picked what and who got the most votes.</T>
-            <Faces members={members} played={d.played} />
-            <Button title="See answers" onPress={() => setResults(true)} style={{ marginTop: 12 }} />
-          </>
+          <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 10 }}>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <T style={{ marginTop: 8, fontSize: 14, fontWeight: "500", color: C.brand }}>🎉 Everyone played!</T>
+              <Faces members={members} played={d.played} />
+            </View>
+            <Button title="See answers" onPress={() => setResults(true)} style={{ minHeight: 40, paddingHorizontal: 16 }} textStyle={{ fontSize: 14 }} />
+          </View>
         )}
       </View>
       <Sheet open={results} onClose={() => setResults(false)} title="Today's answers">
