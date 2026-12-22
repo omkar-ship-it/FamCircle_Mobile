@@ -33,6 +33,13 @@ export function GamesTab({ state, me, bell, focusGame, onFocused }: { state: Cir
   const { data: hub, refresh } = usePoll<GamesHub>(`/api/circles/${state.circle.id}/games`, 20_000);
   const [flow, setFlow] = useState<Flow>(null);
   const [open, setOpen] = useState<string | null>(null);
+  const [confirm, setConfirm] = useState<string | null>(null);
+  const say = useToast();
+  const remove = async (g: GameRow) => {
+    setConfirm(null);
+    try { await api(`/api/games/${g.id}`, { method: "DELETE" }); Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {}); say(g.createdBy === me.id ? "Game deleted for everyone" : "Removed from your games"); } catch (e) { say((e as Error).message); }
+    refresh();
+  };
   useEffect(() => {
     if (!focusGame) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -73,14 +80,24 @@ export function GamesTab({ state, me, bell, focusGame, onFocused }: { state: Cir
             <Label style={{ marginTop: 22, marginBottom: 10, paddingHorizontal: 6 }}>YOUR GAMES</Label>
             <View style={{ borderRadius: 22, backgroundColor: "#fff", overflow: "hidden" }}>
               {hub.games.map((g, i) => (
-                <Press key={g.id} scale={0.99} onPress={() => setOpen(g.id)} style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 12, borderTopWidth: i ? 1 : 0, borderColor: C.line }}>
-                  <View style={{ width: 40, height: 40, borderRadius: 13, backgroundColor: C.sunk, alignItems: "center", justifyContent: "center" }}><T style={{ fontSize: 20 }}>{g.emoji}</T></View>
-                  <View style={{ flex: 1, minWidth: 0 }}>
-                    <T numberOfLines={1} style={{ fontSize: 15, fontWeight: "600" }}>{g.title}</T>
-                    <T style={{ fontSize: 12.5, color: C.soft }}>{g.createdBy === me.id ? "You started it" : `From ${first(state.members.find((m) => m.id === g.createdBy)?.name)}`} · {g.live ? "live" : `${g.finished} of ${g.players} played`}</T>
-                  </View>
-                  <T style={{ fontSize: 12.5, fontWeight: "600", color: STATUS[g.status].tone }}>{STATUS[g.status].label}</T>
-                </Press>
+                <View key={g.id} style={{ flexDirection: "row", alignItems: "center", borderTopWidth: i ? 1 : 0, borderColor: C.line }}>
+                  <Press scale={0.99} onPress={() => setOpen(g.id)} style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 12, paddingLeft: 16, paddingRight: g.status === "results" ? 6 : 16, paddingVertical: 12 }}>
+                    <View style={{ width: 40, height: 40, borderRadius: 13, backgroundColor: C.sunk, alignItems: "center", justifyContent: "center" }}><T style={{ fontSize: 20 }}>{g.emoji}</T></View>
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <T numberOfLines={1} style={{ fontSize: 15, fontWeight: "600" }}>{g.title}</T>
+                      <T numberOfLines={1} style={{ fontSize: 12.5, color: C.soft }}>{g.createdBy === me.id ? "You started it" : `From ${first(state.members.find((m) => m.id === g.createdBy)?.name)}`} · {g.live ? "live" : `${g.finished} of ${g.players} played`}</T>
+                    </View>
+                    {confirm !== g.id ? <T style={{ fontSize: 12.5, fontWeight: "600", color: STATUS[g.status].tone }}>{STATUS[g.status].label}</T> : null}
+                  </Press>
+                  {g.status === "results" ? (confirm === g.id ? (
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingRight: 12 }}>
+                      <Press onPress={() => setConfirm(null)} style={{ paddingHorizontal: 10, paddingVertical: 6 }}><T style={{ fontSize: 12.5, fontWeight: "600", color: C.soft }}>Keep</T></Press>
+                      <Press onPress={() => remove(g)} style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: "#fdecea" }}><T style={{ fontSize: 12.5, fontWeight: "600", color: "#c0392b" }}>{g.createdBy === me.id ? "Delete" : "Remove"}</T></Press>
+                    </View>
+                  ) : (
+                    <Press accessibilityLabel="Remove game" onPress={() => setConfirm(g.id)} hitSlop={8} style={{ paddingLeft: 4, paddingRight: 16, paddingVertical: 12 }}><Trash2 size={16} color={C.faint} /></Press>
+                  )) : null}
+                </View>
               ))}
             </View>
           </>
@@ -355,7 +372,14 @@ function GameSheet({ id, me, onClose }: { id: string | null; me: Person; onClose
   const name = (uid: string) => (uid === me.id ? "You" : first(g?.people.find((p) => p.id === uid)?.name ?? "Someone"));
   const host = g?.createdBy === me.id;
   const player = g ? g.players.includes(me.id) : false;
-  const remove = async () => { if (!g) return; await api(`/api/games/${g.id}`, { method: "DELETE" }).catch(() => {}); say("Game removed"); onClose(); };
+  const [sure, setSure] = useState(false);
+  const canRemove = Boolean(g && (host || g.phase === "done"));
+  const close = () => { setSure(false); onClose(); };
+  const remove = async () => {
+    if (!g) return;
+    if (!sure) { setSure(true); return; }
+    try { await api(`/api/games/${g.id}`, { method: "DELETE" }); say(host ? "Game deleted for everyone" : "Removed from your games"); close(); } catch (e) { say((e as Error).message); setSure(false); }
+  };
   const sendAll = async (answers: string[]) => {
     if (!g) return;
     setBusy(true);
@@ -370,7 +394,7 @@ function GameSheet({ id, me, onClose }: { id: string | null; me: Person; onClose
   };
   const next = async () => { if (!g) return; setBusy(true); await api<Played>(`/api/games/${g.id}/next`, { body: {} }).then(take).catch((e) => say((e as Error).message)); setBusy(false); };
   return (
-    <Sheet open={Boolean(id)} onClose={onClose} title={g ? `${g.emoji} ${g.title}` : "Game"} tall>
+    <Sheet open={Boolean(id)} onClose={close} title={g ? `${g.emoji} ${g.title}` : "Game"} tall>
       {!g ? <View style={{ height: 160 }} /> : g.live ? (
         <LiveRoom g={g} me={me} host={host} player={player} busy={busy} offset={offset} name={name} onAnswer={sendOne} onNext={next} />
       ) : g.phase === "done" ? (
@@ -380,7 +404,12 @@ function GameSheet({ id, me, onClose }: { id: string | null; me: Person; onClose
       ) : (
         <Waiting g={g} name={name} host={host} />
       )}
-      {g && host ? <Press onPress={remove} style={{ marginTop: 24, marginBottom: 8, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 }}><Trash2 size={14} color={C.faint} /><T style={{ fontSize: 13, fontWeight: "500", color: C.faint }}>Remove this game</T></Press> : null}
+      {g && canRemove ? (
+        <Press onPress={remove} style={{ marginTop: 24, marginBottom: 8, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 }}>
+          <Trash2 size={14} color={sure ? "#c0392b" : C.faint} />
+          <T style={{ fontSize: 13, fontWeight: "500", color: sure ? "#c0392b" : C.faint }}>{sure ? (host ? "Tap again to delete it for everyone" : "Tap again to remove it") : host ? "Delete this game" : "Remove from my games"}</T>
+        </Press>
+      ) : null}
     </Sheet>
   );
 }
