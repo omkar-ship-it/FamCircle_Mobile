@@ -8,7 +8,7 @@ import { ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
 import Animated, { FadeIn, LinearTransition } from "react-native-reanimated";
-import { Check, Plus, Trash2, X } from "lucide-react-native";
+import { BookOpen, Check, Plus, Trash2, X } from "lucide-react-native";
 import { api, first, usePoll, type CircleState, type Person } from "../lib/api";
 import type { GameRow, GamesHub, Played } from "../lib/gameKinds";
 import { C, num } from "../lib/theme";
@@ -115,7 +115,18 @@ function QuizSheet({ open, onClose, onNext }: { open: boolean; onClose: () => vo
   const blank = (): Draft => ({ text: "", options: ["", ""], answer: null });
   const [title, setTitle] = useState("");
   const [qs, setQs] = useState<Draft[]>([blank()]);
+  const [browsing, setBrowsing] = useState(false);
   const set = (i: number, d: Partial<Draft>) => setQs((x) => x.map((q, k) => (k === i ? { ...q, ...d } : q)));
+  /** From the library: fills an empty question first, else adds one (up to 10). */
+  const addFromLibrary = (item: LibItem) => {
+    const d: Draft = { text: item.text, options: [...item.options], answer: null };
+    setQs((x) => {
+      const empty = x.findIndex((q) => !q.text.trim() && q.options.every((o) => !o.trim()));
+      if (empty >= 0) return x.map((q, k) => (k === empty ? d : q));
+      return x.length >= 10 ? x : [...x, d];
+    });
+  };
+  const added = new Set(qs.map((q) => q.text.trim()).filter(Boolean));
   const next = () => {
     const ready = qs.filter((q) => q.text.trim() || q.options.some((o) => o.trim()));
     for (const [i, q] of ready.entries()) {
@@ -127,7 +138,8 @@ function QuizSheet({ open, onClose, onNext }: { open: boolean; onClose: () => vo
     onNext(title.trim(), ready.map((q) => { const opts = q.options.map((o) => o.trim()); const kept = opts.filter(Boolean); return { text: q.text.trim(), options: kept, answer: kept.indexOf(opts[q.answer!]) }; }));
   };
   return (
-    <Sheet open={open} onClose={onClose} title="Make a quiz" tall>
+    <Sheet open={open} onClose={() => { setBrowsing(false); onClose(); }} title={browsing ? "Add from library" : "Make a quiz"} tall footer={browsing ? <Button title={added.size ? `Done · ${added.size} in your quiz` : "Back to my quiz"} onPress={() => setBrowsing(false)} /> : undefined}>
+      {browsing ? <Library added={added} full={qs.length >= 10 && !qs.some((q) => !q.text.trim())} onAdd={addFromLibrary} /> : <>
       <Field value={title} onChangeText={setTitle} maxLength={60} placeholder="Name it, e.g. How well do you know me?" />
       <View style={{ marginTop: 12, gap: 12 }}>
         {qs.map((q, i) => (
@@ -153,9 +165,56 @@ function QuizSheet({ open, onClose, onNext }: { open: boolean; onClose: () => vo
           </View>
         ))}
       </View>
-      {qs.length < 10 ? <Press onPress={() => setQs((x) => [...x, blank()])} style={{ marginTop: 12, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, borderRadius: 16, paddingVertical: 12, borderWidth: 1, borderStyle: "dashed", borderColor: C.line }}><Plus size={16} color={C.brand} /><T style={{ fontSize: 14.5, fontWeight: "600", color: C.brand }}>Add a question</T></Press> : null}
+      <View style={{ marginTop: 12, flexDirection: "row", gap: 8 }}>
+        <Press onPress={() => setBrowsing(true)} style={{ flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, borderRadius: 16, paddingVertical: 12, backgroundColor: C.brandSoft }}><BookOpen size={16} color={C.brandInk} /><T style={{ fontSize: 14.5, fontWeight: "600", color: C.brandInk }}>Add from library</T></Press>
+        <Press disabled={qs.length >= 10} onPress={() => setQs((x) => [...x, blank()])} style={{ flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, borderRadius: 16, paddingVertical: 12, borderWidth: 1, borderColor: C.line, opacity: qs.length >= 10 ? 0.4 : 1 }}><Plus size={16} color={C.brand} /><T style={{ fontSize: 14.5, fontWeight: "600", color: C.brand }}>Write my own</T></Press>
+      </View>
       <Button title="Next: choose who plays" onPress={next} style={{ marginTop: 12, marginBottom: 8 }} />
+      </>}
     </Sheet>
+  );
+}
+
+type LibItem = { text: string; options: string[] };
+type Topic = { id: string; title: string; emoji: string; items: LibItem[] };
+let topicsCache: Topic[] | null = null;
+
+/** The question library: pick a topic, tap questions to add them to your quiz. */
+function Library({ added, full, onAdd }: { added: Set<string>; full: boolean; onAdd: (item: LibItem) => void }) {
+  const [topics, setTopics] = useState<Topic[] | null>(topicsCache);
+  const [topic, setTopic] = useState(topicsCache?.[0]?.id ?? "about-me");
+  useEffect(() => {
+    if (topicsCache) return;
+    api<{ topics: Topic[] }>("/api/quiz-library").then((d) => { topicsCache = d.topics; setTopics(d.topics); }).catch(() => {});
+  }, []);
+  const items = topics?.find((t) => t.id === topic)?.items ?? [];
+  return (
+    <View>
+      <T style={{ fontSize: 13.5, lineHeight: 18, color: C.soft }}>Tap questions to add them. You can change the answers, then mark the right one.</T>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 12, marginHorizontal: -20 }} contentContainerStyle={{ paddingHorizontal: 20, gap: 8 }}>
+        {(topics ?? []).map((t) => (
+          <Press key={t.id} onPress={() => setTopic(t.id)} style={{ borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7, backgroundColor: topic === t.id ? C.brand : "#fff", borderWidth: topic === t.id ? 0 : 1, borderColor: C.line }}>
+            <T style={{ fontSize: 13.5, fontWeight: "500", color: topic === t.id ? "#fff" : C.ink }}>{t.emoji} {t.title}</T>
+          </Press>
+        ))}
+      </ScrollView>
+      {!topics ? <View style={{ marginTop: 16, height: 160, borderRadius: 18, backgroundColor: "rgba(255,255,255,0.7)" }} /> : (
+        <View style={{ marginTop: 12, gap: 8 }}>
+          {items.map((it) => {
+            const on = added.has(it.text);
+            return (
+              <Press key={it.text} disabled={on || full} scale={0.99} onPress={() => { Haptics.selectionAsync().catch(() => {}); onAdd(it); }} style={{ flexDirection: "row", alignItems: "flex-start", gap: 12, borderRadius: 16, backgroundColor: "#fff", borderWidth: 1, borderColor: C.line, paddingHorizontal: 14, paddingVertical: 12, opacity: !on && full ? 0.5 : 1 }}>
+                <View style={{ flex: 1 }}>
+                  <T style={{ fontSize: 14.5, fontWeight: "500", lineHeight: 20 }}>{it.text}</T>
+                  <T style={{ marginTop: 2, fontSize: 12.5, lineHeight: 17, color: C.faint }}>{it.options.join(" · ")}</T>
+                </View>
+                <View style={{ marginTop: 2, width: 24, height: 24, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: on ? "#2e9e6e" : C.brandSoft }}>{on ? <Check size={14} color="#fff" strokeWidth={3} /> : <Plus size={14} color={C.brandInk} strokeWidth={2.6} />}</View>
+              </Press>
+            );
+          })}
+        </View>
+      )}
+    </View>
   );
 }
 
