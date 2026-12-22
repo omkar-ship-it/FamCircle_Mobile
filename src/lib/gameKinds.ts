@@ -48,8 +48,22 @@ export function joinNames(names: string[]) {
 }
 
 /** A game someone started (quiz, pack, trivia), as one person sees it. */
+/** Secret100, as one player sees it: their own number, every guess with its hint, the winner. */
+export type SecretView = {
+  locked: string[]; mySecret: number | null; turn: string | null;
+  guesses: { by: string; n: number; hint: "higher" | "lower" | "right" }[];
+  winner: string | null; secrets: { userId: string; n: number }[] | null;
+};
+
+/** From my own guesses' hints: the range the other number must be in. */
+export function secretRange(meId: string, guesses: SecretView["guesses"]) {
+  let lo = 1, hi = 100;
+  for (const g of guesses) if (g.by === meId) { if (g.hint === "higher") lo = Math.max(lo, g.n + 1); else if (g.hint === "lower") hi = Math.min(hi, g.n - 1); }
+  return { lo, hi };
+}
+
 export type Played = {
-  id: string; kind: "quiz" | "pack" | "trivia"; title: string; emoji: string; createdBy: string; live: boolean;
+  id: string; circleId: string; kind: "quiz" | "pack" | "trivia" | "secret"; title: string; emoji: string; createdBy: string; live: boolean;
   /** Own time: "open" | "done". Live: "lobby" | "question" | "reveal" | "done". */
   phase: string; step: number; stepAt: string | null; serverNow: string; liveSecs: number;
   people: { id: string; name: string | null; photoUrl: string | null; hue: number }[];
@@ -59,6 +73,7 @@ export type Played = {
   answers: GameAnswer[] | null;
   scores: { userId: string; score: number }[] | null;
   scored: boolean;
+  secret: SecretView | null;
 };
 export type GameRow = { id: string; kind: Played["kind"]; title: string; emoji: string; createdBy: string; live: boolean; status: "your-turn" | "waiting" | "results" | "lobby" | "live"; players: number; finished: number; createdAt: string };
 export type GamesHub = { games: GameRow[]; packs: { id: string; title: string; emoji: string; blurb: string; count: number }[]; trivia: { calendar: number; facts: number } };
