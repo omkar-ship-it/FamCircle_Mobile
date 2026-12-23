@@ -103,16 +103,6 @@ export function GamesTab({ state, me, bell, focusGame, onFocused }: { state: Cir
             {list(playing)}
           </>
         ) : null}
-        <Label style={{ marginTop: 24, marginBottom: 10, paddingHorizontal: 6 }}>GAMES</Label>
-        <View style={{ flexDirection: "row", gap: 10 }}>
-          <SecretTile onPress={() => secret100(false)} />
-          {[0, 1].map((k) => (
-            <View key={k} style={{ flex: 1, aspectRatio: 1, borderRadius: 22, borderWidth: 1.5, borderStyle: "dashed", borderColor: "rgba(22,32,27,.14)", alignItems: "center", justifyContent: "center" }}>
-              <T style={{ fontSize: 24, opacity: 0.45 }}>🎮</T>
-              <T style={{ marginTop: 4, fontSize: 12, fontWeight: "600", color: C.faint }}>Coming soon</T>
-            </View>
-          ))}
-        </View>
         <View style={{ marginTop: 24, marginBottom: 10, paddingHorizontal: 6, flexDirection: "row", alignItems: "center" }}>
           <Label style={{ flex: 1 }}>QUIZZES</Label>
           <Press onPress={() => setFlow({ t: "live" })} hitSlop={8} style={{ flexDirection: "row", alignItems: "center", gap: 4, borderRadius: 999, backgroundColor: "#fde8ee", paddingHorizontal: 10, paddingVertical: 4 }}>
@@ -126,6 +116,16 @@ export function GamesTab({ state, me, bell, focusGame, onFocused }: { state: Cir
               <T numberOfLines={2} style={{ marginTop: 6, fontSize: 14, lineHeight: 18, fontWeight: "600" }}>{x.t}</T>
               <T numberOfLines={2} style={{ marginTop: 2, fontSize: 12, lineHeight: 15, color: C.soft }}>{x.sub}</T>
             </Press>
+          ))}
+        </View>
+        <Label style={{ marginTop: 24, marginBottom: 10, paddingHorizontal: 6 }}>GAMES</Label>
+        <View style={{ flexDirection: "row", gap: 10 }}>
+          <SecretTile onPress={() => secret100(false)} />
+          {[0, 1].map((k) => (
+            <View key={k} style={{ flex: 1, aspectRatio: 1, borderRadius: 22, borderWidth: 1.5, borderStyle: "dashed", borderColor: "rgba(22,32,27,.14)", alignItems: "center", justifyContent: "center" }}>
+              <T style={{ fontSize: 24, opacity: 0.45 }}>🎮</T>
+              <T style={{ marginTop: 4, fontSize: 12, fontWeight: "600", color: C.faint }}>Coming soon</T>
+            </View>
           ))}
         </View>
         {recent.length > 0 ? (
