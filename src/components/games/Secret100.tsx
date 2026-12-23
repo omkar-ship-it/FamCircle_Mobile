@@ -5,6 +5,7 @@
  */
 import { useState } from "react";
 import { TextInput, View } from "react-native";
+import Animated, { ZoomIn } from "react-native-reanimated";
 import { LinearGradient } from "expo-linear-gradient";
 import type { Person } from "../../lib/api";
 import { secretRange, type Played } from "../../lib/gameKinds";
@@ -47,6 +48,8 @@ export function SecretRoom({ g, me, busy, name, onMove, onRematch }: { g: Played
   const person = (id: string) => g.people.find((p) => p.id === id);
   const them = name(other);
   const [val, setVal] = useState("");
+  // The guess shows straight away while the server checks it.
+  const [pending, setPending] = useState<number | null>(null);
   const n = Number(val);
   const valid = val.trim() !== "" && Number.isInteger(n) && n >= 1 && n <= 100;
   const { lo, hi } = secretRange(me.id, s.guesses);
@@ -54,9 +57,14 @@ export function SecretRoom({ g, me, busy, name, onMove, onRematch }: { g: Played
   const done = Boolean(s.winner) || g.phase === "done";
   const tries = (id: string) => s.guesses.filter((x) => x.by === id).length;
   const myLast = [...s.guesses].reverse().find((x) => x.by === me.id);
+  const won = Boolean(s.winner) && s.winner === me.id;
   const submit = async () => {
-    if (!valid || busy) return;
-    if (await onMove(s.mySecret === null ? { lock: n } : { guess: n })) setVal("");
+    if (!valid || busy || pending !== null) return;
+    if (s.mySecret === null) { if (await onMove({ lock: n })) setVal(""); return; }
+    setPending(n); setVal("");
+    const ok = await onMove({ guess: n });
+    setPending(null);
+    if (!ok) setVal(String(n));
   };
   const face = (id: string, label: string) => {
     const p = person(id);
@@ -88,10 +96,26 @@ export function SecretRoom({ g, me, busy, name, onMove, onRematch }: { g: Played
 
       {done ? (
         <View style={{ marginTop: 16, alignItems: "center" }}>
-          <T style={{ fontSize: 40 }}>{s.winner === me.id ? "🎉" : "😮"}</T>
-          <T style={{ fontSize: 20, fontWeight: "600", letterSpacing: -0.4 }}>{s.winner === me.id ? "You cracked it!" : `${them} cracked your number`}</T>
-          <T style={{ marginTop: 2, fontSize: 14, color: C.soft }}>in {tries(s.winner ?? other)} {tries(s.winner ?? other) === 1 ? "guess" : "guesses"}</T>
-          {g.stake ? <View style={{ marginTop: 12, alignSelf: "stretch", borderRadius: 14, backgroundColor: "#fff3d6", paddingHorizontal: 14, paddingVertical: 10 }}><T style={{ textAlign: "center", fontSize: 14.5, color: "#7a5200" }}>🎁 {s.winner === me.id ? `${them} owes you` : `You owe ${them}`}: <T style={{ fontWeight: "700", color: "#7a5200" }}>{g.stake}</T></T></View> : null}
+          {won ? (
+            <Animated.View entering={ZoomIn.springify().damping(12)} style={{ alignSelf: "stretch" }}>
+              <LinearGradient colors={["#6a45c4", "#c2417a"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: 24, paddingHorizontal: 20, paddingVertical: 24, alignItems: "center" }}>
+                <T style={{ fontSize: 56, lineHeight: 64 }}>🏆</T>
+                <T style={{ marginTop: 6, fontSize: 28, fontWeight: "800", letterSpacing: -0.6, color: "#fff" }}>You won!</T>
+                <T style={{ marginTop: 4, fontSize: 14.5, textAlign: "center", color: "rgba(255,255,255,.85)" }}>You cracked {them}&apos;s number in {tries(me.id)} {tries(me.id) === 1 ? "guess" : "guesses"}</T>
+                <T style={{ marginTop: 10, fontSize: 24, letterSpacing: 6 }}>🎉✨🎊</T>
+              </LinearGradient>
+            </Animated.View>
+          ) : s.winner ? (
+            <Animated.View entering={ZoomIn.duration(300)} style={{ alignSelf: "stretch", borderRadius: 24, backgroundColor: "#eceef3", paddingHorizontal: 20, paddingVertical: 24, alignItems: "center" }}>
+              <T style={{ fontSize: 56, lineHeight: 64 }}>😔</T>
+              <T style={{ marginTop: 6, fontSize: 26, fontWeight: "700", letterSpacing: -0.5 }}>You lost this one</T>
+              <T style={{ marginTop: 4, fontSize: 14.5, textAlign: "center", color: C.soft }}>{them} cracked your number in {tries(other)} {tries(other) === 1 ? "guess" : "guesses"}</T>
+              {lo < hi ? <T style={{ marginTop: 4, fontSize: 13.5, color: C.faint }}>You had theirs down to {lo}–{hi}</T> : null}
+            </Animated.View>
+          ) : (
+            <T style={{ fontSize: 20, fontWeight: "600" }}>Game over</T>
+          )}
+          {g.stake && s.winner ? <View style={{ marginTop: 12, alignSelf: "stretch", borderRadius: 14, backgroundColor: "#fff3d6", paddingHorizontal: 14, paddingVertical: 10 }}><T style={{ textAlign: "center", fontSize: 14.5, color: "#7a5200" }}>🎁 {won ? `${them} owes you` : `You owe ${them}`}: <T style={{ fontWeight: "700", color: "#7a5200" }}>{g.stake}</T></T></View> : null}
           <View style={{ marginTop: 16, flexDirection: "row", gap: 8, alignSelf: "stretch" }}>
             {[me.id, other].map((id) => (
               <View key={id} style={[box, { flex: 1, alignItems: "center", paddingVertical: 12 }]}>
@@ -100,7 +124,7 @@ export function SecretRoom({ g, me, busy, name, onMove, onRematch }: { g: Played
               </View>
             ))}
           </View>
-          <Button title="Rematch 🔁" onPress={onRematch} busy={busy} color="#5b3f8f" style={{ marginTop: 16, alignSelf: "stretch" }} />
+          <Button title={won ? "Play again 🔁" : "Rematch: get your revenge 🔁"} onPress={onRematch} busy={busy} color="#5b3f8f" style={{ marginTop: 16, alignSelf: "stretch" }} />
         </View>
       ) : s.mySecret === null ? (
         <View style={{ marginTop: 20 }}>
@@ -128,7 +152,9 @@ export function SecretRoom({ g, me, busy, name, onMove, onRematch }: { g: Played
             <View style={{ marginTop: 4, flexDirection: "row", justifyContent: "space-between" }}><T style={{ fontSize: 11, color: C.faint }}>1</T><T style={{ fontSize: 11, color: C.faint }}>100</T></View>
           </View>
           {myLast ? <T style={{ marginTop: 12, textAlign: "center", fontSize: 14.5, fontWeight: "600" }}>Your last guess {myLast.n}: <T style={{ color: PURPLE, fontWeight: "600" }}>{hintText(myLast.hint)}</T></T> : null}
-          {myTurn ? (
+          {pending !== null ? (
+            <View style={{ marginTop: 16, borderRadius: 16, backgroundColor: "#f3effb", paddingHorizontal: 16, paddingVertical: 12 }}><T style={{ textAlign: "center", fontSize: 14.5, fontWeight: "600", color: "#5b3f8f" }}>Checking {pending}…</T></View>
+          ) : myTurn ? (
             <View style={{ marginTop: 12 }}><T style={{ fontSize: 15, fontWeight: "600" }}>Your turn: guess {them}&apos;s number</T>{pad}</View>
           ) : (
             <View style={{ marginTop: 16, borderRadius: 16, backgroundColor: C.sunk, paddingHorizontal: 16, paddingVertical: 12 }}><T style={{ textAlign: "center", fontSize: 14, color: C.soft }}>{them} is guessing your number…</T></View>
@@ -136,10 +162,18 @@ export function SecretRoom({ g, me, busy, name, onMove, onRematch }: { g: Played
         </View>
       )}
 
-      {s.guesses.length > 0 ? (
+      {s.guesses.length > 0 || pending !== null ? (
         <>
           <Label style={{ marginTop: 24, marginBottom: 8 }}>GUESSES</Label>
           <View style={{ gap: 6 }}>
+            {pending !== null ? (
+              <View style={[box, { borderRadius: 14, flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12, paddingVertical: 8, opacity: 0.7 }]}>
+                {person(me.id) ? <Avatar p={person(me.id)!} size={26} /> : null}
+                <T style={{ flex: 1, fontSize: 13.5, color: C.soft }}>You guessed</T>
+                <T style={{ width: 40, textAlign: "right", fontSize: 17, fontWeight: "700" }}>{pending}</T>
+                <T style={{ width: 104, textAlign: "right", fontSize: 13, fontWeight: "600", color: C.faint }}>checking…</T>
+              </View>
+            ) : null}
             {[...s.guesses].reverse().map((x, i) => (
               <View key={s.guesses.length - i} style={[box, { borderRadius: 14, flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12, paddingVertical: 8 }]}>
                 {person(x.by) ? <Avatar p={person(x.by)!} size={26} /> : null}
