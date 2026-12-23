@@ -4,17 +4,17 @@
  * components/Games.tsx on the website.
  */
 import { useCallback, useEffect, useState } from "react";
-import { ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
-import Animated, { cancelAnimation, Easing, FadeIn, FlipInYRight, LinearTransition, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withTiming, ZoomIn } from "react-native-reanimated";
+import Animated, { FadeIn, LinearTransition } from "react-native-reanimated";
 import { BookOpen, Check, ChevronRight, History, Plus, Trash2, X } from "lucide-react-native";
 import { api, first, usePoll, type CircleState, type Person } from "../lib/api";
-import { secretRange, type GameRow, type GamesHub, type Played } from "../lib/gameKinds";
-import { LinearGradient } from "expo-linear-gradient";
+import { type GameRow, type GamesHub, type Played } from "../lib/gameKinds";
 import { C, num } from "../lib/theme";
 import { Avatar, Button, Field, Press, Sheet, T, useToast } from "./ui";
 import { Ask, GameCard, Reveal, Stepper } from "./Game";
+import { SecretMark, SecretRoom, SecretTile } from "./games/Secret100";
 
 type Draft = { text: string; options: string[]; answer: number | null };
 type Start = { kind: "quiz" | "pack" | "trivia" | "secret"; pack?: string; title?: string; emoji?: string; questions?: Draft[]; live: boolean };
@@ -56,10 +56,10 @@ export function GamesTab({ state, me, bell, focusGame, onFocused }: { state: Cir
     { e: "🧠", t: "Family trivia", sub: triviaReady ? `${triviaReady} questions` : "About your family", go: () => setFlow({ t: "trivia", live: false }) },
   ];
   const secret100 = (live: boolean) => setFlow({ t: "start", start: { kind: "secret", title: "Secret100", emoji: "❓", live } });
-  // Games waiting on me go to the top; everything else sits under Recent.
+  // Playing now = not finished, with games waiting on me first. Finished ones live in Past games.
   const MINE: GameRow["status"][] = ["your-turn", "lobby", "live"];
-  const yourMove = hub?.games.filter((g) => MINE.includes(g.status)) ?? [];
-  const recent = hub?.games.filter((g) => !MINE.includes(g.status)) ?? [];
+  const playing = (hub?.games ?? []).filter((g) => g.status !== "results").sort((x, y) => Number(MINE.includes(y.status)) - Number(MINE.includes(x.status)));
+  const recent = (hub?.games ?? []).filter((g) => g.status === "results");
   const list = (rows: GameRow[]) => (
     <View style={{ borderRadius: 22, backgroundColor: "#fff", overflow: "hidden" }}>
       {rows.map((g, i) => (
@@ -72,7 +72,7 @@ export function GamesTab({ state, me, bell, focusGame, onFocused }: { state: Cir
             </View>
             {confirm !== g.id ? (MINE.includes(g.status)
               ? <View style={{ borderRadius: 999, backgroundColor: g.status === "your-turn" ? C.brand : "#e0577a", paddingHorizontal: 12, paddingVertical: 6 }}><T style={{ fontSize: 12.5, fontWeight: "600", color: "#fff" }}>{g.status === "your-turn" ? "Play" : "Join"}</T></View>
-              : <T style={{ fontSize: 12.5, fontWeight: "600", color: STATUS[g.status].tone }}>{STATUS[g.status].label}</T>) : null}
+              : <T style={{ fontSize: 12.5, fontWeight: "600", color: STATUS[g.status].tone }}>{g.kind === "secret" && g.status === "waiting" ? "Their turn" : STATUS[g.status].label}</T>) : null}
           </Press>
           {g.status === "results" ? (confirm === g.id ? (
             <View style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingRight: 12 }}>
@@ -97,30 +97,34 @@ export function GamesTab({ state, me, bell, focusGame, onFocused }: { state: Cir
       </View>
       <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 32 }}>
         <GameCard state={state} me={me} />
-        {yourMove.length > 0 ? (
+        {playing.length > 0 ? (
           <>
-            <View style={{ marginTop: 20, marginBottom: 10, paddingHorizontal: 6, flexDirection: "row", alignItems: "center", gap: 6 }}>
-              <Label>YOUR MOVE</Label>
-              <View style={{ minWidth: 18, height: 18, borderRadius: 9, backgroundColor: C.brand, alignItems: "center", justifyContent: "center", paddingHorizontal: 5 }}><T style={[{ fontSize: 11, fontWeight: "700", color: "#fff" }, num]}>{yourMove.length}</T></View>
-            </View>
-            {list(yourMove)}
+            <Label style={{ marginTop: 22, marginBottom: 10, paddingHorizontal: 6 }}>PLAYING NOW</Label>
+            {list(playing)}
           </>
         ) : null}
+        <Label style={{ marginTop: 24, marginBottom: 10, paddingHorizontal: 6 }}>GAMES</Label>
+        <View style={{ flexDirection: "row", gap: 10 }}>
+          <SecretTile onPress={() => secret100(false)} />
+          {[0, 1].map((k) => (
+            <View key={k} style={{ flex: 1, aspectRatio: 1, borderRadius: 22, borderWidth: 1.5, borderStyle: "dashed", borderColor: "rgba(22,32,27,.14)", alignItems: "center", justifyContent: "center" }}>
+              <T style={{ fontSize: 24, opacity: 0.45 }}>🎮</T>
+              <T style={{ marginTop: 4, fontSize: 12, fontWeight: "600", color: C.faint }}>Coming soon</T>
+            </View>
+          ))}
+        </View>
         <View style={{ marginTop: 24, marginBottom: 10, paddingHorizontal: 6, flexDirection: "row", alignItems: "center" }}>
-          <Label style={{ flex: 1 }}>START A GAME</Label>
+          <Label style={{ flex: 1 }}>QUIZZES</Label>
           <Press onPress={() => setFlow({ t: "live" })} hitSlop={8} style={{ flexDirection: "row", alignItems: "center", gap: 4, borderRadius: 999, backgroundColor: "#fde8ee", paddingHorizontal: 10, paddingVertical: 4 }}>
             <T style={{ fontSize: 12.5 }}>⚡</T><T style={{ fontSize: 12.5, fontWeight: "600", color: "#c23a63" }}>Play live</T>
           </Press>
         </View>
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
-          <SecretTile onPress={() => secret100(false)} />
+        <View style={{ flexDirection: "row", gap: 10 }}>
           {tiles.map((x) => (
-            <Press key={x.t} onPress={x.go} style={{ width: "48.4%", height: 112, borderRadius: 20, backgroundColor: "#fff", padding: 14, justifyContent: "space-between" }}>
-              <T style={{ fontSize: 26 }}>{x.e}</T>
-              <View>
-                <T numberOfLines={1} style={{ fontSize: 15, fontWeight: "600" }}>{x.t}</T>
-                <T numberOfLines={1} style={{ marginTop: 1, fontSize: 12.5, color: C.soft }}>{x.sub}</T>
-              </View>
+            <Press key={x.t} onPress={x.go} style={{ flex: 1, minWidth: 0, borderRadius: 20, backgroundColor: "#fff", padding: 12 }}>
+              <T style={{ fontSize: 24 }}>{x.e}</T>
+              <T numberOfLines={2} style={{ marginTop: 6, fontSize: 14, lineHeight: 18, fontWeight: "600" }}>{x.t}</T>
+              <T numberOfLines={2} style={{ marginTop: 2, fontSize: 12, lineHeight: 15, color: C.soft }}>{x.sub}</T>
             </Press>
           ))}
         </View>
@@ -146,7 +150,6 @@ export function GamesTab({ state, me, bell, focusGame, onFocused }: { state: Cir
             ...(pack ? [{ e: pack.emoji, t: pack.title, go: () => setFlow({ t: "start", start: { kind: "pack", pack: pack.id, title: pack.title, emoji: pack.emoji, live: true } }) }] : []),
             { e: "🧠", t: "Family trivia", go: () => setFlow({ t: "trivia", live: true }) },
             { e: "✍️", t: "Make a quiz first", go: () => setFlow({ t: "quiz", live: true }) },
-            { e: "❓", t: "Secret100 (1 vs 1)", go: () => secret100(true) },
           ].map((x) => (
             <Press key={x.t} onPress={x.go} style={{ flexDirection: "row", alignItems: "center", gap: 12, borderRadius: 18, backgroundColor: "#fff", borderWidth: 1, borderColor: C.line, paddingHorizontal: 16, paddingVertical: 14 }}>
               <T style={{ fontSize: 24 }}>{x.e}</T><T style={{ flex: 1, fontSize: 15.5, fontWeight: "600" }}>{x.t}</T>
@@ -366,7 +369,7 @@ function StartSheet({ open, start, onClose, state, me, onStarted }: { open: bool
       <T style={{ marginTop: 4, fontSize: 12.5, lineHeight: 17, color: C.faint }}>{duel ? "Just the two of you: only you two see this game." : `${start?.kind === "quiz" ? "You made it, so you'll watch the answers come in." : "You play too."} Only the people picked see this game.`}</T>
       <Label style={{ marginTop: 20 }}>HOW</Label>
       <View style={{ marginTop: 8, flexDirection: "row", gap: 8 }}>
-        {(duel ? [{ v: false, t: "Anytime", sub: "Take turns whenever. We'll tell you when it's yours" }, { v: true, t: "Live now ⚡", sub: "Both of you, right now" }] : [{ v: false, t: "Anytime", sub: "Everyone plays when they like" }, { v: true, t: "Live now ⚡", sub: "Together, 20 s a question" }]).map((o) => (
+        {(duel ? [{ v: false, t: "Anytime", sub: "Take turns whenever you open the app" }, { v: true, t: "Live now ⚡", sub: "Both of you, right now" }] : [{ v: false, t: "Anytime", sub: "Everyone plays when they like" }, { v: true, t: "Live now ⚡", sub: "Together, 20 s a question" }]).map((o) => (
           <Press key={o.t} onPress={() => setLive(o.v)} style={{ flex: 1, borderRadius: 16, backgroundColor: "#fff", borderWidth: 1.5, borderColor: isLive === o.v ? C.brand : C.line, padding: 12 }}>
             <T style={{ fontSize: 14.5, fontWeight: "600" }}>{o.t}</T>
             <T style={{ fontSize: 12.5, lineHeight: 16, color: C.soft }}>{o.sub}</T>
@@ -402,9 +405,11 @@ function GameSheet({ id, me, onClose, onSwitch }: { id: string | null; me: Perso
   }, [id, me.id, take, say, onClose]);
   useEffect(() => {
     if (!id || !g || g.phase === "done") return;
-    const t = setInterval(load, g.kind === "secret" ? 2000 : g.live ? 1500 : 5000);
+    // Secret100: check often while the other person moves; on my own turn nothing changes, so rarely.
+    const every = g.kind === "secret" ? (g.secret?.turn === me.id ? 15_000 : 1500) : g.live ? 1500 : 5000;
+    const t = setInterval(load, every);
     return () => clearInterval(t);
-  }, [id, g, load]);
+  }, [id, g, load, me.id]);
   const name = (uid: string) => (uid === me.id ? "You" : first(g?.people.find((p) => p.id === uid)?.name ?? "Someone"));
   const host = g?.createdBy === me.id;
   const player = g ? g.players.includes(me.id) : false;
@@ -468,219 +473,6 @@ function GameSheet({ id, me, onClose, onSwitch }: { id: string | null; me: Perso
         </Press>
       ) : null}
     </Sheet>
-  );
-}
-
-const ARENA = ["#211843", "#45297f", "#8456e0"] as const;
-const DEEP = ["#8b5cf6", "#4c2a99"] as const;
-const PURPLE = "#7b4fc9";
-const GOLD = "#facc15";
-
-/** The Secret100 mark: a glossy purple square with a big question mark. */
-function SecretMark({ size = 40 }: { size?: number }) {
-  return (
-    <LinearGradient colors={DEEP} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: size, height: size, borderRadius: size * 0.32, alignItems: "center", justifyContent: "center", borderBottomWidth: size * 0.07, borderBottomColor: "rgba(0,0,0,.22)" }}>
-      <T style={{ color: "#fff", fontSize: size * 0.6, lineHeight: size * 0.72, fontWeight: "900" }}>?</T>
-    </LinearGradient>
-  );
-}
-
-/** The Secret100 tile in Start a game: same size as the quiz tiles, its own arena look. */
-function SecretTile({ onPress }: { onPress: () => void }) {
-  const bob = useSharedValue(0);
-  useEffect(() => { bob.value = withRepeat(withTiming(1, { duration: 1400, easing: Easing.inOut(Easing.quad) }), -1, true); }, [bob]);
-  const a = useAnimatedStyle(() => ({ transform: [{ translateY: -4 * bob.value }, { rotate: "10deg" }] }));
-  return (
-    <Press onPress={onPress} haptic scale={0.96} style={{ width: "48.4%", height: 112 }}>
-      <LinearGradient colors={ARENA} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flex: 1, borderRadius: 20, padding: 14, overflow: "hidden", justifyContent: "space-between" }}>
-        <T style={{ position: "absolute", right: -6, top: -30, fontSize: 110, lineHeight: 126, fontWeight: "900", color: "rgba(255,255,255,.08)" }}>?</T>
-        <Animated.View style={[{ position: "absolute", right: 14, top: 16, borderRadius: 8, backgroundColor: "rgba(255,255,255,.15)", paddingHorizontal: 7, paddingVertical: 1 }, a]}><T style={{ color: "#fff", fontSize: 12, fontWeight: "700" }}>37</T></Animated.View>
-        <SecretMark size={32} />
-        <View>
-          <T numberOfLines={1} style={{ color: "#fff", fontSize: 15, fontWeight: "800", letterSpacing: -0.2 }}>Secret100</T>
-          <T numberOfLines={1} style={{ marginTop: 1, color: "rgba(255,255,255,.75)", fontSize: 12.5 }}>Guess their number</T>
-        </View>
-      </LinearGradient>
-    </Press>
-  );
-}
-
-/** Same every time for a piece (no randomness during render). */
-const rnd = (i: number, k: number) => { const x = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return x - Math.floor(x); };
-const CONFETTI = ["#facc15", "#8b5cf6", "#f472b6", "#34d399", "#60a5fa", "#fb923c"];
-
-function Piece({ i }: { i: number }) {
-  const t = useSharedValue(0);
-  useEffect(() => { t.value = withDelay(rnd(i, 7) * 250, withTiming(1, { duration: 2300 + rnd(i, 6) * 900, easing: Easing.linear })); }, [t, i]);
-  const dx = (rnd(i, 1) * 2 - 1) * 190, up = 150 + rnd(i, 2) * 200, rot = (rnd(i, 5) * 2 - 1) * 720;
-  const st = useAnimatedStyle(() => {
-    const p = t.value;
-    const y = -(2 * up / 0.3) * p + (up / 0.09) * p * p;
-    return { opacity: p > 0.75 ? (1 - p) / 0.25 : 1, transform: [{ translateX: dx * Math.min(1, p * 1.6) }, { translateY: y }, { rotate: `${rot * p}deg` }] };
-  });
-  return <Animated.View style={[{ position: "absolute", left: 0, top: 0, width: 6 + rnd(i, 3) * 6, height: 9 + rnd(i, 4) * 8, borderRadius: i % 3 ? 2 : 999, backgroundColor: CONFETTI[i % CONFETTI.length] }, st]} />;
-}
-
-/** A burst of confetti from the arena. */
-function Confetti() {
-  return <View pointerEvents="none" style={{ position: "absolute", left: "50%", top: 120, zIndex: 50 }}>{Array.from({ length: 48 }, (_, i) => <Piece key={i} i={i} />)}</View>;
-}
-
-/** The winner bounces and wiggles; whoever's turn it is glows. */
-function Moving({ dance, glow, children }: { dance: boolean; glow: boolean; children: React.ReactNode }) {
-  const v = useSharedValue(0);
-  useEffect(() => {
-    cancelAnimation(v);
-    v.value = 0;
-    if (dance) v.value = withRepeat(withSequence(withTiming(1, { duration: 260 }), withTiming(-1, { duration: 260 }), withTiming(0.6, { duration: 220 }), withTiming(0, { duration: 220 }), withTiming(0, { duration: 260 })), -1);
-    else if (glow) v.value = withRepeat(withTiming(1, { duration: 900 }), -1, true);
-  }, [dance, glow, v]);
-  const st = useAnimatedStyle(() => (dance ? { transform: [{ translateY: -14 * Math.abs(v.value) }, { rotate: `${12 * v.value}deg` }, { scale: 1 + 0.06 * Math.abs(v.value) }] } : { transform: [{ scale: 1 + 0.04 * v.value }] }));
-  return <Animated.View style={st}>{children}</Animated.View>;
-}
-
-const HINT = {
-  higher: { t: "↑ Higher", bg: "#efe8fd", fg: "#6a3fc4" },
-  lower: { t: "↓ Lower", bg: "#fff0e3", fg: "#c2621a" },
-  right: { t: "🎯 Cracked", bg: C.brand, fg: "#fff" },
-} as const;
-
-/** Secret100: lock a number, then take turns guessing the other's, with higher/lower hints. */
-function SecretRoom({ g, me, busy, name, onMove, onRematch }: { g: Played; me: Person; busy: boolean; name: (id: string) => string; onMove: (b: { lock: number } | { guess: number }) => Promise<boolean>; onRematch: () => void }) {
-  const s = g.secret!;
-  const other = g.players.find((p) => p !== me.id) ?? g.createdBy;
-  const person = (id: string) => g.people.find((p) => p.id === id);
-  const them = name(other);
-  const [val, setVal] = useState("");
-  const n = Number(val);
-  const valid = val.trim() !== "" && Number.isInteger(n) && n >= 1 && n <= 100;
-  const { lo, hi } = secretRange(me.id, s.guesses);
-  const myTurn = s.turn === me.id;
-  const done = Boolean(s.winner) || g.phase === "done";
-  const iWon = s.winner === me.id;
-  const tries = (id: string) => s.guesses.filter((x) => x.by === id).length;
-  const myLast = [...s.guesses].reverse().find((x) => x.by === me.id);
-  const submit = async () => {
-    if (!valid || busy) return;
-    if (await onMove(s.mySecret === null ? { lock: n } : { guess: n })) setVal("");
-  };
-  const box = { borderRadius: 20, backgroundColor: "#fff", borderWidth: 1, borderColor: C.line } as const;
-
-  const face = (id: string, label: string) => {
-    const p = person(id);
-    const turn = s.turn === id;
-    const won = s.winner === id;
-    const status = g.phase === "setup" ? (s.locked.includes(id) ? "🔒 Locked" : "Picking…") : won ? "🏆 Winner" : turn ? (id === me.id ? "Your turn" : "Guessing…") : `${tries(id)} ${tries(id) === 1 ? "guess" : "guesses"}`;
-    const hot = turn || won;
-    return (
-      <View style={{ flex: 1, minWidth: 0, alignItems: "center", gap: 6 }}>
-        <Moving dance={won} glow={turn}>
-          <View style={{ borderRadius: 999, padding: 3, backgroundColor: won ? "#f59e0b" : turn ? GOLD : "rgba(255,255,255,.18)" }}>{p ? <Avatar p={p} size={58} /> : null}</View>
-          {won ? <Animated.View entering={ZoomIn.delay(200).springify()} style={{ position: "absolute", right: -8, top: -14, transform: [{ rotate: "-14deg" }] }}><T style={{ fontSize: 24 }}>👑</T></Animated.View> : null}
-        </Moving>
-        <T numberOfLines={1} style={{ color: "#fff", fontSize: 14.5, fontWeight: "700" }}>{label}</T>
-        <View style={{ borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, backgroundColor: hot ? GOLD : "rgba(255,255,255,.12)" }}><T style={{ fontSize: 11.5, fontWeight: "700", color: hot ? "#2a1f4d" : "rgba(255,255,255,.8)" }}>{status}</T></View>
-      </View>
-    );
-  };
-
-  const pad = (
-    <View style={{ marginTop: 12, flexDirection: "row", gap: 8 }}>
-      <TextInput value={val} onChangeText={(t) => setVal(t.replace(/\D/g, "").slice(0, 3))} keyboardType="number-pad" returnKeyType="done" onSubmitEditing={submit} placeholder={s.mySecret === null ? "?" : `${lo}–${hi}`} placeholderTextColor="#c9bdea" accessibilityLabel="Number" style={{ flex: 1, minWidth: 0, height: 64, borderRadius: 18, backgroundColor: "#fff", borderWidth: 2, borderColor: "#e4dcf7", textAlign: "center", fontSize: 32, fontWeight: "900", color: C.ink }} />
-      {s.mySecret === null ? <Press accessibilityLabel="Random number" onPress={() => { Haptics.selectionAsync().catch(() => {}); setVal(String(1 + Math.floor(Math.random() * 100))); }} style={{ width: 64, height: 64, borderRadius: 18, backgroundColor: "#fff", borderWidth: 2, borderColor: "#e4dcf7", alignItems: "center", justifyContent: "center" }}><T style={{ fontSize: 26 }}>🎲</T></Press> : null}
-      <Press onPress={submit} disabled={!valid || busy} style={{ height: 64, borderRadius: 18, overflow: "hidden" }}>
-        <LinearGradient colors={DEEP} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ height: 64, paddingHorizontal: 20, alignItems: "center", justifyContent: "center" }}><T style={{ color: "#fff", fontSize: 16, fontWeight: "800" }}>{s.mySecret === null ? "Lock 🔒" : "Guess"}</T></LinearGradient>
-      </Press>
-    </View>
-  );
-
-  return (
-    <View style={{ paddingTop: 4 }}>
-      <LinearGradient colors={ARENA} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: 26, paddingTop: 20, paddingBottom: 16, paddingHorizontal: 10, overflow: "hidden" }}>
-        <T style={{ position: "absolute", left: -10, top: -42, fontSize: 130, lineHeight: 150, fontWeight: "900", color: "rgba(255,255,255,.06)" }}>?</T>
-        <T style={{ position: "absolute", right: -6, bottom: -56, fontSize: 130, lineHeight: 150, fontWeight: "900", color: "rgba(255,255,255,.06)" }}>?</T>
-        <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 4 }}>
-          {face(me.id, "You")}
-          <View style={{ marginTop: 18, width: 44, height: 44, borderRadius: 22, backgroundColor: "rgba(255,255,255,.12)", borderWidth: 1, borderColor: "rgba(255,255,255,.2)", alignItems: "center", justifyContent: "center" }}><T style={{ color: GOLD, fontSize: 13, fontWeight: "900", letterSpacing: 1 }}>VS</T></View>
-          {face(other, them)}
-        </View>
-      </LinearGradient>
-
-      {done ? (
-        <View style={{ marginTop: 20, alignItems: "center" }}>
-          <Animated.View entering={ZoomIn.springify()}>
-            <T style={{ fontSize: 25, fontWeight: "800", letterSpacing: -0.6, color: iWon ? PURPLE : C.ink, textAlign: "center" }}>{iWon ? "You cracked it! 🎉" : `${them} cracked your number`}</T>
-          </Animated.View>
-          <T style={{ marginTop: 2, fontSize: 14, color: C.soft }}>{iWon ? `in ${tries(me.id)} ${tries(me.id) === 1 ? "guess" : "guesses"}. Brilliant!` : `in ${tries(other)} ${tries(other) === 1 ? "guess" : "guesses"}. Get them back!`}</T>
-          <View style={{ marginTop: 16, flexDirection: "row", gap: 10, alignSelf: "stretch" }}>
-            {[me.id, other].map((id, k) => (
-              <Animated.View key={id} entering={FlipInYRight.delay(250 + k * 150).springify()} style={[box, { flex: 1, alignItems: "center", paddingVertical: 12 }]}>
-                <T numberOfLines={1} style={{ fontSize: 12, color: C.soft }}>{id === me.id ? "Your number" : `${them}'s number`}</T>
-                <T style={{ fontSize: 34, fontWeight: "900", letterSpacing: -0.8, color: PURPLE }}>{s.secrets?.find((x) => x.userId === id)?.n ?? "?"}</T>
-              </Animated.View>
-            ))}
-          </View>
-          <Press onPress={onRematch} disabled={busy} haptic style={{ marginTop: 16, alignSelf: "stretch", borderRadius: 999, overflow: "hidden" }}>
-            <LinearGradient colors={DEEP} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ height: 56, alignItems: "center", justifyContent: "center" }}><T style={{ color: "#fff", fontSize: 16, fontWeight: "800" }}>Rematch 🔁</T></LinearGradient>
-          </Press>
-        </View>
-      ) : s.mySecret === null ? (
-        <View style={{ marginTop: 20 }}>
-          <T style={{ fontSize: 18, fontWeight: "700", letterSpacing: -0.3 }}>Pick your secret number</T>
-          <T style={{ fontSize: 13.5, color: C.soft }}>1 to 100. {them} will try to guess it, so make it a tricky one.</T>
-          {pad}
-        </View>
-      ) : g.phase === "setup" ? (
-        <View style={[box, { marginTop: 20, alignItems: "center", paddingHorizontal: 16, paddingVertical: 18 }]}>
-          <T style={{ fontSize: 13, color: C.soft }}>Your secret number</T>
-          <T style={{ fontSize: 40, fontWeight: "900", letterSpacing: -0.8, color: PURPLE }}>🔒 {s.mySecret}</T>
-          <T style={{ marginTop: 4, fontSize: 13.5, color: C.soft, textAlign: "center" }}>Waiting for {them} to lock theirs{g.live ? "…" : ". We'll tell you when it starts."}</T>
-        </View>
-      ) : (
-        <View style={{ marginTop: 16 }}>
-          <View style={[box, { paddingHorizontal: 16, paddingVertical: 14 }]}>
-            <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", gap: 8 }}>
-              <T numberOfLines={1} style={{ flexShrink: 1, fontSize: 13, color: C.soft }}>{them}&apos;s number is between</T>
-              <T style={{ fontSize: 12, color: C.faint }}>yours: <T style={{ fontSize: 12, fontWeight: "700", color: C.soft }}>{s.mySecret}</T></T>
-            </View>
-            <T style={{ fontSize: 28, fontWeight: "900", letterSpacing: -0.6 }}>{lo} <T style={{ fontSize: 15, fontWeight: "500", color: C.faint }}>and</T> {hi}</T>
-            <View style={{ marginTop: 8, height: 12, borderRadius: 6, backgroundColor: "#f1ecfa", overflow: "hidden" }}>
-              <Animated.View layout={LinearTransition.springify()} style={{ position: "absolute", top: 0, bottom: 0, left: `${lo - 1}%`, width: `${Math.max(1.5, hi - lo + 1)}%`, borderRadius: 6, overflow: "hidden" }}>
-                <LinearGradient colors={["#8b5cf6", "#e0577a"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ flex: 1 }} />
-              </Animated.View>
-            </View>
-            <View style={{ marginTop: 4, flexDirection: "row", justifyContent: "space-between" }}><T style={{ fontSize: 11, color: C.faint }}>1</T><T style={{ fontSize: 11, color: C.faint }}>100</T></View>
-          </View>
-          {myLast ? (
-            <Animated.View key={s.guesses.length} entering={ZoomIn.springify()} style={{ marginTop: 12, alignSelf: "center", borderRadius: 999, paddingHorizontal: 16, paddingVertical: 6, backgroundColor: HINT[myLast.hint].bg }}>
-              <T style={{ fontSize: 14, fontWeight: "800", color: HINT[myLast.hint].fg }}>{myLast.n}? {myLast.hint === "higher" ? "Go higher ↑" : "Go lower ↓"}</T>
-            </Animated.View>
-          ) : null}
-          {myTurn ? (
-            <View style={{ marginTop: 12 }}><T style={{ fontSize: 15.5, fontWeight: "700" }}>Your turn: guess {them}&apos;s number</T>{pad}</View>
-          ) : (
-            <View style={{ marginTop: 16, borderRadius: 18, backgroundColor: "#f3effb", paddingHorizontal: 16, paddingVertical: 12 }}><T style={{ textAlign: "center", fontSize: 14, color: "#5b3f8f" }}>🤔 {them} is guessing your number…{g.live ? "" : " We'll tell you when it's your turn."}</T></View>
-          )}
-        </View>
-      )}
-
-      {s.guesses.length > 0 ? (
-        <>
-          <Label style={{ marginTop: 24, marginBottom: 8 }}>GUESSES</Label>
-          <View style={{ gap: 6 }}>
-            {[...s.guesses].reverse().map((x, i) => (
-              <Animated.View key={s.guesses.length - i} entering={FadeIn.duration(220)} layout={LinearTransition} style={[box, { borderRadius: 16, flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12, paddingVertical: 8 }]}>
-                {person(x.by) ? <Avatar p={person(x.by)!} size={28} /> : null}
-                <T numberOfLines={1} style={{ flex: 1, fontSize: 14, fontWeight: "500" }}>{x.by === me.id ? "You" : them}</T>
-                <View style={{ minWidth: 46, height: 32, borderRadius: 10, backgroundColor: "#f5f2fb", paddingHorizontal: 8, alignItems: "center", justifyContent: "center" }}><T style={{ fontSize: 17, fontWeight: "900" }}>{x.n}</T></View>
-                <View style={{ width: 96, borderRadius: 999, paddingVertical: 4, alignItems: "center", backgroundColor: HINT[x.hint].bg }}><T style={{ fontSize: 12.5, fontWeight: "800", color: HINT[x.hint].fg }}>{HINT[x.hint].t}</T></View>
-              </Animated.View>
-            ))}
-          </View>
-        </>
-      ) : null}
-      {done && iWon ? <Confetti key={`c-${s.guesses.length}`} /> : null}
-    </View>
   );
 }
 
