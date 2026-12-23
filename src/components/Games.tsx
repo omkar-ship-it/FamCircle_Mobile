@@ -3,13 +3,13 @@
  * quiz, festival packs, family trivia, play live), and your games. Mirrors
  * components/Games.tsx on the website.
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
 import Animated, { FadeIn, LinearTransition } from "react-native-reanimated";
 import { BookOpen, Check, ChevronRight, History, Plus, Trash2, X } from "lucide-react-native";
-import { api, first, usePoll, type CircleState, type Person } from "../lib/api";
+import { api, ApiError, first, usePoll, type CircleState, type Person } from "../lib/api";
 import { type GameRow, type GamesHub, type Played } from "../lib/gameKinds";
 import { C, num } from "../lib/theme";
 import { Avatar, Button, Field, Press, Sheet, T, useToast } from "./ui";
@@ -407,31 +407,57 @@ function GameSheet({ id, me, onClose, onSwitch }: { id: string | null; me: Perso
   const [g, setG] = useState<Played | null>(null);
   const [busy, setBusy] = useState(false);
   const [offset, setOffset] = useState(0);
-  const take = useCallback((x: Played) => { setOffset(Date.parse(x.serverNow) - Date.now()); setG(x); }, []);
-  const load = useCallback(async () => { if (!id) return; await api<Played>(`/api/games/${id}`).then(take).catch(() => {}); }, [id, take]);
+  // A reply is used only if nothing newer was shown since it was asked for: a slow
+  // refresh can never undo a guess you've just made.
+  const shown = useRef(0);
+  const take = useCallback((x: Played) => { shown.current++; setOffset(Date.parse(x.serverNow) - Date.now()); setG(x); }, []);
+  const asking = useRef(false);
+  const moving = useRef(false);
+  useEffect(() => { moving.current = busy; }, [busy]);
+  // One refresh at a time, none while your own move is on its way, and a failed one is just skipped.
+  const load = useCallback(async (now = false) => {
+    if (!id || asking.current || (!now && moving.current)) return;
+    asking.current = true;
+    const at = shown.current;
+    try { const x = await api<Played>(`/api/games/${id}`); if (shown.current === at) take(x); } catch { /* the next tick tries again */ } finally { asking.current = false; }
+  }, [id, take]);
+  // Opening a game: loads once per game, not every time the list behind it redraws.
+  const latest = useRef({ say, onClose, meId: me.id });
+  useEffect(() => { latest.current = { say, onClose, meId: me.id }; });
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (!id) { setG(null); return; }
     let stop = false;
     (async () => {
-      const got = await api<Played>(`/api/games/${id}`).catch(() => null);
-      if (stop) return;
-      if (!got) { say("Game not found."); onClose(); return; }
-      // Live: you're in the room as soon as you open it.
-      if (got.live && got.kind !== "secret" && got.players.includes(me.id) && !got.joined.includes(me.id) && got.phase !== "done") take(await api<Played>(`/api/games/${id}/join`, { body: {} }));
-      else take(got);
+      // A weak connection gets a few tries; only a game that really isn't there closes the sheet.
+      for (let tries = 0; !stop; tries++) {
+        try {
+          const got = await api<Played>(`/api/games/${id}`);
+          if (stop) return;
+          const meId = latest.current.meId;
+          // Live: you're in the room as soon as you open it.
+          if (got.live && got.kind !== "secret" && got.players.includes(meId) && !got.joined.includes(meId) && got.phase !== "done") take(await api<Played>(`/api/games/${id}/join`, { body: {} }));
+          else take(got);
+          return;
+        } catch (e) {
+          if (stop) return;
+          const gone = e instanceof ApiError && (e.status === 404 || e.status === 403);
+          if (gone || tries >= 3) { latest.current.say(gone ? "Game not found." : (e as Error).message); latest.current.onClose(); return; }
+          await new Promise((r) => setTimeout(r, 1200 * (tries + 1)));
+        }
+      }
     })();
     return () => { stop = true; };
-  }, [id, me.id, take, say, onClose]);
+  }, [id, take]);
+  // Secret100: check often while the other person moves; on my own turn nothing changes, so rarely.
+  const every = !g || g.phase === "done" ? 0 : g.kind === "secret" ? (g.secret?.turn === me.id ? 15_000 : 2000) : g.live ? 1500 : 5000;
   useEffect(() => {
-    if (!id || !g || g.phase === "done") return;
-    // Secret100: check often while the other person moves; on my own turn nothing changes, so rarely.
-    const every = g.kind === "secret" ? (g.secret?.turn === me.id ? 15_000 : 1500) : g.live ? 1500 : 5000;
-    const t = setInterval(load, every);
+    if (!every) return;
+    const t = setInterval(() => load(), every);
     // Back in the app: catch up straight away (timers sleep while it's in the background).
-    const sub = AppState.addEventListener("change", (st) => { if (st === "active") load(); });
+    const sub = AppState.addEventListener("change", (st) => { if (st === "active") load(true); });
     return () => { clearInterval(t); sub.remove(); };
-  }, [id, g, load, me.id]);
+  }, [every, load]);
   const name = (uid: string) => (uid === me.id ? "You" : first(g?.people.find((p) => p.id === uid)?.name ?? "Someone"));
   const host = g?.createdBy === me.id;
   const player = g ? g.players.includes(me.id) : false;
@@ -452,7 +478,7 @@ function GameSheet({ id, me, onClose, onSwitch }: { id: string | null; me: Perso
   const sendOne = async (v: string) => {
     if (!g) return;
     setBusy(true);
-    try { const r = await api<{ game: Played }>(`/api/games/${g.id}/answer`, { body: { i: g.step, v } }); take(r.game); } catch (e) { say((e as Error).message); load(); }
+    try { const r = await api<{ game: Played }>(`/api/games/${g.id}/answer`, { body: { i: g.step, v } }); take(r.game); } catch (e) { say((e as Error).message); load(true); }
     setBusy(false);
   };
   const secretMove = async (b: { lock: number } | { guess: number }) => {
@@ -464,7 +490,7 @@ function GameSheet({ id, me, onClose, onSwitch }: { id: string | null; me: Perso
       take(r.game); ok = true;
       if (r.game.secret?.winner) Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       else Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-    } catch (e) { say((e as Error).message); load(); }
+    } catch (e) { say((e as Error).message); load(true); }
     setBusy(false);
     return ok;
   };
