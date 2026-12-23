@@ -4,7 +4,7 @@
  * components/Games.tsx on the website.
  */
 import { useCallback, useEffect, useState } from "react";
-import { ScrollView, StyleSheet, View } from "react-native";
+import { ScrollView, StyleSheet, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
 import Animated, { FadeIn, LinearTransition } from "react-native-reanimated";
@@ -326,6 +326,9 @@ function TriviaSheet({ open, onClose, circleId, hub, onChanged, onNext }: { open
   );
 }
 
+/** Secret100 bets: the loser owes the winner one of these (or something of their own). */
+const STAKES = ["🍦 Ice cream", "☕ Chai", "🍫 Chocolate", "🍽️ Dishes duty"];
+
 /** Who plays, and how: in their own time or live, right now. */
 function StartSheet({ open, start, onClose, state, me, onStarted }: { open: boolean; start: Start | null; onClose: () => void; state: CircleState; me: Person; onStarted: (id: string) => void }) {
   const say = useToast();
@@ -333,17 +336,20 @@ function StartSheet({ open, start, onClose, state, me, onStarted }: { open: bool
   const [picked, setPicked] = useState<string[] | null>(null);
   const [live, setLive] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
+  const [stake, setStake] = useState("");
+  const [own, setOwn] = useState(false);
   const duel = start?.kind === "secret";
   const chosen = picked ?? (duel ? (others.length === 1 ? [others[0].id] : []) : others.map((m) => m.id));
   const isLive = live ?? start?.live ?? false;
-  const close = () => { setPicked(null); setLive(null); onClose(); };
+  const reset = () => { setPicked(null); setLive(null); setStake(""); setOwn(false); };
+  const close = () => { reset(); onClose(); };
   const go = async () => {
     if (!start) return;
     setBusy(true);
     try {
-      const r = await api<{ id: string }>(`/api/circles/${state.circle.id}/games`, { body: { kind: start.kind, pack: start.pack, title: start.title, questions: start.questions, players: chosen, live: isLive } });
+      const r = await api<{ id: string }>(`/api/circles/${state.circle.id}/games`, { body: { kind: start.kind, pack: start.pack, title: start.title, questions: start.questions, players: chosen, live: isLive, ...(duel && stake.trim() ? { stake: stake.trim() } : {}) } });
       say(duel ? "Challenge sent! Lock in your secret number." : isLive ? "Live game ready. Start when everyone's in." : "Sent! Everyone can play whenever they like.");
-      setPicked(null); setLive(null);
+      reset();
       onStarted(r.id);
     } catch (e) { say((e as Error).message); }
     setBusy(false);
@@ -376,6 +382,20 @@ function StartSheet({ open, start, onClose, state, me, onStarted }: { open: bool
           </Press>
         ))}
       </View>
+      {duel ? (
+        <>
+          <Label style={{ marginTop: 20 }}>PLAYING FOR (OPTIONAL)</Label>
+          <View style={{ marginTop: 8, flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+            {STAKES.map((x) => {
+              const on = !own && stake === x;
+              return <Press key={x} onPress={() => { setOwn(false); setStake(on ? "" : x); }} style={{ borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, backgroundColor: on ? "#fff3d6" : "#fff", borderWidth: 1.5, borderColor: on ? "#e0a526" : C.line }}><T style={{ fontSize: 13.5, fontWeight: "500" }}>{x}</T></Press>;
+            })}
+            <Press onPress={() => { setOwn(!own); setStake(""); }} style={{ borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, backgroundColor: own ? "#fff3d6" : "#fff", borderWidth: 1.5, borderColor: own ? "#e0a526" : C.line }}><T style={{ fontSize: 13.5, fontWeight: "500" }}>✏️ Your own</T></Press>
+          </View>
+          {own ? <TextInput autoFocus value={stake} onChangeText={(t) => setStake(t.slice(0, 40))} maxLength={40} placeholder="e.g. Pizza on Friday" placeholderTextColor={C.faint} accessibilityLabel="What you're playing for" style={{ marginTop: 8, height: 48, borderRadius: 14, backgroundColor: "#fff", borderWidth: 1.5, borderColor: C.line, paddingHorizontal: 14, fontSize: 15, color: C.ink }} /> : null}
+          <T style={{ marginTop: 6, fontSize: 12.5, lineHeight: 17, color: C.faint }}>{stake.trim() ? `Whoever loses owes the winner: ${stake.trim()}` : "Just for fun, or add a little treat for the winner."}</T>
+        </>
+      ) : null}
       <Button title={busy ? "Starting…" : duel ? (chosen.length ? `Challenge ${first(others.find((m) => m.id === chosen[0])?.name)}` : "Pick someone to challenge") : isLive ? "Open the live game" : `Send to ${chosen.length} ${chosen.length === 1 ? "person" : "people"}`} onPress={go} disabled={busy || !chosen.length} style={{ marginTop: 20, marginBottom: 8 }} />
     </Sheet>
   );
@@ -449,7 +469,7 @@ function GameSheet({ id, me, onClose, onSwitch }: { id: string | null; me: Perso
   const rematch = async () => {
     if (!g) return;
     setBusy(true);
-    try { const r = await api<{ id: string }>(`/api/circles/${g.circleId}/games`, { body: { kind: "secret", players: g.players.filter((p) => p !== me.id), live: g.live } }); say("Rematch sent! Lock in a new number."); onSwitch(r.id); } catch (e) { say((e as Error).message); }
+    try { const r = await api<{ id: string }>(`/api/circles/${g.circleId}/games`, { body: { kind: "secret", players: g.players.filter((p) => p !== me.id), live: g.live, stake: g.stake ?? undefined } }); say("Rematch sent! Lock in a new number."); onSwitch(r.id); } catch (e) { say((e as Error).message); }
     setBusy(false);
   };
   const next = async () => { if (!g) return; setBusy(true); await api<Played>(`/api/games/${g.id}/next`, { body: {} }).then(take).catch((e) => say((e as Error).message)); setBusy(false); };

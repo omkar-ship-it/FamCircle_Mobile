@@ -74,6 +74,8 @@ export type Played = {
   scores: { userId: string; score: number }[] | null;
   scored: boolean;
   secret: SecretView | null;
+  /** Secret100: optional bet/reward the loser owes the winner (missing from older servers). */
+  stake?: string | null;
 };
 export type GameRow = { id: string; kind: Played["kind"]; title: string; emoji: string; createdBy: string; live: boolean; status: "your-turn" | "waiting" | "results" | "lobby" | "live"; players: number; finished: number; createdAt: string };
 export type GamesHub = { games: GameRow[]; packs: { id: string; title: string; emoji: string; blurb: string; count: number }[]; trivia: { calendar: number; facts: number } };

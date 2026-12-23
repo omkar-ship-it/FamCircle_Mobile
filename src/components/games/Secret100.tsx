@@ -84,12 +84,14 @@ export function SecretRoom({ g, me, busy, name, onMove, onRematch }: { g: Played
         <T style={{ marginTop: 18, fontSize: 15, fontWeight: "900", letterSpacing: 1, color: PURPLE }}>VS</T>
         {face(other, them)}
       </LinearGradient>
+      {g.stake && !done ? <View style={{ marginTop: 10, borderRadius: 14, backgroundColor: "#fff3d6", paddingHorizontal: 14, paddingVertical: 10 }}><T style={{ textAlign: "center", fontSize: 14, fontWeight: "500", color: "#7a5200" }}>🎁 Playing for: <T style={{ fontWeight: "700", color: "#7a5200" }}>{g.stake}</T></T></View> : null}
 
       {done ? (
         <View style={{ marginTop: 16, alignItems: "center" }}>
           <T style={{ fontSize: 40 }}>{s.winner === me.id ? "🎉" : "😮"}</T>
           <T style={{ fontSize: 20, fontWeight: "600", letterSpacing: -0.4 }}>{s.winner === me.id ? "You cracked it!" : `${them} cracked your number`}</T>
           <T style={{ marginTop: 2, fontSize: 14, color: C.soft }}>in {tries(s.winner ?? other)} {tries(s.winner ?? other) === 1 ? "guess" : "guesses"}</T>
+          {g.stake ? <View style={{ marginTop: 12, alignSelf: "stretch", borderRadius: 14, backgroundColor: "#fff3d6", paddingHorizontal: 14, paddingVertical: 10 }}><T style={{ textAlign: "center", fontSize: 14.5, color: "#7a5200" }}>🎁 {s.winner === me.id ? `${them} owes you` : `You owe ${them}`}: <T style={{ fontWeight: "700", color: "#7a5200" }}>{g.stake}</T></T></View> : null}
           <View style={{ marginTop: 16, flexDirection: "row", gap: 8, alignSelf: "stretch" }}>
             {[me.id, other].map((id) => (
               <View key={id} style={[box, { flex: 1, alignItems: "center", paddingVertical: 12 }]}>
