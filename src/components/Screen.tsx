@@ -368,7 +368,6 @@ function IosOwnCard({ data, setData, circleId, circleName, onApps }: { data: Dat
           <Press accessibilityLabel="Week after" disabled={!weekBack} onPress={() => setWeekBack(weekBack - 1)} style={{ width: 30, height: 30, alignItems: "center", justifyContent: "center", opacity: weekBack ? 1 : 0.25 }}><ChevronRight size={18} color={C.soft} /></Press>
         </View>
       </View>
-      <Report weekBack={weekBack} style={{ marginTop: 6, height: 410 }} />
       {data.share && !t ? (
         <Press onPress={onApps} style={{ marginTop: 10, borderRadius: 14, backgroundColor: "#fff4e5", padding: 12, gap: 4 }}>
           <T style={{ fontSize: 13.5, fontWeight: "600", color: "#8a4b0f" }}>Your family can&apos;t see your total yet</T>
@@ -379,16 +378,18 @@ function IosOwnCard({ data, setData, circleId, circleName, onApps }: { data: Dat
         <T style={{ fontSize: 12.5, lineHeight: 17, color: C.soft }}>
           {data.share
             ? t ? <>Your family sees about <T style={[{ fontSize: 12.5, fontWeight: "600", color: C.ink }, num]}>{hm(t.total)}</T> today{t.updatedAt ? ` (updated ${ago(t.updatedAt)})` : ""}. App names stay on this iPhone.</> : "Your family sees your total once you've used your phone for a minute or two."
-            : `Hidden from ${circleName}. Turn on below to show them your total.`}
+            : `Hidden from ${circleName}. Turn it on to show them your total.`}
         </T>
       </View>
-      <View style={{ marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderColor: C.line, flexDirection: "row", alignItems: "center", gap: 12 }}>
+      <View style={{ marginTop: 8, flexDirection: "row", alignItems: "center", gap: 12 }}>
         <View style={{ flex: 1 }}>
           <T style={{ fontSize: 14, fontWeight: "500" }}>Show to {circleName}</T>
           <T style={{ fontSize: 12.5, color: C.faint }}>{data.share ? `Everyone in ${circleName} sees your ring and total` : `Hidden from ${circleName}. Your other circles have their own switch.`}</T>
         </View>
         <Switch value={data.share === true} onValueChange={setShare} trackColor={{ true: C.brand, false: C.line }} thumbColor="#fff" />
       </View>
+      {/* Apple's report catches every touch on it (it can't scroll the page), so it sits below the switch. */}
+      <Report weekBack={weekBack} style={{ marginTop: 12, height: 410 }} />
       <View style={{ marginTop: 12, flexDirection: "row", gap: 8 }}>
         <Press onPress={() => setShot(true)} style={{ flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 7, borderRadius: 14, backgroundColor: C.brandSoft, paddingVertical: 11 }}>
           <Camera size={16} color={C.brandInk} />

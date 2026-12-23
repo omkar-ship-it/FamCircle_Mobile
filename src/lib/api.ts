@@ -74,10 +74,16 @@ export async function api<T = { ok: true }>(path: string, init?: { method?: stri
   if (t) headers.authorization = `Bearer ${t}`;
   if (init?.body !== undefined) headers["content-type"] = "application/json";
   let res: Response;
+  // A request stuck on a weak network (or a phone just back from sleep) gives up after 20 s
+  // instead of leaving a spinner turning for ever.
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 20_000);
   try {
-    res = await fetch(API + path, { method: init?.method ?? (init?.body !== undefined ? "POST" : "GET"), headers, body: init?.body !== undefined ? JSON.stringify(init.body) : undefined });
+    res = await fetch(API + path, { method: init?.method ?? (init?.body !== undefined ? "POST" : "GET"), headers, body: init?.body !== undefined ? JSON.stringify(init.body) : undefined, signal: ctl.signal });
   } catch {
-    throw new ApiError("You're offline. Check your connection and try again.");
+    throw new ApiError(ctl.signal.aborted ? "That's taking too long. Check your connection and try again." : "You're offline. Check your connection and try again.");
+  } finally {
+    clearTimeout(timer);
   }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new ApiError(data.error ?? "Something went wrong. Try again.", res.status);

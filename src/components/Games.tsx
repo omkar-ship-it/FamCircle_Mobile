@@ -4,7 +4,7 @@
  * components/Games.tsx on the website.
  */
 import { useCallback, useEffect, useState } from "react";
-import { ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { AppState, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
 import Animated, { FadeIn, LinearTransition } from "react-native-reanimated";
@@ -428,7 +428,9 @@ function GameSheet({ id, me, onClose, onSwitch }: { id: string | null; me: Perso
     // Secret100: check often while the other person moves; on my own turn nothing changes, so rarely.
     const every = g.kind === "secret" ? (g.secret?.turn === me.id ? 15_000 : 1500) : g.live ? 1500 : 5000;
     const t = setInterval(load, every);
-    return () => clearInterval(t);
+    // Back in the app: catch up straight away (timers sleep while it's in the background).
+    const sub = AppState.addEventListener("change", (st) => { if (st === "active") load(); });
+    return () => { clearInterval(t); sub.remove(); };
   }, [id, g, load, me.id]);
   const name = (uid: string) => (uid === me.id ? "You" : first(g?.people.find((p) => p.id === uid)?.name ?? "Someone"));
   const host = g?.createdBy === me.id;
