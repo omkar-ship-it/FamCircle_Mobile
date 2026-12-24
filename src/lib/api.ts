@@ -65,6 +65,17 @@ export class ApiError extends Error {
   constructor(message: string, public status = 0) { super(message); }
 }
 
+/**
+ * A raw request with a time limit. Android sends at most 5 requests to our server at once and
+ * waits for ever by default, so a few stuck on weak signal would hold up everything else
+ * (the game included). Every background send goes through here.
+ */
+export async function timed(url: string, init: RequestInit = {}, ms = 20_000): Promise<Response> {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), ms);
+  try { return await fetch(url, { ...init, signal: ctl.signal }); } finally { clearTimeout(timer); }
+}
+
 /** Uploaded files on the dev server come back as "/api/files/…"; make them full addresses. */
 export const abs = (u: string | null | undefined) => (u ? (u.startsWith("/") ? API + u : u) : null);
 

@@ -4,7 +4,7 @@
  * components/Games.tsx on the website.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AppState, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { ActivityIndicator, AppState, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
 import Animated, { FadeIn, LinearTransition } from "react-native-reanimated";
@@ -410,6 +410,7 @@ function GameSheet({ id, me, onClose, onSwitch }: { id: string | null; me: Perso
   // A reply is used only if nothing newer was shown since it was asked for: a slow
   // refresh can never undo a guess you've just made.
   const shown = useRef(0);
+  const [retrying, setRetrying] = useState(false);
   const take = useCallback((x: Played) => { shown.current++; setOffset(Date.parse(x.serverNow) - Date.now()); setG(x); }, []);
   const asking = useRef(false);
   const moving = useRef(false);
@@ -426,6 +427,7 @@ function GameSheet({ id, me, onClose, onSwitch }: { id: string | null; me: Perso
   useEffect(() => { latest.current = { say, onClose, meId: me.id }; });
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
+    setRetrying(false);
     if (!id) { setG(null); return; }
     let stop = false;
     (async () => {
@@ -442,6 +444,7 @@ function GameSheet({ id, me, onClose, onSwitch }: { id: string | null; me: Perso
         } catch (e) {
           if (stop) return;
           const gone = e instanceof ApiError && (e.status === 404 || e.status === 403);
+          setRetrying(true);
           if (gone || tries >= 3) { latest.current.say(gone ? "Game not found." : (e as Error).message); latest.current.onClose(); return; }
           await new Promise((r) => setTimeout(r, 1200 * (tries + 1)));
         }
@@ -503,7 +506,12 @@ function GameSheet({ id, me, onClose, onSwitch }: { id: string | null; me: Perso
   const next = async () => { if (!g) return; setBusy(true); await api<Played>(`/api/games/${g.id}/next`, { body: {} }).then(take).catch((e) => say((e as Error).message)); setBusy(false); };
   return (
     <Sheet open={Boolean(id)} onClose={close} title={g ? (g.kind === "secret" ? g.title : `${g.emoji} ${g.title}`) : "Game"} tall>
-      {!g ? <View style={{ height: 160 }} /> : g.kind === "secret" && g.secret ? (
+      {!g ? (
+        <View style={{ height: 160, alignItems: "center", justifyContent: "center", gap: 10 }}>
+          <ActivityIndicator color={C.ink} />
+          <T style={{ fontSize: 14, color: C.faint }}>{retrying ? "Weak connection. Still trying…" : "Opening the game…"}</T>
+        </View>
+      ) : g.kind === "secret" && g.secret ? (
         <SecretRoom key={g.id} g={g} me={me} busy={busy} name={name} onMove={secretMove} onRematch={rematch} />
       ) : g.live ? (
         <LiveRoom g={g} me={me} host={host} player={player} busy={busy} offset={offset} name={name} onAnswer={sendOne} onNext={next} />

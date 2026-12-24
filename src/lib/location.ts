@@ -4,7 +4,7 @@ import * as TaskManager from "expo-task-manager";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { API, getToken } from "./api";
+import { API, getToken, timed } from "./api";
 import { closeIfQuiet, fresh, step, type DriveState, type Pt } from "./drive";
 import { onBackgroundTick, syncScreen } from "./screen";
 
@@ -24,15 +24,23 @@ async function battery() {
 }
 
 /** One point to the server. The server works out arrivals at places and tells the family. */
+let pointOut = false;
 async function sendPoint(c: Location.LocationObjectCoords) {
-  const t = await getToken();
-  if (!t) return;
-  const b = await battery();
-  await fetch(API + "/api/location", {
-    method: "POST",
-    headers: { "content-type": "application/json", authorization: `Bearer ${t}` },
-    body: JSON.stringify({ lat: c.latitude, lng: c.longitude, accuracy: c.accuracy, speed: c.speed != null && c.speed >= 0 ? c.speed : null, ...b }),
-  }).catch(() => {});
+  // On weak signal, don't pile points up: one at a time, and the next fix brings a fresher one anyway.
+  if (pointOut) return;
+  pointOut = true;
+  try {
+    const t = await getToken();
+    if (!t) return;
+    const b = await battery();
+    await timed(API + "/api/location", {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${t}` },
+      body: JSON.stringify({ lat: c.latitude, lng: c.longitude, accuracy: c.accuracy, speed: c.speed != null && c.speed >= 0 ? c.speed : null, ...b }),
+    }, 15_000).catch(() => {});
+  } finally {
+    pointOut = false;
+  }
 }
 
 /* ------------------------------------------------------------------ drives */
@@ -58,7 +66,7 @@ export async function sendDrives() {
   const q = JSON.parse((await AsyncStorage.getItem(QUEUE_KEY).catch(() => null)) ?? "[]") as Pt[][];
   const left: Pt[][] = [];
   for (const points of q) {
-    const ok = await fetch(API + "/api/trips", { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${t}` }, body: JSON.stringify({ points }) })
+    const ok = await timed(API + "/api/trips", { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${t}` }, body: JSON.stringify({ points }) }, 30_000)
       .then((r) => r.ok || (r.status >= 400 && r.status < 500))
       .catch(() => false);
     if (!ok) left.push(points);
