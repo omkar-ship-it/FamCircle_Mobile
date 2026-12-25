@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { View } from "react-native";
 import { CircleSetup, Profile, Welcome } from "../components/Auth";
 import { Main } from "../components/Main";
-import { Spinner } from "../components/ui";
+import { Spinner, T } from "../components/ui";
 import { ApiError, api, clearCache, getToken, setToken, type CircleSummary, type Me } from "../lib/api";
 import { stopBackground } from "../lib/location";
 import { loadPrefs, pref } from "../lib/prefs";
@@ -21,21 +21,31 @@ export default function Root() {
   const [code, setCode] = useState<string | null>(null);
   const [joining, setJoining] = useState<{ name: string; emoji: string } | null>(null);
 
+  // Couldn't reach the server at start-up (a weak or stalled connection): still signed in, just waiting.
+  const [unreachable, setUnreachable] = useState(0);
   const load = useCallback(async () => {
     if (!(await getToken())) { setData({ me: null }); return; }
     try {
       setData(await api<MeData>("/api/me"));
+      setUnreachable(0);
     } catch (e) {
       // A session that ended elsewhere: start again at sign-in.
-      if (e instanceof ApiError && e.status === 401) { await setToken(null); setData({ me: null }); }
-      else setData((d) => d ?? { me: null });
+      if (e instanceof ApiError && e.status === 401) { await setToken(null); setData({ me: null }); return; }
+      // Anything else is the network, not your account: never send you back to sign-in for it.
+      setUnreachable((n) => n + 1);
     }
   }, []);
+  // Waiting at start-up: try again every few seconds, by itself.
+  useEffect(() => {
+    if (!unreachable || data) return;
+    const t = setTimeout(load, 4000);
+    return () => clearTimeout(t);
+  }, [unreachable, data, load]);
 
   useEffect(() => { loadPrefs().then(() => setReady(true)); }, []);
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { if (ready) load(); }, [ready, load]);
-  useEffect(() => { if (data) SplashScreen.hideAsync().catch(() => {}); }, [data]);
+  useEffect(() => { if (data || unreachable) SplashScreen.hideAsync().catch(() => {}); }, [data, unreachable]);
 
   // An invite link: show which circle is waiting, and join it after sign-in.
   useEffect(() => {
@@ -77,7 +87,14 @@ export default function Root() {
     setJoining(null);
   }, [inAlready]);
 
-  if (!data) return <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: C.bg }}><Spinner size="large" /></View>;
+  if (!data) {
+    return (
+      <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: C.bg, gap: 14, paddingHorizontal: 32 }}>
+        <Spinner size="large" />
+        {unreachable ? <T style={{ textAlign: "center", fontSize: 15, color: C.faint }}>Connecting to FamCircle… Your connection is slow right now; this will carry on by itself.</T> : null}
+      </View>
+    );
+  }
   if (!data.me) return <Welcome joining={joining} onDone={load} />;
   if (!data.me.name) return <Profile me={data.me} onDone={load} />;
   const alreadyIn = joining && data.circles?.some((c) => c.name === joining.name);

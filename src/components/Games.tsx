@@ -347,7 +347,7 @@ function StartSheet({ open, start, onClose, state, me, onStarted }: { open: bool
     if (!start) return;
     setBusy(true);
     try {
-      const r = await api<{ id: string }>(`/api/circles/${state.circle.id}/games`, { body: { kind: start.kind, pack: start.pack, title: start.title, questions: start.questions, players: chosen, live: isLive, ...(duel && stake.trim() ? { stake: stake.trim() } : {}) } });
+      const r = await api<{ id: string }>(`/api/circles/${state.circle.id}/games`, { body: { kind: start.kind, pack: start.pack, title: start.title, questions: start.questions, players: chosen, live: isLive, ...(duel && stake.trim() ? { stake: stake.trim() } : {}) }, retry: start.kind === "secret" });
       say(duel ? "Challenge sent! Lock in your secret number." : isLive ? "Live game ready. Start when everyone's in." : "Sent! Everyone can play whenever they like.");
       reset();
       onStarted(r.id);
@@ -489,7 +489,8 @@ function GameSheet({ id, me, onClose, onSwitch }: { id: string | null; me: Perso
     setBusy(true);
     let ok = false;
     try {
-      const r = await api<{ game: Played }>(`/api/games/${g.id}/answer`, { body: b });
+      // Safe to resend: the server spots a guess or lock it already has (`at` = the turn it's for).
+      const r = await api<{ game: Played }>(`/api/games/${g.id}/answer`, { body: "guess" in b ? { ...b, at: g.step } : b, retry: true });
       take(r.game); ok = true;
       if (r.game.secret?.winner) Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       else Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
@@ -500,7 +501,7 @@ function GameSheet({ id, me, onClose, onSwitch }: { id: string | null; me: Perso
   const rematch = async () => {
     if (!g) return;
     setBusy(true);
-    try { const r = await api<{ id: string }>(`/api/circles/${g.circleId}/games`, { body: { kind: "secret", players: g.players.filter((p) => p !== me.id), live: g.live, stake: g.stake ?? undefined } }); say("Rematch sent! Lock in a new number."); onSwitch(r.id); } catch (e) { say((e as Error).message); }
+    try { const r = await api<{ id: string }>(`/api/circles/${g.circleId}/games`, { body: { kind: "secret", players: g.players.filter((p) => p !== me.id), live: g.live, stake: g.stake ?? undefined }, retry: true }); say("Rematch sent! Lock in a new number."); onSwitch(r.id); } catch (e) { say((e as Error).message); }
     setBusy(false);
   };
   const next = async () => { if (!g) return; setBusy(true); await api<Played>(`/api/games/${g.id}/next`, { body: {} }).then(take).catch((e) => say((e as Error).message)); setBusy(false); };

@@ -3,7 +3,7 @@
  * with higher/lower hints. Kept plain on purpose: no looping animations, so the
  * room stays quick on any phone. Each game lives in its own file like this one.
  */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { TextInput, View } from "react-native";
 import Animated, { ZoomIn } from "react-native-reanimated";
 import { LinearGradient } from "expo-linear-gradient";
@@ -50,6 +50,14 @@ export function SecretRoom({ g, me, busy, name, onMove, onRematch }: { g: Played
   const [val, setVal] = useState("");
   // The guess shows straight away while the server checks it.
   const [pending, setPending] = useState<number | null>(null);
+  // Still waiting after a few seconds: the app is moving to a fresh connection; say so.
+  const [slowFor, setSlowFor] = useState<number | null>(null);
+  useEffect(() => {
+    if (pending === null) return;
+    const t = setTimeout(() => setSlowFor(pending), 5000);
+    return () => clearTimeout(t);
+  }, [pending]);
+  const slow = pending !== null && slowFor === pending;
   const n = Number(val);
   const valid = val.trim() !== "" && Number.isInteger(n) && n >= 1 && n <= 100;
   const { lo, hi } = secretRange(me.id, s.guesses);
@@ -153,7 +161,7 @@ export function SecretRoom({ g, me, busy, name, onMove, onRematch }: { g: Played
           </View>
           {myLast ? <T style={{ marginTop: 12, textAlign: "center", fontSize: 14.5, fontWeight: "600" }}>Your last guess {myLast.n}: <T style={{ color: PURPLE, fontWeight: "600" }}>{hintText(myLast.hint)}</T></T> : null}
           {pending !== null ? (
-            <View style={{ marginTop: 16, borderRadius: 16, backgroundColor: "#f3effb", paddingHorizontal: 16, paddingVertical: 12 }}><T style={{ textAlign: "center", fontSize: 14.5, fontWeight: "600", color: "#5b3f8f" }}>Checking {pending}…</T></View>
+            <View style={{ marginTop: 16, borderRadius: 16, backgroundColor: "#f3effb", paddingHorizontal: 16, paddingVertical: 12 }}><T style={{ textAlign: "center", fontSize: 14.5, fontWeight: "600", color: "#5b3f8f" }}>{slow ? `Reconnecting… still sending ${pending}` : `Checking ${pending}…`}</T></View>
           ) : myTurn ? (
             <View style={{ marginTop: 12 }}><T style={{ fontSize: 15, fontWeight: "600" }}>Your turn: guess {them}&apos;s number</T>{pad}</View>
           ) : (

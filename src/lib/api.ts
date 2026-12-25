@@ -66,35 +66,71 @@ export class ApiError extends Error {
 }
 
 /**
- * A raw request with a time limit. Android sends at most 5 requests to our server at once and
- * waits for ever by default, so a few stuck on weak signal would hold up everything else
- * (the game included). Every background send goes through here.
+ * Two addresses for the same server. On some home and mobile networks (seen on Jio) a connection
+ * that has stayed open to one of them stalls for 10–60 s, while a brand-new connection works at
+ * once. The phone keeps one open connection per address, so when a request stalls we move to the
+ * other address, which means a fresh connection, and stay there until that one stalls in turn.
  */
-export async function timed(url: string, init: RequestInit = {}, ms = 20_000): Promise<Response> {
+const HOSTS = API.includes("famcircle.in") ? [API, "https://safefam-chi.vercel.app"] : [API];
+let current = 0;
+/** The address to use right now. */
+export const base = () => HOSTS[current];
+/** A request to `host` stalled: switch to the other address (once, even if several stall together). */
+function stalled(host: string) {
+  if (HOSTS.length > 1 && HOSTS[current] === host) current = (current + 1) % HOSTS.length;
+}
+
+/**
+ * A raw request with a time limit, for background sends. Takes a path; uses the current address
+ * and moves off it if it stalls.
+ */
+export async function timed(path: string, init: RequestInit = {}, ms = 20_000): Promise<Response> {
+  const host = base();
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), ms);
-  try { return await fetch(url, { ...init, signal: ctl.signal }); } finally { clearTimeout(timer); }
+  try { return await fetch(host + path, { ...init, signal: ctl.signal }); }
+  catch (e) { stalled(host); throw e; }
+  finally { clearTimeout(timer); }
 }
 
 /** Uploaded files on the dev server come back as "/api/files/…"; make them full addresses. */
 export const abs = (u: string | null | undefined) => (u ? (u.startsWith("/") ? API + u : u) : null);
 
-export async function api<T = { ok: true }>(path: string, init?: { method?: string; body?: unknown }): Promise<T> {
+/** How long the first try waits before moving to a fresh connection, and how long the second try waits. */
+const FIRST_TRY = 6_000, SECOND_TRY = 15_000;
+
+/**
+ * A request to our server. Reads (GET) are retried once on the other address if the first try
+ * stalls; so are writes the caller marks `retry` (ones the server treats as safe to repeat).
+ */
+export async function api<T = { ok: true }>(path: string, init?: { method?: string; body?: unknown; retry?: boolean }): Promise<T> {
   const t = await getToken();
   const headers: Record<string, string> = { accept: "application/json" };
   if (t) headers.authorization = `Bearer ${t}`;
   if (init?.body !== undefined) headers["content-type"] = "application/json";
+  const method = init?.method ?? (init?.body !== undefined ? "POST" : "GET");
+  const body = init?.body !== undefined ? JSON.stringify(init.body) : undefined;
+  const canRetry = HOSTS.length > 1 && (init?.retry ?? method === "GET");
+  const attempt = async (ms: number) => {
+    const host = base();
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), ms);
+    try {
+      return await fetch(host + path, { method, headers, body, signal: ctl.signal });
+    } catch {
+      // Stalled or dropped: the next request (and the retry below) goes over a fresh connection.
+      stalled(host);
+      throw new ApiError(ctl.signal.aborted ? "That's taking too long. Check your connection and try again." : "You're offline. Check your connection and try again.");
+    } finally {
+      clearTimeout(timer);
+    }
+  };
   let res: Response;
-  // A request stuck on a weak network (or a phone just back from sleep) gives up after 20 s
-  // instead of leaving a spinner turning for ever.
-  const ctl = new AbortController();
-  const timer = setTimeout(() => ctl.abort(), 20_000);
   try {
-    res = await fetch(API + path, { method: init?.method ?? (init?.body !== undefined ? "POST" : "GET"), headers, body: init?.body !== undefined ? JSON.stringify(init.body) : undefined, signal: ctl.signal });
-  } catch {
-    throw new ApiError(ctl.signal.aborted ? "That's taking too long. Check your connection and try again." : "You're offline. Check your connection and try again.");
-  } finally {
-    clearTimeout(timer);
+    res = await attempt(canRetry ? FIRST_TRY : 20_000);
+  } catch (e) {
+    if (!canRetry) throw e;
+    res = await attempt(SECOND_TRY);
   }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new ApiError(data.error ?? "Something went wrong. Try again.", res.status);

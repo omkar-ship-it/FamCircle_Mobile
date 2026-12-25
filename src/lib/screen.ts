@@ -7,7 +7,7 @@ import * as BackgroundTask from "expo-background-task";
 import * as TaskManager from "expo-task-manager";
 import { Platform } from "react-native";
 import Native, { type NativeDay } from "../../modules/screen-time/src";
-import { API, getToken, timed } from "./api";
+import { getToken, timed } from "./api";
 import { pref } from "./prefs";
 
 export const screenSupported = Boolean(Native) && (Platform.OS === "android" || Platform.OS === "ios");
@@ -80,7 +80,7 @@ export function syncScreen(force = false): Promise<boolean> {
       if (!days.length) return false;
       const ios = Platform.OS === "ios";
       const body = { platform: ios ? "ios" : "android", days: days.map((d) => (ios ? { day: d.day, total: d.total, approx: true } : d)) };
-      const res = await timed(API + "/api/screen-time", { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${t}` }, body: JSON.stringify(body) });
+      const res = await timed("/api/screen-time", { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${t}` }, body: JSON.stringify(body) });
       if (res.ok) lastSent = Date.now();
       if (res.ok && !ios) await sendIcons(t, days).catch(() => {});
       return res.ok;
@@ -103,11 +103,11 @@ async function sendIcons(t: string, days: NativeDay[]) {
   if (!pkgs.length) return;
   pkgs.forEach((p) => offered.add(p));
   const h = { "content-type": "application/json", authorization: `Bearer ${t}` };
-  const r = await timed(API + "/api/app-icons/missing", { method: "POST", headers: h, body: JSON.stringify({ pkgs }) }, 15_000);
+  const r = await timed("/api/app-icons/missing", { method: "POST", headers: h, body: JSON.stringify({ pkgs }) }, 15_000);
   const { missing } = (await r.json()) as { missing: string[] };
   if (!missing?.length) return;
   const icons = await Native.appIcons(missing);
-  if (Object.keys(icons).length) await timed(API + "/api/app-icons", { method: "POST", headers: h, body: JSON.stringify({ icons }) }, 30_000);
+  if (Object.keys(icons).length) await timed("/api/app-icons", { method: "POST", headers: h, body: JSON.stringify({ icons }) }, 30_000);
 }
 
 /**
