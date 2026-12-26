@@ -1,6 +1,7 @@
 /**
  * Secret100: lock a number from 1 to 100, then take turns guessing the other's
- * with higher/lower hints. Kept plain on purpose: no looping animations, so the
+ * with higher/lower hints. Kept plain on purpose: no looping animations (the
+ * win confetti plays once), so the
  * room stays quick on any phone. Each game lives in its own file like this one.
  */
 import { useEffect, useState } from "react";
@@ -11,6 +12,7 @@ import type { Person } from "../../lib/api";
 import { secretRange, type Played } from "../../lib/gameKinds";
 import { C } from "../../lib/theme";
 import { Avatar, Button, Press, T } from "../ui";
+import { Confetti } from "../Confetti";
 
 const PURPLE = "#7b5cc4";
 const DEEP = ["#8b5cf6", "#4c2a99"] as const;
@@ -112,6 +114,7 @@ export function SecretRoom({ g, me, busy, name, onMove, onRematch }: { g: Played
                 <T style={{ marginTop: 4, fontSize: 14.5, textAlign: "center", color: "rgba(255,255,255,.85)" }}>You cracked {them}&apos;s number in {tries(me.id)} {tries(me.id) === 1 ? "guess" : "guesses"}</T>
                 <T style={{ marginTop: 10, fontSize: 24, letterSpacing: 6 }}>🎉✨🎊</T>
               </LinearGradient>
+              <Confetti top={56} />
             </Animated.View>
           ) : s.winner ? (
             <Animated.View entering={ZoomIn.duration(300)} style={{ alignSelf: "stretch", borderRadius: 24, backgroundColor: "#eceef3", paddingHorizontal: 20, paddingVertical: 24, alignItems: "center" }}>
