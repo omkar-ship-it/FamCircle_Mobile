@@ -24,7 +24,7 @@ import { Confetti } from "../Confetti";
 const COIN = [require("../../../assets/morris/white.png"), require("../../../assets/morris/orange.png")];
 
 /** Little wooden sounds, with a mute switch the phone remembers. */
-type Sound = "place" | "their" | "slide" | "mill" | "take" | "win" | "lose" | "nope";
+export type Sound = "place" | "their" | "slide" | "mill" | "take" | "win" | "lose" | "nope";
 const FILES: Record<Sound, number> = {
   place: require("../../../assets/sounds/morris-place.wav"),
   their: require("../../../assets/sounds/morris-their.wav"),
@@ -51,7 +51,7 @@ export function SoundToggle() {
     </Press>
   );
 }
-function useSounds() {
+export function useSounds() {
   const players = useRef<Partial<Record<Sound, AudioPlayer>>>({});
   // Loaded just after the game opens, not while it opens, so the sheet slides up smoothly.
   useEffect(() => {

@@ -65,8 +65,16 @@ export function secretRange(meId: string, guesses: SecretView["guesses"]) {
 /** 9 Men's Morris, as both players see it: every turn so far (replay with morrisRules), whose turn, how it ended. */
 export type MorrisView = { turns: string[]; turn: string | null; winner: string | null; end: null | "pieces" | "blocked" | "draw" | "resign"; gaveUp: string | null };
 
+/** Puli Meka, as both players see it: worked out on the server, legal moves included. 0 goat, 1 tiger, -1 empty. */
+export type PuliView = {
+  turns: number; board: number[]; toPlace: number; caught: number; quiet: number;
+  goat: string; tiger: string; turn: string | null; legal: string[];
+  last: { kind: "place" | "move" | "jump"; from: number | null; to: number; over: number | null } | null;
+  winner: string | null; end: null | "caught" | "trapped" | "stuck" | "draw"; need: number; drawAfter: number;
+};
+
 export type Played = {
-  id: string; circleId: string; kind: "quiz" | "pack" | "trivia" | "secret" | "morris"; title: string; emoji: string; createdBy: string; live: boolean;
+  id: string; circleId: string; kind: "quiz" | "pack" | "trivia" | "secret" | "morris" | "puli"; title: string; emoji: string; createdBy: string; live: boolean;
   /** Own time: "open" | "done". Live: "lobby" | "question" | "reveal" | "done". */
   phase: string; step: number; stepAt: string | null; serverNow: string; liveSecs: number;
   people: { id: string; name: string | null; photoUrl: string | null; hue: number }[];
@@ -79,6 +87,8 @@ export type Played = {
   secret: SecretView | null;
   /** 9 Men's Morris (missing from older servers). */
   morris?: MorrisView | null;
+  /** Puli Meka (missing from older servers). */
+  puli?: PuliView | null;
   /** Secret100: optional bet/reward the loser owes the winner (missing from older servers). */
   stake?: string | null;
 };
