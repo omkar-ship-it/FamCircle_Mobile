@@ -140,7 +140,7 @@ export const PLACE_ICON: Record<string, string> = { home: "🏠", school: "🎒"
  * It stays mounted through its closing slide, so closing feels as good as opening.
  */
 /** `full`: covers the whole screen (games), content stretched to fill it. */
-export function Sheet({ open, onClose, title, children, scroll = true, footer, tall, full = false, scrollLocked = false }: { open: boolean; onClose: () => void; title?: string; children: ReactNode; scroll?: boolean; footer?: ReactNode; tall?: boolean; full?: boolean; scrollLocked?: boolean }) {
+export function Sheet({ open, onClose, title, children, scroll = true, footer, tall, full = false, scrollLocked = false, action }: { open: boolean; onClose: () => void; title?: string; children: ReactNode; scroll?: boolean; footer?: ReactNode; tall?: boolean; full?: boolean; scrollLocked?: boolean; action?: ReactNode }) {
   const [shown, setShown] = useState(open);
   const insets = useSafeAreaInsets();
   const kb = useKeyboard();
@@ -190,7 +190,7 @@ export function Sheet({ open, onClose, title, children, scroll = true, footer, t
                 {title ? (
                   <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 20, paddingTop: 12, paddingBottom: 4 }}>
                     <T style={{ fontSize: 19, fontWeight: "600", letterSpacing: -0.2 }}>{title}</T>
-                    <Press accessibilityLabel="Close" onPress={close} style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: C.sunk, alignItems: "center", justifyContent: "center" }}><X size={18} color={C.ink} /></Press>
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>{action}<Press accessibilityLabel="Close" onPress={close} style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: C.sunk, alignItems: "center", justifyContent: "center" }}><X size={18} color={C.ink} /></Press></View>
                   </View>
                 ) : <View style={{ height: 8 }} />}
               </View>
