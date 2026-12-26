@@ -6,7 +6,7 @@
  */
 import { useEffect, useState } from "react";
 import { TextInput, View } from "react-native";
-import Animated, { ZoomIn } from "react-native-reanimated";
+import Animated, { Easing, ZoomIn, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withTiming } from "react-native-reanimated";
 import { LinearGradient } from "expo-linear-gradient";
 import type { Person } from "../../lib/api";
 import { secretRange, type Played } from "../../lib/gameKinds";
@@ -27,18 +27,28 @@ export function SecretMark({ size = 40 }: { size?: number }) {
   );
 }
 
-/** Its square in the Games grid. */
-export function SecretTile({ onPress }: { onPress: () => void }) {
+/** One floating number card: drifts up and down, gently tilting. */
+function FloatNum({ n, bg, ink, tilt, phase, size, style }: { n: string; bg: string; ink: string; tilt: number; phase: number; size: number; style: object }) {
+  const t = useSharedValue(0);
+  useEffect(() => { t.set(withDelay(phase, withRepeat(withTiming(1, { duration: 1700, easing: Easing.inOut(Easing.quad) }), -1, true))); }, [t, phase]);
+  const st = useAnimatedStyle(() => ({ transform: [{ translateY: -t.value * size * 0.07 }, { rotate: `${tilt + t.value * (tilt > 0 ? -5 : 5)}deg` }] }));
   return (
-    <Press onPress={onPress} haptic scale={0.96} style={{ flex: 1, aspectRatio: 1 }}>
-      <LinearGradient colors={["#2b1d55", "#6a45c4"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flex: 1, borderRadius: 22, padding: 12, justifyContent: "space-between", overflow: "hidden" }}>
-        <SecretMark size={34} />
-        <View>
-          <T numberOfLines={1} style={{ color: "#fff", fontSize: 14.5, fontWeight: "800" }}>Secret100</T>
-          <T numberOfLines={1} style={{ color: "rgba(255,255,255,.75)", fontSize: 11.5 }}>1 vs 1</T>
-        </View>
-      </LinearGradient>
-    </Press>
+    <Animated.View style={[{ position: "absolute", borderRadius: size * 0.11, backgroundColor: bg, paddingHorizontal: size * 0.08, paddingVertical: size * 0.01, shadowColor: "#14083c", shadowOpacity: 0.45, shadowRadius: 7, shadowOffset: { width: 0, height: 5 }, elevation: 6 }, style, st]}>
+      <T allowFontScaling={false} style={{ fontSize: size * 0.3, lineHeight: size * 0.38, fontWeight: "900", letterSpacing: -1, color: ink }}>{n}</T>
+    </Animated.View>
+  );
+}
+
+/** Its picture in the Games grid: two secret numbers floating on a violet night, little question marks around. */
+export function SecretArt({ size }: { size: number }) {
+  return (
+    <LinearGradient colors={["#a487ff", "#6a45e0", "#2c1a72"]} locations={[0, 0.45, 1]} start={{ x: 0.1, y: 0 }} end={{ x: 0.9, y: 1 }} style={{ width: size, height: size }}>
+      {([[0.12, 0.6, 0.13, 0.25], [0.7, 0.12, 0.11, 0.3], [0.8, 0.7, 0.15, 0.2], [0.42, 0.4, 0.1, 0.18]] as const).map(([x, y, f, o], i) => (
+        <T key={i} allowFontScaling={false} style={{ position: "absolute", left: x * size, top: y * size, fontSize: f * size, fontWeight: "900", color: "#fff", opacity: o }}>?</T>
+      ))}
+      <FloatNum n="27" bg="#fff" ink="#5b36c9" tilt={-9} phase={0} size={size} style={{ left: size * 0.09, top: size * 0.13 }} />
+      <FloatNum n="84" bg="#ffd65a" ink="#4a2a99" tilt={8} phase={800} size={size} style={{ right: size * 0.08, bottom: size * 0.12 }} />
+    </LinearGradient>
   );
 }
 

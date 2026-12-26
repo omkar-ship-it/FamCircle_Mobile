@@ -7,10 +7,13 @@
  * Reply-only gestures (ate, okay, pranam, forgive) never show in the picker.
  */
 
-/** How it moves when it lands: a heartbeat, a slow squeeze, a punch with a shake, a shower down, a stream up. */
-export type Motion = "beat" | "squeeze" | "punch" | "rain" | "rise";
+/**
+ * How it moves when it lands: a heartbeat, a slow squeeze, a punch with a shake, a shower down,
+ * a stream up, a poke from the side, a giggly wiggle, a high-five slap, a splash bursting out.
+ */
+export type Motion = "beat" | "squeeze" | "punch" | "rain" | "rise" | "jab" | "wiggle" | "clap" | "burst";
 /** Background colours for the full-screen moment. */
-export type Tone = "love" | "fun" | "celebrate" | "care" | "calm" | "night" | "sun";
+export type Tone = "love" | "fun" | "celebrate" | "care" | "calm" | "night" | "sun" | "mint";
 
 export type Gesture = {
   id: string;
@@ -31,7 +34,7 @@ export type Gesture = {
   tone: Tone;
   /** Falling or rising bits for rain/rise. */
   bits?: string[];
-  group: "top" | "celebrate" | "care" | "family" | "reply";
+  group: "top" | "fun" | "celebrate" | "care" | "family" | "reply";
   /** Web push vibration (Android browsers). */
   vibrate: number[];
 };
@@ -50,6 +53,13 @@ export const GESTURES: Gesture[] = [
   { id: "miss", emoji: "🥺", label: "Miss you", title: (w) => `🥺 ${w} misses you`, body: "Thinking of you right now.", line: (w) => `${w} misses you`, inbox: "misses you 🥺", reply: { id: "miss", label: "Miss you too 🥺" }, motion: "beat", tone: "calm", group: "top", vibrate: HEARTBEAT },
   { id: "thanks", emoji: "🙏", label: "Thank you", title: (w) => `🙏 ${w} says thank you`, body: "They really appreciate you.", line: (w) => `${w} says thank you`, inbox: "says thank you 🙏", reply: { id: "love", label: "Send love ❤️" }, motion: "rise", bits: ["🙏", "💛", "✨"], tone: "sun", group: "top", vibrate: SOFT },
   { id: "punch", emoji: "👊", label: "Punch", title: (w) => `👊 ${w} punched you!`, body: "Ouch 😆 Punch back?", line: (w) => `${w} punched you!`, inbox: "punched you 👊", reply: { id: "punch", label: "Punch back 👊" }, motion: "punch", tone: "fun", group: "top", vibrate: PUNCH },
+
+  { id: "poke", emoji: "🫵", label: "Poke", title: (w) => `🫵 ${w} poked you`, body: "Hey! Reply to me 😤", line: (w) => `${w} poked you`, inbox: "poked you 🫵", reply: { id: "poke", label: "Poke back 🫵" }, motion: "jab", tone: "mint", group: "fun", vibrate: [30, 70, 30] },
+  { id: "tickle", emoji: "🤭", label: "Tickle", title: (w) => `🤭 ${w} is tickling you!`, body: "Hehe, stop it!", line: (w) => `${w} is tickling you!`, inbox: "tickled you 🤭", reply: { id: "tickle", label: "Tickle back 🤭" }, motion: "wiggle", tone: "sun", group: "fun", vibrate: [20, 30, 20, 30, 20, 30, 20, 30, 20] },
+  { id: "highfive", emoji: "🙌", label: "High five", title: (w) => `🙌 ${w} high-fived you`, body: "Up top!", line: (w) => `${w} high-fived you`, inbox: "high-fived you 🙌", reply: { id: "highfive", label: "High five back 🙌" }, motion: "clap", tone: "celebrate", group: "fun", vibrate: [25, 40, 140] },
+  { id: "splash", emoji: "💦", label: "Water splash", title: (w) => `💦 ${w} splashed you!`, body: "Wake up! 😆", line: (w) => `${w} splashed you!`, inbox: "splashed you 💦", reply: { id: "splash", label: "Splash back 💦" }, motion: "burst", bits: ["💧", "💦", "💧"], tone: "calm", group: "fun", vibrate: [40, 30, 40, 30, 160] },
+  { id: "funny", emoji: "🤪", label: "Funny face", title: (w) => `🤪 ${w} made a funny face at you`, body: "Bet you smiled 😜", line: (w) => `${w} made a funny face at you`, inbox: "made a funny face at you 🤪", reply: { id: "funny", label: "Funny face back 🤪" }, motion: "wiggle", tone: "fun", group: "fun", vibrate: [60, 60, 60] },
+  { id: "bribe", emoji: "🍫", label: "Bribe", title: (w) => `🍫 ${w} is bribing you with chocolate`, body: "Now will you do it? 😏", line: (w) => `${w} is bribing you`, inbox: "bribed you with chocolate 🍫", reply: { id: "deal", label: "Deal 🤝" }, motion: "rain", bits: ["🍫", "🍬", "🍭"], tone: "sun", group: "fun", vibrate: [60, 80, 60, 80, 200] },
 
   { id: "congrats", emoji: "🎉", label: "Congrats", title: (w) => `🎉 ${w} is congratulating you`, body: "Well done!", line: (w) => `${w} says congratulations!`, inbox: "congratulated you 🎉", reply: { id: "thanks", label: "Say thanks 🙏" }, motion: "rain", bits: ["🎉", "🎊", "✨", "🥳"], tone: "celebrate", group: "celebrate", vibrate: SPARKLE },
   { id: "luck", emoji: "🍀", label: "Good luck", title: (w) => `🍀 ${w} wishes you luck`, body: "You've got this!", line: (w) => `${w} wishes you luck`, inbox: "wished you luck 🍀", reply: { id: "thanks", label: "Say thanks 🙏" }, motion: "rain", bits: ["🍀", "✨", "🌟"], tone: "care", group: "celebrate", vibrate: SPARKLE },
@@ -70,6 +80,7 @@ export const GESTURES: Gesture[] = [
   { id: "ate", emoji: "😋", label: "I've eaten", title: (w) => `😋 ${w} has eaten`, body: "Don't worry!", line: (w) => `${w} has eaten`, inbox: "has eaten 😋", reply: { id: "love", label: "Send love ❤️" }, motion: "beat", tone: "sun", group: "reply", vibrate: SOFT },
   { id: "ok", emoji: "👍", label: "Okay", title: (w) => `👍 ${w} says okay`, body: "Got your message.", line: (w) => `${w} says okay`, inbox: "says okay 👍", reply: null, motion: "beat", tone: "care", group: "reply", vibrate: SOFT },
   { id: "pranam", emoji: "🙇", label: "Pranam", title: (w) => `🙇 ${w} sends pranam`, body: "With respect and love.", line: (w) => `${w} sends pranam`, inbox: "sent pranam 🙇", reply: { id: "bless", label: "Bless them 🤲" }, motion: "beat", tone: "sun", group: "reply", vibrate: SOFT },
+  { id: "deal", emoji: "🤝", label: "Deal", title: (w) => `🤝 ${w} says deal!`, body: "Bribe accepted 😄", line: (w) => `${w} says deal!`, inbox: "accepted your bribe 🤝", reply: { id: "highfive", label: "High five 🙌" }, motion: "clap", tone: "sun", group: "reply", vibrate: [25, 40, 140] },
   { id: "forgive", emoji: "🤝", label: "Forgiven", title: (w) => `🤝 ${w} forgives you`, body: "All good ❤️", line: (w) => `${w} forgives you`, inbox: "forgave you 🤝", reply: { id: "hug", label: "Hug 🤗" }, motion: "squeeze", tone: "love", group: "reply", vibrate: SQUEEZE },
 ];
 
@@ -78,9 +89,12 @@ const BY_ID = new Map(GESTURES.map((g) => [g.id, g]));
 const OLD_EMOJI: Record<string, string> = { "❤️": "love", "💛": "love", "🤗": "hug", "😘": "kiss", "🥹": "miss", "🙏": "thanks", "☕": "love", "🌙": "night" };
 
 export const gesture = (id: string | null | undefined) => BY_ID.get(id ?? "") ?? BY_ID.get("love")!;
+/** Heartbeats and hugs hold their face inside the gesture; everything else shows the face as a badge so the gesture is fully seen. */
+export const faceInside = (g: Gesture) => g.motion === "beat" || g.motion === "squeeze";
 export const fromEmoji = (emoji: string | null | undefined) => gesture(OLD_EMOJI[emoji ?? ""] ?? "love");
 export const TOP = GESTURES.filter((g) => g.group === "top");
 export const MORE: { name: string; items: Gesture[] }[] = [
+  { name: "Fun", items: GESTURES.filter((g) => g.group === "fun") },
   { name: "Celebrate", items: GESTURES.filter((g) => g.group === "celebrate") },
   { name: "Care", items: GESTURES.filter((g) => g.group === "care") },
   { name: "Family", items: GESTURES.filter((g) => g.group === "family") },
@@ -95,4 +109,5 @@ export const TONES: Record<Tone, { bg: [string, string, string]; ink: string; bu
   calm: { bg: ["#e5efff", "#9dbdf5", "#4a6fc4"], ink: "#0f234a", button: "#3a5fb4" },
   night: { bg: ["#3b3f78", "#24275a", "#0f1133"], ink: "#f4f1ff", button: "#3b3f9c" },
   sun: { bg: ["#fff6d6", "#ffd36b", "#f0a020"], ink: "#4a3205", button: "#c47d0a" },
+  mint: { bg: ["#e0fbf4", "#86e3cc", "#1fa68a"], ink: "#063a30", button: "#14876f" },
 };

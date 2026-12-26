@@ -9,7 +9,7 @@ import { first, type Member, type Person, type Post } from "../lib/api";
 import { feel } from "../lib/feel";
 import { C, WRAP, face, num, shadow } from "../lib/theme";
 import { Avatar, Press, SPRING, Sheet, T, Input } from "./ui";
-import { MORE, TONES, TOP, gesture } from "../lib/gestures";
+import { MORE, TONES, TOP, faceInside, gesture } from "../lib/gestures";
 
 /* ------------------------------------------------------------------ time */
 
@@ -290,12 +290,24 @@ function Shower({ bits, up }: { bits: string[]; up: boolean }) {
   );
 }
 
+/** Drops flying out from the middle (a splash), again and again. */
+function Drop({ e, i }: { e: string; i: number }) {
+  const t = useSharedValue(0);
+  const a = (i / 12) * Math.PI * 2, r = 130 + (i % 3) * 30;
+  useEffect(() => { t.set(withDelay((i % 4) * 50, withRepeat(withSequence(withTiming(1, { duration: 1100, easing: Easing.out(Easing.quad) }), withTiming(1, { duration: 500 })), -1))); }, [t, i]);
+  const st = useAnimatedStyle(() => ({ opacity: t.value < 0.15 ? t.value / 0.15 : Math.max(0, 1 - (t.value - 0.15) / 0.85), transform: [{ translateX: Math.cos(a) * r * t.value }, { translateY: (Math.sin(a) * r + 40) * t.value }, { scale: 0.4 + 0.6 * t.value }] }));
+  return <Animated.Text allowFontScaling={false} style={[{ position: "absolute", fontSize: 26 + (i % 3) * 6 }, st]}>{e}</Animated.Text>;
+}
+function Splash({ bits }: { bits: string[] }) {
+  return <View pointerEvents="none" style={[StyleSheet.absoluteFill, { alignItems: "center", justifyContent: "center" }]}>{Array.from({ length: 12 }, (_, i) => <Drop key={i} i={i} e={bits[i % bits.length]} />)}</View>;
+}
+
 /** What arrives: the gesture, moving the way it feels (a heartbeat, a squeeze, a punch, flowers falling), their words, and a reply in one tap. */
 export function BuzzOverlay({ from, gesture: gid, text, onClose, onBack, onNote }: { from: Person | null; gesture?: string; text?: string | null; onClose: () => void; onBack: (reply: string) => void; onNote: () => void }) {
   const [back, setBack] = useState(false);
   const g = gesture(gid);
   const tone = TONES[g.tone];
-  const scale = useSharedValue(1), rot = useSharedValue(0), shake = useSharedValue(0), bob = useSharedValue(0);
+  const scale = useSharedValue(1), rot = useSharedValue(0), shake = useSharedValue(0), bob = useSharedValue(0), slide = useSharedValue(0), ring = useSharedValue(0);
   const closeRef = useRef(onClose);
   useEffect(() => { closeRef.current = onClose; }, [onClose]);
   useEffect(() => {
@@ -303,8 +315,8 @@ export function BuzzOverlay({ from, gesture: gid, text, onClose, onBack, onNote 
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setBack(false);
     feel.gesture(g.motion, g.vibrate);
-    [scale, rot, shake, bob].forEach((v) => cancelAnimation(v));
-    rot.set(0); shake.set(0); bob.set(0);
+    [scale, rot, shake, bob, slide, ring].forEach((v) => cancelAnimation(v));
+    rot.set(0); shake.set(0); bob.set(0); slide.set(0); ring.set(0);
     if (g.motion === "beat") { scale.set(1); scale.set(withRepeat(withSequence(withTiming(1.12, { duration: 170 }), withTiming(1, { duration: 250 }), withTiming(1.16, { duration: 170 }), withTiming(1, { duration: 810 })), -1)); }
     else if (g.motion === "squeeze") {
       scale.set(1);
@@ -314,6 +326,21 @@ export function BuzzOverlay({ from, gesture: gid, text, onClose, onBack, onNote 
       scale.set(4);
       scale.set(withSequence(withTiming(0.85, { duration: 200, easing: Easing.in(Easing.quad) }), withSpring(1, { damping: 8, stiffness: 220 })));
       shake.set(withDelay(180, withSequence(withTiming(-16, { duration: 50 }), withTiming(14, { duration: 60 }), withTiming(-10, { duration: 60 }), withTiming(7, { duration: 60 }), withTiming(-3, { duration: 50 }), withTiming(0, { duration: 50 }))));
+    } else if (g.motion === "jab") {
+      // A finger pokes in from the side twice; the screen nudges when it lands.
+      scale.set(1);
+      slide.set(260);
+      slide.set(withRepeat(withSequence(withTiming(-14, { duration: 240, easing: Easing.out(Easing.quad) }), withTiming(0, { duration: 150 }), withTiming(0, { duration: 430 }), withTiming(90, { duration: 200 }), withTiming(-10, { duration: 180 }), withTiming(0, { duration: 150 }), withTiming(0, { duration: 900 }), withTiming(260, { duration: 1 })), -1));
+      shake.set(withDelay(240, withSequence(withTiming(-10, { duration: 70 }), withTiming(0, { duration: 120 }))));
+    } else if (g.motion === "wiggle") {
+      scale.set(0.3);
+      scale.set(withSpring(1, SPRING));
+      rot.set(withRepeat(withSequence(withTiming(-14, { duration: 90 }), withTiming(14, { duration: 90 }), withTiming(-12, { duration: 90 }), withTiming(12, { duration: 90 }), withTiming(-8, { duration: 90 }), withTiming(8, { duration: 90 }), withTiming(0, { duration: 80 }), withTiming(0, { duration: 350 })), -1));
+    } else if (g.motion === "clap") {
+      // Slaps in big, settles, again; a white ring bursts each time.
+      scale.set(2.6);
+      scale.set(withRepeat(withSequence(withTiming(0.9, { duration: 220, easing: Easing.in(Easing.quad) }), withSpring(1.1, { damping: 8 }), withTiming(1, { duration: 150 }), withTiming(1, { duration: 900 }), withTiming(2.6, { duration: 1 })), -1));
+      ring.set(withRepeat(withSequence(withTiming(0, { duration: 220 }), withTiming(1, { duration: 520, easing: Easing.out(Easing.quad) }), withTiming(1, { duration: 860 })), -1));
     } else {
       scale.set(0.3);
       scale.set(withSpring(1, SPRING));
@@ -321,21 +348,26 @@ export function BuzzOverlay({ from, gesture: gid, text, onClose, onBack, onNote 
     }
     const t = setTimeout(() => closeRef.current(), text ? 11000 : 7000);
     return () => clearTimeout(t);
-  }, [from, text, g, scale, rot, shake, bob]);
-  const big = useAnimatedStyle(() => ({ transform: [{ translateY: bob.value }, { scale: scale.value }, { rotate: `${rot.value}deg` }] }));
+  }, [from, text, g, scale, rot, shake, bob, slide, ring]);
+  const big = useAnimatedStyle(() => ({ transform: [{ translateX: slide.value }, { translateY: bob.value }, { scale: scale.value }, { rotate: `${rot.value}deg` }] }));
+  const burstRing = useAnimatedStyle(() => ({ opacity: ring.value > 0 && ring.value < 1 ? 1 - ring.value : 0, transform: [{ scale: 0.4 + ring.value * 1.2 }] }));
   const shaken = useAnimatedStyle(() => ({ transform: [{ translateX: shake.value }] }));
-  const ring = g.motion === "beat" || g.motion === "squeeze";
+  const ripples = g.motion === "beat" || g.motion === "squeeze";
   return (
     <Modal visible={Boolean(from)} transparent animationType="fade" statusBarTranslucent onRequestClose={onClose}>
       {from && (
         <Pressable onPress={onClose} style={{ flex: 1 }}>
           <LinearGradient colors={[`${tone.bg[0]}fa`, `${tone.bg[1]}fa`, `${tone.bg[2]}fa`]} locations={[0, 0.55, 1]} style={{ flex: 1 }}>
             {(g.motion === "rain" || g.motion === "rise") && g.bits ? <Shower bits={g.bits} up={g.motion === "rise"} /> : null}
+            {g.motion === "burst" && g.bits ? <Splash bits={g.bits} /> : null}
             <Animated.View style={[{ flex: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 32 }, shaken]}>
               <View style={{ width: 224, height: 224, alignItems: "center", justifyContent: "center" }}>
-                {ring ? [0, 700, 1400].map((d) => <Ripple key={d} delay={d} />) : null}
+                {ripples ? [0, 700, 1400].map((d) => <Ripple key={d} delay={d} />) : null}
+                {g.motion === "clap" ? <Animated.View style={[{ position: "absolute", width: 200, height: 200, borderRadius: 100, borderWidth: 5, borderColor: "rgba(255,255,255,.8)" }, burstRing]} /> : null}
                 <Animated.Text allowFontScaling={false} style={[{ position: "absolute", fontSize: 170, lineHeight: 200 }, big]}>{g.emoji}</Animated.Text>
-                <Animated.View entering={ZoomIn.delay(150).springify()} style={{ marginTop: 8 }}><Avatar p={from} size={84} ring={4} /></Animated.View>
+                {faceInside(g)
+                  ? <Animated.View entering={ZoomIn.delay(150).springify()} style={{ marginTop: 8 }}><Avatar p={from} size={84} ring={4} /></Animated.View>
+                  : <Animated.View entering={ZoomIn.delay(350).springify()} style={{ position: "absolute", right: -12, bottom: -12 }}><Avatar p={from} size={64} ring={4} /></Animated.View>}
               </View>
               <Animated.View entering={FadeIn.delay(200)}>
                 <T style={{ marginTop: 24, fontSize: 28, fontWeight: "700", letterSpacing: -0.5, color: tone.ink, textAlign: "center" }}>{g.line(first(from.name))}</T>

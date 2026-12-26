@@ -6,7 +6,7 @@
  */
 import { memo, useEffect, useRef, useState } from "react";
 import { Image, Pressable, View } from "react-native";
-import Animated, { Easing, FadeIn, ZoomIn, ZoomOut, cancelAnimation, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming, type SharedValue } from "react-native-reanimated";
+import Animated, { Easing, FadeIn, ZoomIn, ZoomOut, cancelAnimation, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withTiming, type SharedValue } from "react-native-reanimated";
 import Svg, { Circle, Defs, Line, Path, RadialGradient, Rect, Stop } from "react-native-svg";
 import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
@@ -73,18 +73,26 @@ export function MorrisMark({ size = 40 }: { size?: number }) {
   );
 }
 
-/** Its square in the Games grid. */
-export function MorrisTile({ onPress }: { onPress: () => void }) {
+/** Its picture in the Games grid: the board itself in gold on emerald, a pearl and a ruby in play (one hops now and then). */
+export function MorrisArt({ size }: { size: number }) {
+  const P = (v: number) => 14 + v * 12;
+  const hop = useSharedValue(0);
+  useEffect(() => { hop.set(withRepeat(withSequence(withDelay(2400, withTiming(1, { duration: 220, easing: Easing.out(Easing.quad) })), withTiming(0, { duration: 260, easing: Easing.in(Easing.quad) }), withTiming(0, { duration: 600 })), -1)); }, [hop]);
+  const hopSt = useAnimatedStyle(() => ({ transform: [{ translateY: -hop.value * size * 0.08 }] }));
+  const coin = size * 0.19;
+  const at = (x: number, y: number) => ({ position: "absolute" as const, left: (P(x) / 100) * size - coin / 2, top: (P(y) / 100) * size - coin / 2 });
   return (
-    <Press onPress={onPress} haptic scale={0.96} style={{ flex: 1, aspectRatio: 1 }}>
-      <LinearGradient colors={["#0b3f33", "#1f7a62"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flex: 1, borderRadius: 22, padding: 12, justifyContent: "space-between", overflow: "hidden" }}>
-        <MorrisMark size={34} />
-        <View>
-          <T numberOfLines={1} style={{ color: "#fff", fontSize: 14.5, fontWeight: "800" }}>9 Men&apos;s Morris</T>
-          <T numberOfLines={1} style={{ color: "rgba(255,255,255,.75)", fontSize: 11.5 }}>1 vs 1 · Daadi</T>
-        </View>
-      </LinearGradient>
-    </Press>
+    <LinearGradient colors={["#2a8f72", "#146050", "#0a3a30"]} locations={[0, 0.55, 1]} start={{ x: 0.3, y: 0.1 }} end={{ x: 0.8, y: 1 }} style={{ width: size, height: size }}>
+      <Svg viewBox="0 0 100 100" width={size} height={size} style={{ position: "absolute" }}>
+        {[0, 1, 2].map((r) => <Rect key={r} x={P(r)} y={P(r)} width={P(6 - r) - P(r)} height={P(6 - r) - P(r)} rx={0.8} fill="none" stroke="#e2bb6e" strokeWidth={1.6} />)}
+        <Path d={`M50 ${P(0)}V${P(2)}M50 ${P(4)}V${P(6)}M${P(0)} 50H${P(2)}M${P(4)} 50H${P(6)}`} stroke="#e2bb6e" strokeWidth={1.6} strokeLinecap="round" />
+        {[0, 1, 2].flatMap((r) => [[r, r], [3, r], [6 - r, r], [6 - r, 3], [6 - r, 6 - r], [3, 6 - r], [r, 6 - r], [r, 3]]).map(([x, y], i) => <Circle key={i} cx={P(x)} cy={P(y)} r={2.4} fill="#e2bb6e" />)}
+      </Svg>
+      <View style={at(0, 0)}><Coin who={0} size={coin} /></View>
+      <View style={at(3, 1)}><Coin who={1} size={coin} /></View>
+      <View style={at(6, 3)}><Coin who={0} size={coin} /></View>
+      <Animated.View style={[at(3, 4), hopSt]}><Coin who={1} size={coin} /></Animated.View>
+    </LinearGradient>
   );
 }
 
