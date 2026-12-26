@@ -62,8 +62,11 @@ export function secretRange(meId: string, guesses: SecretView["guesses"]) {
   return { lo, hi };
 }
 
+/** 9 Men's Morris, as both players see it: every turn so far (replay with morrisRules), whose turn, how it ended. */
+export type MorrisView = { turns: string[]; turn: string | null; winner: string | null; end: null | "pieces" | "blocked" | "draw" | "resign"; gaveUp: string | null };
+
 export type Played = {
-  id: string; circleId: string; kind: "quiz" | "pack" | "trivia" | "secret"; title: string; emoji: string; createdBy: string; live: boolean;
+  id: string; circleId: string; kind: "quiz" | "pack" | "trivia" | "secret" | "morris"; title: string; emoji: string; createdBy: string; live: boolean;
   /** Own time: "open" | "done". Live: "lobby" | "question" | "reveal" | "done". */
   phase: string; step: number; stepAt: string | null; serverNow: string; liveSecs: number;
   people: { id: string; name: string | null; photoUrl: string | null; hue: number }[];
@@ -74,6 +77,8 @@ export type Played = {
   scores: { userId: string; score: number }[] | null;
   scored: boolean;
   secret: SecretView | null;
+  /** 9 Men's Morris (missing from older servers). */
+  morris?: MorrisView | null;
   /** Secret100: optional bet/reward the loser owes the winner (missing from older servers). */
   stake?: string | null;
 };
