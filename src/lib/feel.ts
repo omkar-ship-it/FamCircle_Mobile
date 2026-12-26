@@ -21,6 +21,19 @@ export const feel = {
     beat(0);
     if (twice) beat(1010);
   },
+  /**
+   * A gesture landing: Android plays its own pattern; iPhones get taps shaped like it
+   * (a slow squeeze, a punch's thud, a sparkle of light taps).
+   */
+  gesture: (motion: "beat" | "squeeze" | "punch" | "rain" | "rise", pattern: number[]) => {
+    if (Platform.OS === "android") { Vibration.vibrate([0, ...pattern]); return; }
+    const at = (ms: number, s: Haptics.ImpactFeedbackStyle) => setTimeout(() => Haptics.impactAsync(s).catch(() => {}), ms);
+    const H = Haptics.ImpactFeedbackStyle;
+    if (motion === "beat") { feel.heartbeat(true); return; }
+    if (motion === "squeeze") { [0, 120, 240, 360].forEach((ms, i) => at(ms, i < 2 ? H.Soft : H.Medium)); at(900, H.Soft); return; }
+    if (motion === "punch") { at(0, H.Rigid); at(90, H.Heavy); setTimeout(() => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {}), 200); return; }
+    [0, 140, 280, 420, 700].forEach((ms) => at(ms, H.Light));
+  },
   /** SOS fired. */
   alarm: () => {
     if (Platform.OS === "android") Vibration.vibrate([0, 80, 60, 200]);

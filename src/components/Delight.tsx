@@ -1,7 +1,7 @@
 import { LinearGradient } from "expo-linear-gradient";
 import { Heart, Lock } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
-import { Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Modal, Pressable, StyleSheet, View } from "react-native";
 import Animated, { Easing, FadeIn, FadeOut, ZoomIn, cancelAnimation, interpolate, useAnimatedProps, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withSpring, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle } from "react-native-svg";
@@ -9,6 +9,7 @@ import { first, type Member, type Person, type Post } from "../lib/api";
 import { feel } from "../lib/feel";
 import { C, WRAP, face, num, shadow } from "../lib/theme";
 import { Avatar, Press, SPRING, Sheet, T, Input } from "./ui";
+import { MORE, TONES, TOP, gesture } from "../lib/gestures";
 
 /* ------------------------------------------------------------------ time */
 
@@ -253,8 +254,8 @@ export function HoldHeart({ name, onSend, onNote }: { name: string; onSend: () =
         </LinearGradient>
         <FloatHeart show={sent} />
       </Pressable>
-      <T style={{ marginTop: 8, fontSize: 14, fontWeight: "500", color: C.soft }}>{sent ? `${name} will feel it ❤️` : "Hold to send “thinking of you”"}</T>
-      <Press onPress={onNote} style={{ paddingVertical: 6 }}><T style={{ fontSize: 14, fontWeight: "600", color: "#d23a57" }}>Or send a note with it</T></Press>
+      <T style={{ marginTop: 8, fontSize: 14, fontWeight: "500", color: C.soft }}>{sent ? `${name} will feel it ❤️` : "Hold to send love"}</T>
+      <Press onPress={onNote} style={{ paddingVertical: 6 }}><T style={{ fontSize: 14, fontWeight: "600", color: "#d23a57" }}>🤗 😘 👊 💐 More ways to send love</T></Press>
     </View>
   );
 }
@@ -266,47 +267,94 @@ function Ripple({ delay }: { delay: number }) {
   return <Animated.View style={[StyleSheet.absoluteFill, { borderRadius: 999, borderWidth: 2, borderColor: "rgba(255,255,255,.6)" }, st]} />;
 }
 
-/** What arrives: their face inside a beating heart (or their emoji), their words, and a way back. */
-export function BuzzOverlay({ from, emoji = "❤️", text, onClose, onBack, onNote }: { from: Person | null; emoji?: string; text?: string | null; onClose: () => void; onBack: () => void; onNote: () => void }) {
+/** Bits that shower down (flowers, confetti) or stream up (kisses, thanks) behind the gesture. */
+function ShowerBit({ e, i, up, H }: { e: string; i: number; up: boolean; H: number }) {
+  const t = useSharedValue(0);
+  const dur = 3200 + (i % 4) * 500, size = 24 + ((i * 7) % 18), x = ((i * 37) % 100) / 100;
+  useEffect(() => { t.set(withDelay((i % 5) * 450, withRepeat(withTiming(1, { duration: dur, easing: up ? Easing.out(Easing.quad) : Easing.linear }), -1))); }, [t, i, dur, up]);
+  const st = useAnimatedStyle(() => ({
+    transform: [
+      { translateY: up ? H + 40 - t.value * (H + 120) : -60 + t.value * (H + 120) },
+      { translateX: Math.sin(t.value * Math.PI * 2) * 22 * (i % 2 ? 1 : -1) },
+      { rotate: `${t.value * 40 * (i % 2 ? 1 : -1)}deg` },
+    ],
+  }));
+  return <Animated.Text allowFontScaling={false} style={[{ position: "absolute", top: 0, left: `${x * 100}%`, fontSize: size }, st]}>{e}</Animated.Text>;
+}
+function Shower({ bits, up }: { bits: string[]; up: boolean }) {
+  const [H, setH] = useState(0);
+  return (
+    <View pointerEvents="none" onLayout={(e) => setH(e.nativeEvent.layout.height)} style={[StyleSheet.absoluteFill, { overflow: "hidden" }]}>
+      {H > 0 ? Array.from({ length: 14 }, (_, i) => <ShowerBit key={i} i={i} e={bits[i % bits.length]} up={up} H={H} />) : null}
+    </View>
+  );
+}
+
+/** What arrives: the gesture, moving the way it feels (a heartbeat, a squeeze, a punch, flowers falling), their words, and a reply in one tap. */
+export function BuzzOverlay({ from, gesture: gid, text, onClose, onBack, onNote }: { from: Person | null; gesture?: string; text?: string | null; onClose: () => void; onBack: (reply: string) => void; onNote: () => void }) {
   const [back, setBack] = useState(false);
-  const beat = useSharedValue(1);
+  const g = gesture(gid);
+  const tone = TONES[g.tone];
+  const scale = useSharedValue(1), rot = useSharedValue(0), shake = useSharedValue(0), bob = useSharedValue(0);
   const closeRef = useRef(onClose);
   useEffect(() => { closeRef.current = onClose; }, [onClose]);
   useEffect(() => {
     if (!from) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setBack(false);
-    feel.heartbeat(true);
-    beat.set(withRepeat(withSequence(withTiming(1.12, { duration: 170 }), withTiming(1, { duration: 250 }), withTiming(1.16, { duration: 170 }), withTiming(1, { duration: 810 })), -1));
+    feel.gesture(g.motion, g.vibrate);
+    [scale, rot, shake, bob].forEach((v) => cancelAnimation(v));
+    rot.set(0); shake.set(0); bob.set(0);
+    if (g.motion === "beat") { scale.set(1); scale.set(withRepeat(withSequence(withTiming(1.12, { duration: 170 }), withTiming(1, { duration: 250 }), withTiming(1.16, { duration: 170 }), withTiming(1, { duration: 810 })), -1)); }
+    else if (g.motion === "squeeze") {
+      scale.set(1);
+      scale.set(withRepeat(withSequence(withTiming(1.28, { duration: 900, easing: Easing.inOut(Easing.quad) }), withTiming(1.22, { duration: 300 }), withTiming(1, { duration: 1000, easing: Easing.inOut(Easing.quad) })), -1));
+      rot.set(withRepeat(withSequence(withTiming(-4, { duration: 700 }), withTiming(4, { duration: 1400 }), withTiming(0, { duration: 700 })), -1));
+    } else if (g.motion === "punch") {
+      scale.set(4);
+      scale.set(withSequence(withTiming(0.85, { duration: 200, easing: Easing.in(Easing.quad) }), withSpring(1, { damping: 8, stiffness: 220 })));
+      shake.set(withDelay(180, withSequence(withTiming(-16, { duration: 50 }), withTiming(14, { duration: 60 }), withTiming(-10, { duration: 60 }), withTiming(7, { duration: 60 }), withTiming(-3, { duration: 50 }), withTiming(0, { duration: 50 }))));
+    } else {
+      scale.set(0.3);
+      scale.set(withSpring(1, SPRING));
+      bob.set(withRepeat(withSequence(withTiming(-10, { duration: 1200, easing: Easing.inOut(Easing.quad) }), withTiming(0, { duration: 1200, easing: Easing.inOut(Easing.quad) })), -1));
+    }
     const t = setTimeout(() => closeRef.current(), text ? 11000 : 7000);
     return () => clearTimeout(t);
-  }, [from, text, beat]);
-  const heart = useAnimatedStyle(() => ({ transform: [{ scale: beat.value }] }));
+  }, [from, text, g, scale, rot, shake, bob]);
+  const big = useAnimatedStyle(() => ({ transform: [{ translateY: bob.value }, { scale: scale.value }, { rotate: `${rot.value}deg` }] }));
+  const shaken = useAnimatedStyle(() => ({ transform: [{ translateX: shake.value }] }));
+  const ring = g.motion === "beat" || g.motion === "squeeze";
   return (
     <Modal visible={Boolean(from)} transparent animationType="fade" statusBarTranslucent onRequestClose={onClose}>
       {from && (
         <Pressable onPress={onClose} style={{ flex: 1 }}>
-          <LinearGradient colors={["rgba(255,222,226,.98)", "rgba(255,145,165,.98)", "rgba(214,70,110,.98)"]} locations={[0, 0.55, 1]} style={{ flex: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 32 }}>
-            <View style={{ width: 224, height: 224, alignItems: "center", justifyContent: "center" }}>
-              {[0, 700, 1400].map((d) => <Ripple key={d} delay={d} />)}
-              <Animated.Text allowFontScaling={false} style={[{ position: "absolute", fontSize: 180, lineHeight: 210 }, heart]}>{emoji}</Animated.Text>
-              <Animated.View entering={ZoomIn.delay(150).springify()} style={{ marginTop: 8 }}><Avatar p={from} size={84} ring={4} /></Animated.View>
-            </View>
-            <Animated.View entering={FadeIn.delay(200)}>
-              <T style={{ marginTop: 24, fontSize: 28, fontWeight: "700", letterSpacing: -0.5, color: "#4a0f1e", textAlign: "center" }}>{text ? `From ${first(from.name)}` : `${first(from.name)} is thinking of you`}</T>
-            </Animated.View>
-            {text ? (
-              <Animated.View entering={FadeIn.delay(300)} style={{ marginTop: 12, maxWidth: 320, borderRadius: 22, backgroundColor: "rgba(255,255,255,.85)", paddingHorizontal: 20, paddingVertical: 14 }}>
-                <T style={{ fontSize: 19, fontWeight: "500", color: "#4a0f1e", textAlign: "center" }}>“{text}”</T>
+          <LinearGradient colors={[`${tone.bg[0]}fa`, `${tone.bg[1]}fa`, `${tone.bg[2]}fa`]} locations={[0, 0.55, 1]} style={{ flex: 1 }}>
+            {(g.motion === "rain" || g.motion === "rise") && g.bits ? <Shower bits={g.bits} up={g.motion === "rise"} /> : null}
+            <Animated.View style={[{ flex: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 32 }, shaken]}>
+              <View style={{ width: 224, height: 224, alignItems: "center", justifyContent: "center" }}>
+                {ring ? [0, 700, 1400].map((d) => <Ripple key={d} delay={d} />) : null}
+                <Animated.Text allowFontScaling={false} style={[{ position: "absolute", fontSize: 170, lineHeight: 200 }, big]}>{g.emoji}</Animated.Text>
+                <Animated.View entering={ZoomIn.delay(150).springify()} style={{ marginTop: 8 }}><Avatar p={from} size={84} ring={4} /></Animated.View>
+              </View>
+              <Animated.View entering={FadeIn.delay(200)}>
+                <T style={{ marginTop: 24, fontSize: 28, fontWeight: "700", letterSpacing: -0.5, color: tone.ink, textAlign: "center" }}>{g.line(first(from.name))}</T>
               </Animated.View>
-            ) : null}
-            <Animated.View entering={FadeIn.delay(350)}>
-              <Press onPress={() => { if (!back) { setBack(true); feel.heartbeat(); onBack(); setTimeout(onClose, 1100); } }} style={[{ marginTop: 28, minHeight: 54, borderRadius: 999, backgroundColor: "#fff", paddingHorizontal: 28, alignItems: "center", justifyContent: "center" }, shadow(8, 20, 0.2)]}>
-                <T style={{ fontSize: 17, fontWeight: "700", color: "#d23a57" }}>{back ? "Sent ❤️" : "Send one back ❤️"}</T>
-              </Press>
+              {text ? (
+                <Animated.View entering={FadeIn.delay(300)} style={{ marginTop: 12, maxWidth: 320, borderRadius: 22, backgroundColor: "rgba(255,255,255,.85)", paddingHorizontal: 20, paddingVertical: 14 }}>
+                  <T style={{ fontSize: 19, fontWeight: "500", color: "#2a1a1f", textAlign: "center" }}>“{text}”</T>
+                </Animated.View>
+              ) : null}
+              {g.reply ? (
+                <Animated.View entering={FadeIn.delay(350)}>
+                  <Press onPress={() => { if (!back && g.reply) { setBack(true); feel.done(); onBack(g.reply.id); setTimeout(onClose, 1100); } }} style={[{ marginTop: 28, minHeight: 54, borderRadius: 999, backgroundColor: "#fff", paddingHorizontal: 28, alignItems: "center", justifyContent: "center" }, shadow(8, 20, 0.2)]}>
+                    <T style={{ fontSize: 17, fontWeight: "700", color: tone.button }}>{back ? `Sent ${gesture(g.reply.id).emoji}` : g.reply.label}</T>
+                  </Press>
+                </Animated.View>
+              ) : null}
+              <Press onPress={() => { onClose(); onNote(); }} style={{ marginTop: 12, padding: 6 }}><T style={{ fontSize: 15, fontWeight: "600", color: tone.ink, opacity: 0.8 }}>Reply with something else</T></Press>
+              <T style={{ marginTop: 20, fontSize: 13, color: tone.ink, opacity: 0.6 }}>Tap anywhere to close</T>
             </Animated.View>
-            <Press onPress={() => { onClose(); onNote(); }} style={{ marginTop: 12, padding: 6 }}><T style={{ fontSize: 15, fontWeight: "600", color: "rgba(74,15,30,.8)" }}>Reply with a note</T></Press>
-            <T style={{ marginTop: 20, fontSize: 13, color: "rgba(74,15,30,.6)" }}>Tap anywhere to close</T>
           </LinearGradient>
         </Pressable>
       )}
@@ -316,45 +364,57 @@ export function BuzzOverlay({ from, emoji = "❤️", text, onClose, onBack, onN
 
 /* ------------------------------------------------------------------ send love */
 
-export const LOVE = ["❤️", "💛", "🤗", "😘", "🥹", "🙏", "☕", "🌙"];
-const PHRASES = ["Thinking of you", "Miss you", "Love you", "Proud of you", "Call me when free", "Chai later?", "Good night", "Take care"];
-
-/** A buzz with something to say: pick a feeling, a few words if you like. */
-export function LoveSheet({ to, onClose, onSend }: { to: Person | null; onClose: () => void; onSend: (emoji: string, text: string) => void }) {
-  const [emoji, setEmoji] = useState("❤️");
+/** Send Love: the six everyday gestures big, the rest one glance below, a few words if you like. */
+export function LoveSheet({ to, onClose, onSend }: { to: Person | null; onClose: () => void; onSend: (gesture: string, text: string) => void }) {
+  const [pick, setPick] = useState("love");
   const [text, setText] = useState("");
-  const send = () => { onSend(emoji, text.trim()); setText(""); setEmoji("❤️"); onClose(); };
+  const g = gesture(pick);
+  const choose = (id: string) => { feel.tap(); setPick(id); };
+  const send = () => { onSend(pick, text.trim()); setText(""); setPick("love"); onClose(); };
   const insets = useSafeAreaInsets();
   return (
-    <Sheet open={Boolean(to)} onClose={onClose}>
+    <Sheet open={Boolean(to)} onClose={onClose} tall>
       {to && (
         <View style={{ paddingBottom: Math.max(0, 8 - insets.bottom) }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 12, marginTop: 4 }}>
-            <View><Avatar p={to} size={48} /><T style={{ position: "absolute", right: -6, bottom: -6, fontSize: 20 }}>{emoji}</T></View>
+            <View><Avatar p={to} size={48} /><Animated.Text key={pick} entering={ZoomIn.springify()} allowFontScaling={false} style={{ position: "absolute", right: -7, bottom: -7, fontSize: 22 }}>{g.emoji}</Animated.Text></View>
             <View style={{ flex: 1 }}>
-              <T style={{ fontSize: 19, fontWeight: "600" }}>Send love to {first(to.name)}</T>
-              <T style={{ fontSize: 13, color: C.soft }}>Their phone buzzes with a heartbeat</T>
+              <T style={{ fontSize: 19, fontWeight: "600" }}>Send to {first(to.name)}</T>
+              <T numberOfLines={1} style={{ fontSize: 13, color: C.soft }}>{g.label} · {g.body}</T>
             </View>
           </View>
-          <View style={{ marginTop: 16, flexDirection: "row", justifyContent: "space-between", gap: 6 }}>
-            {LOVE.map((e) => (
-              <Press key={e} scale={1.15} accessibilityLabel={`Send ${e}`} accessibilityState={{ selected: emoji === e }} onPress={() => { feel.tap(); setEmoji(e); }} style={{ flex: 1, aspectRatio: 1, maxWidth: 52, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: emoji === e ? C.loveSoft : C.card, borderWidth: 2, borderColor: emoji === e ? C.love : "transparent" }}>
-                <T allowFontScaling={false} style={{ fontSize: 22 }}>{e}</T>
-              </Press>
-            ))}
+          <View style={{ marginTop: 16, flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+            {TOP.map((x) => {
+              const on = pick === x.id;
+              return (
+                <Press key={x.id} scale={0.94} accessibilityLabel={x.label} accessibilityState={{ selected: on }} onPress={() => choose(x.id)} style={[{ width: "31.5%", paddingVertical: 12, borderRadius: 18, alignItems: "center", gap: 4, backgroundColor: on ? C.loveSoft : C.card, borderWidth: 2, borderColor: on ? C.love : "transparent" }, on ? null : shadow(1, 2, 0.05)]}>
+                  <T allowFontScaling={false} style={{ fontSize: 30, lineHeight: 36 }}>{x.emoji}</T>
+                  <T style={{ fontSize: 13.5, fontWeight: "600" }}>{x.label}</T>
+                </Press>
+              );
+            })}
           </View>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{ marginTop: 12, marginHorizontal: -20 }} contentContainerStyle={{ paddingHorizontal: 20, gap: 8 }}>
-            {PHRASES.map((ph) => (
-              <Press key={ph} onPress={() => setText(ph)} style={{ borderRadius: 999, paddingHorizontal: 14, paddingVertical: 9, backgroundColor: text === ph ? C.love : C.card }}>
-                <T style={{ fontSize: 14, fontWeight: "500", color: text === ph ? "#fff" : C.ink }}>{ph}</T>
-              </Press>
-            ))}
-          </ScrollView>
-          <View style={{ marginTop: 12, flexDirection: "row", alignItems: "center", gap: 8 }}>
-            <Input accessibilityLabel="Add a few words" value={text} maxLength={80} onChangeText={setText} onSubmitEditing={send} returnKeyType="send" placeholder="Add a few words" placeholderTextColor={C.faint} style={{ flex: 1, minHeight: 50, borderRadius: 16, backgroundColor: C.card, borderWidth: 1.5, borderColor: C.line, paddingHorizontal: 16, fontSize: 16, color: C.ink }} />
+          {MORE.map((sec) => (
+            <View key={sec.name} style={{ marginTop: 14 }}>
+              <T style={{ paddingHorizontal: 4, fontSize: 11.5, fontWeight: "600", letterSpacing: 0.9, color: C.faint }}>{sec.name.toUpperCase()}</T>
+              <View style={{ marginTop: 6, flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                {sec.items.map((x) => {
+                  const on = pick === x.id;
+                  return (
+                    <Press key={x.id} accessibilityLabel={x.label} accessibilityState={{ selected: on }} onPress={() => choose(x.id)} style={{ flexDirection: "row", alignItems: "center", gap: 6, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8, backgroundColor: on ? C.love : C.card }}>
+                      <T allowFontScaling={false} style={{ fontSize: 16 }}>{x.emoji}</T>
+                      <T style={{ fontSize: 13.5, fontWeight: "500", color: on ? "#fff" : C.ink }}>{x.label}</T>
+                    </Press>
+                  );
+                })}
+              </View>
+            </View>
+          ))}
+          <View style={{ marginTop: 16, flexDirection: "row", alignItems: "center", gap: 8 }}>
+            <Input accessibilityLabel="Add a few words" value={text} maxLength={80} onChangeText={setText} onSubmitEditing={send} returnKeyType="send" placeholder="Add a few words (optional)" placeholderTextColor={C.faint} style={{ flex: 1, minHeight: 50, borderRadius: 16, backgroundColor: C.card, borderWidth: 1.5, borderColor: C.line, paddingHorizontal: 16, fontSize: 16, color: C.ink }} />
             <Press onPress={send}>
               <LinearGradient colors={["#ff6f86", C.love]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ minHeight: 50, borderRadius: 999, paddingHorizontal: 20, alignItems: "center", justifyContent: "center" }}>
-                <T style={{ color: "#fff", fontSize: 16, fontWeight: "700" }}>Send {emoji}</T>
+                <T style={{ color: "#fff", fontSize: 16, fontWeight: "700" }}>Send {g.emoji}</T>
               </LinearGradient>
             </Press>
           </View>

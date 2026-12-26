@@ -13,7 +13,7 @@ export async function setupChannels() {
   if (Platform.OS !== "android") return;
   await Promise.all([
     Notifications.setNotificationChannelAsync("sos", { name: "SOS alerts", importance: AndroidImportance.MAX, vibrationPattern: [0, 400, 150, 400, 150, 800], lightColor: "#e0453f", bypassDnd: true, lockscreenVisibility: AndroidNotificationVisibility.PUBLIC, sound: "default" }),
-    Notifications.setNotificationChannelAsync("buzz", { name: "Thinking of you", importance: AndroidImportance.HIGH, vibrationPattern: [0, 90, 110, 160, 650, 90, 110, 160], lightColor: "#e2304f", sound: "default" }),
+    Notifications.setNotificationChannelAsync("buzz", { name: "Love & gestures", importance: AndroidImportance.HIGH, vibrationPattern: [0, 90, 110, 160, 650, 90, 110, 160], lightColor: "#e2304f", sound: "default" }),
     // Reactions, RSVPs, someone leaving a place: in the shade, without a sound.
     Notifications.setNotificationChannelAsync("quiet", { name: "Quiet updates", importance: AndroidImportance.LOW, vibrationPattern: null, sound: null }),
     Notifications.setNotificationChannelAsync("default", { name: "Family updates", importance: AndroidImportance.HIGH, vibrationPattern: [0, 80], lightColor: "#1d5a45", sound: "default" }),
