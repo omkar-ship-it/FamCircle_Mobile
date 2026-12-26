@@ -1,6 +1,6 @@
 import { useLocalSearchParams } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { CircleSetup, Profile, Welcome } from "../components/Auth";
 import { Main } from "../components/Main";
@@ -23,10 +23,13 @@ export default function Root() {
 
   // Couldn't reach the server at start-up (a weak or stalled connection): still signed in, just waiting.
   const [unreachable, setUnreachable] = useState(0);
+  // Asked for twice at once (the app coming back also sends screen time, then reloads): one request.
+  const loading = useRef<Promise<MeData> | null>(null);
   const load = useCallback(async () => {
     if (!(await getToken())) { setData({ me: null }); return; }
     try {
-      setData(await api<MeData>("/api/me"));
+      loading.current ??= api<MeData>("/api/me").finally(() => { loading.current = null; });
+      setData(await loading.current);
       setUnreachable(0);
     } catch (e) {
       // A session that ended elsewhere: start again at sign-in.

@@ -9,7 +9,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
 import Animated, { FadeIn, LinearTransition } from "react-native-reanimated";
 import { BookOpen, Check, ChevronRight, History, Plus, Trash2, X } from "lucide-react-native";
-import { api, ApiError, first, usePoll, type CircleState, type Person } from "../lib/api";
+import { api, ApiError, first, holdPolls, usePoll, type CircleState, type Person } from "../lib/api";
 import { type GameRow, type GamesHub, type Played } from "../lib/gameKinds";
 import { C, num } from "../lib/theme";
 import { Avatar, Button, Field, Press, Sheet, T, useToast } from "./ui";
@@ -456,6 +456,9 @@ function GameSheet({ id, me, onClose, onSwitch }: { id: string | null; me: Perso
     })();
     return () => { stop = true; };
   }, [id, take]);
+  // While a game is open, the screens behind it (map, circle, alerts) stop refreshing: the phone
+  // only works on the game. They catch up a moment after it closes.
+  useEffect(() => { if (id) return holdPolls(); }, [id]);
   // Secret100: check often while the other person moves; on my own turn nothing changes, so rarely.
   const every = !g || g.phase === "done" ? 0 : g.kind === "secret" ? (g.secret?.turn === me.id ? 15_000 : 2000) : g.kind === "morris" ? (g.morris?.turn === me.id ? 15_000 : 2000) : g.live ? 1500 : 5000;
   useEffect(() => {
@@ -529,7 +532,7 @@ function GameSheet({ id, me, onClose, onSwitch }: { id: string | null; me: Perso
   };
   const next = async () => { if (!g) return; setBusy(true); await api<Played>(`/api/games/${g.id}/next`, { body: {} }).then(take).catch((e) => say((e as Error).message)); setBusy(false); };
   return (
-    <Sheet open={Boolean(id)} onClose={close} title={g ? (g.kind === "secret" || g.kind === "morris" ? g.title : `${g.emoji} ${g.title}`) : "Game"} tall>
+    <Sheet open={Boolean(id)} onClose={close} title={g ? (g.kind === "secret" || g.kind === "morris" ? g.title : `${g.emoji} ${g.title}`) : "Game"} tall full={g?.kind === "morris"}>
       {!g ? (
         <View style={{ height: 160, alignItems: "center", justifyContent: "center", gap: 10 }}>
           <ActivityIndicator color={C.ink} />

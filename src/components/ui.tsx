@@ -139,7 +139,8 @@ export const PLACE_ICON: Record<string, string> = { home: "🏠", school: "🎒"
  * A bottom sheet: slides up, drags down to close, sits above the keyboard.
  * It stays mounted through its closing slide, so closing feels as good as opening.
  */
-export function Sheet({ open, onClose, title, children, scroll = true, footer, tall, scrollLocked = false }: { open: boolean; onClose: () => void; title?: string; children: ReactNode; scroll?: boolean; footer?: ReactNode; tall?: boolean; scrollLocked?: boolean }) {
+/** `full`: covers the whole screen (games), content stretched to fill it. */
+export function Sheet({ open, onClose, title, children, scroll = true, footer, tall, full = false, scrollLocked = false }: { open: boolean; onClose: () => void; title?: string; children: ReactNode; scroll?: boolean; footer?: ReactNode; tall?: boolean; full?: boolean; scrollLocked?: boolean }) {
   const [shown, setShown] = useState(open);
   const insets = useSafeAreaInsets();
   const kb = useKeyboard();
@@ -182,7 +183,7 @@ export function Sheet({ open, onClose, title, children, scroll = true, footer, t
           <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(22,32,27,.4)" }, scrim]}>
             <Pressable accessibilityLabel="Close" style={{ flex: 1 }} onPress={close} />
           </Animated.View>
-          <Animated.View accessibilityViewIsModal style={[{ backgroundColor: C.bg, borderTopLeftRadius: 28, borderTopRightRadius: 28, maxHeight: tall ? "96%" : "92%", paddingBottom: kb > 0 ? kb + 8 : Math.max(insets.bottom, 12) }, shadow(-10, 40, 0.25), panel]}>
+          <Animated.View accessibilityViewIsModal style={[{ backgroundColor: C.bg, borderTopLeftRadius: full ? 0 : 28, borderTopRightRadius: full ? 0 : 28, ...(full ? { height: "100%", paddingTop: insets.top } : { maxHeight: tall ? "96%" : "92%" }), paddingBottom: kb > 0 ? kb + 8 : Math.max(insets.bottom, 12) }, shadow(-10, 40, 0.25), panel]}>
             <GestureDetector gesture={pan}>
               <View>
                 <View style={{ alignSelf: "center", width: 40, height: 6, borderRadius: 3, backgroundColor: C.line, marginTop: 10 }} />
@@ -195,7 +196,7 @@ export function Sheet({ open, onClose, title, children, scroll = true, footer, t
               </View>
             </GestureDetector>
             {scroll ? (
-              <ScrollView keyboardShouldPersistTaps="handled" scrollEnabled={!scrollLocked} style={{ flexShrink: 1 }} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 8, paddingBottom: 16 }}>{children}</ScrollView>
+              <ScrollView keyboardShouldPersistTaps="handled" scrollEnabled={!scrollLocked} style={{ flexShrink: 1 }} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 8, paddingBottom: 16, ...(full ? { flexGrow: 1 } : null) }}>{children}</ScrollView>
             ) : (
               <View style={{ paddingHorizontal: 20, paddingTop: 8, flexShrink: 1 }}>{children}</View>
             )}

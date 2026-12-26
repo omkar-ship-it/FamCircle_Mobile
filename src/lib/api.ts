@@ -203,6 +203,25 @@ export function prefetch(path: string) {
 }
 
 /** Polls a path while the app is in front; refresh() fetches now. */
+/**
+ * One request per path at a time: when several screens want the same thing at
+ * once (they all refresh when the app comes back), they share one answer
+ * instead of queueing up copies (Android sends only 5 at a time per server).
+ */
+const pulling = new Map<string, Promise<unknown>>();
+function pullShared<T>(path: string) {
+  let p = pulling.get(path) as Promise<T> | undefined;
+  if (!p) { p = api<T>(path).finally(() => pulling.delete(path)); pulling.set(path, p); }
+  return p;
+}
+/** While a game is open, the screens behind it stop refreshing (they catch up after). Returns the release. */
+let held = 0;
+export function holdPolls() {
+  held++;
+  let done = false;
+  return () => { if (!done) { done = true; held--; } };
+}
+
 export function usePoll<T>(path: string | null, every: number, merge?: (fresh: T) => T) {
   // Fresh data from the server is laid under what's still on its way there.
   const mergeRef = useRef(merge);
@@ -217,10 +236,12 @@ export function usePoll<T>(path: string | null, every: number, merge?: (fresh: T
       return next;
     });
   }, [path]);
-  const refresh = useCallback(async () => {
+  // `shared`: a background refresh may join one already on its way. A refresh asked for
+  // after a change (the returned `refresh`) always fetches anew.
+  const pull = useCallback(async (shared: boolean) => {
     if (!path) return;
     try {
-      const fresh = await api<T>(path);
+      const fresh = shared ? await pullShared<T>(path) : await api<T>(path);
       const d = mergeRef.current ? mergeRef.current(fresh) : fresh;
       cache.set(path, d);
       if (live.current === path) { setDataRaw(d); setError(null); }
@@ -228,6 +249,7 @@ export function usePoll<T>(path: string | null, every: number, merge?: (fresh: T
       if (live.current === path) setError((e as Error).message);
     }
   }, [path]);
+  const refresh = useCallback(() => pull(false), [pull]);
   useEffect(() => {
     live.current = path;
     if (!path) return;
@@ -235,14 +257,16 @@ export function usePoll<T>(path: string | null, every: number, merge?: (fresh: T
     setDataRaw((cache.get(path) as T) ?? null);
     let t: ReturnType<typeof setTimeout> | undefined;
     let stopped = false;
+    let first = true;
     const tick = async () => {
-      if (AppState.currentState === "active") await refresh();
+      if (AppState.currentState === "active" && (first || !held)) await pull(true);
+      first = false;
       if (!stopped) t = setTimeout(tick, every);
     };
     tick();
-    const sub = AppState.addEventListener("change", (s) => { if (s === "active") refresh(); });
+    const sub = AppState.addEventListener("change", (s) => { if (s === "active" && !held) pull(true); });
     return () => { stopped = true; if (t) clearTimeout(t); sub.remove(); };
-  }, [path, every, refresh]);
+  }, [path, every, pull]);
   return { data, error, refresh, setData };
 }
 

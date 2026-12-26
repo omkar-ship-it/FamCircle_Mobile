@@ -7,7 +7,7 @@
 import { memo, useEffect, useRef, useState } from "react";
 import { Image, Pressable, View } from "react-native";
 import Animated, { Easing, FadeIn, ZoomIn, ZoomOut, cancelAnimation, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming, type SharedValue } from "react-native-reanimated";
-import Svg, { Circle, Defs, Line, LinearGradient as SvgLinear, Path, RadialGradient, Rect, Stop } from "react-native-svg";
+import Svg, { Circle, Defs, Line, Path, RadialGradient, Rect, Stop } from "react-native-svg";
 import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
 import { createAudioPlayer, type AudioPlayer } from "expo-audio";
@@ -19,7 +19,6 @@ import { C } from "../../lib/theme";
 import { Avatar, Button, Press, T } from "../ui";
 import { Confetti } from "../Confetti";
 
-const WOOD = "#8a5428";
 /** Pearl and ruby coins, drawn once as pictures: light to show, same on every phone. */
 const COIN = [require("../../../assets/morris/pearl.png"), require("../../../assets/morris/ruby.png")];
 
@@ -62,7 +61,7 @@ function Coin({ who, size }: { who: number; size: number }) {
 /** The 9 Men's Morris mark: a little wooden board with two pieces. */
 export function MorrisMark({ size = 40 }: { size?: number }) {
   return (
-    <LinearGradient colors={["#7a4a26", "#3d2210"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: size, height: size, borderRadius: size * 0.32, overflow: "hidden", borderBottomWidth: size * 0.07, borderBottomColor: "rgba(0,0,0,.2)" }}>
+    <LinearGradient colors={["#1f7a62", "#0b3f33"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: size, height: size, borderRadius: size * 0.32, overflow: "hidden", borderBottomWidth: size * 0.07, borderBottomColor: "rgba(0,0,0,.2)" }}>
       <Svg viewBox="0 0 40 40" width={size} height={size} style={{ position: "absolute" }}>
         <Rect x="7" y="7" width="26" height="26" rx="1" fill="none" stroke="#e2bb6e" strokeWidth="2.2" opacity={0.9} />
         <Rect x="14" y="14" width="12" height="12" rx="1" fill="none" stroke="#e2bb6e" strokeWidth="2.2" opacity={0.9} />
@@ -78,7 +77,7 @@ export function MorrisMark({ size = 40 }: { size?: number }) {
 export function MorrisTile({ onPress }: { onPress: () => void }) {
   return (
     <Press onPress={onPress} haptic scale={0.96} style={{ flex: 1, aspectRatio: 1 }}>
-      <LinearGradient colors={["#2e1809", "#8a5428"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flex: 1, borderRadius: 22, padding: 12, justifyContent: "space-between", overflow: "hidden" }}>
+      <LinearGradient colors={["#0b3f33", "#1f7a62"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flex: 1, borderRadius: 22, padding: 12, justifyContent: "space-between", overflow: "hidden" }}>
         <MorrisMark size={34} />
         <View>
           <T numberOfLines={1} style={{ color: "#fff", fontSize: 14.5, fontWeight: "800" }}>9 Men&apos;s Morris</T>
@@ -89,27 +88,32 @@ export function MorrisTile({ onPress }: { onPress: () => void }) {
   );
 }
 
-/** The walnut board: brass inlay lines and recessed holes. Drawn once per size, never on a refresh. */
-const Wood = memo(function Wood({ size }: { size: number }) {
+/** Board colours: emerald is the default; the 🎨 button cycles them (remembered on this phone). */
+const THEMES = [
+  { id: "emerald", name: "Emerald", a: "#1f7a62", b: "#0b3f33", line: "#d9ae5c" },
+  { id: "navy", name: "Midnight", a: "#2b3f78", b: "#121b3d", line: "#d9ae5c" },
+  { id: "plum", name: "Plum", a: "#5b2f63", b: "#2a1230", line: "#d9ae5c" },
+  { id: "sand", name: "Sand", a: "#efd9b0", b: "#d2b07a", line: "#8a5a26" },
+] as const;
+type Theme = (typeof THEMES)[number];
+
+/** The board: a soft-lit felt, gold inlay lines and recessed holes. Drawn once per size and colour, never on a refresh. */
+const Board = memo(function Board({ size, t }: { size: number; t: Theme }) {
   const c = (v: number) => 50 + v * 100;
   const lines = MILLS.map((m) => [m[0], m[2]]);
   return (
     <Svg viewBox="0 0 700 700" width={size} height={size} style={{ position: "absolute" }}>
       <Defs>
-        <SvgLinear id="mf" x1="0" y1="0" x2="1" y2="1"><Stop offset="0" stopColor="#5e351a" /><Stop offset="1" stopColor="#2a1608" /></SvgLinear>
-        <SvgLinear id="mw" x1="0" y1="0" x2=".3" y2="1"><Stop offset="0" stopColor="#8a5530" /><Stop offset=".55" stopColor="#6b3f20" /><Stop offset="1" stopColor="#4a2a13" /></SvgLinear>
-        <SvgLinear id="mb" x1="0" y1="0" x2="1" y2="1"><Stop offset="0" stopColor="#f6dc9c" /><Stop offset=".5" stopColor="#d9ae5c" /><Stop offset="1" stopColor="#b88a3c" /></SvgLinear>
-        <RadialGradient id="mh" cx=".5" cy=".38" r=".62"><Stop offset="0" stopColor="#0d0602" /><Stop offset=".75" stopColor="#24130a" /><Stop offset="1" stopColor="#3a2312" /></RadialGradient>
+        <RadialGradient id="mf" cx=".5" cy=".45" r=".75"><Stop offset="0" stopColor={t.a} /><Stop offset="1" stopColor={t.b} /></RadialGradient>
+        <RadialGradient id="mh" cx=".5" cy=".38" r=".62"><Stop offset="0" stopColor="#000" stopOpacity={0.78} /><Stop offset="1" stopColor="#000" stopOpacity={0.28} /></RadialGradient>
       </Defs>
-      <Rect width="700" height="700" rx="40" fill="url(#mf)" />
-      <Rect x="14" y="14" width="672" height="672" rx="30" fill="url(#mw)" />
-      <Rect x="14.5" y="14.5" width="671" height="671" rx="30" fill="none" stroke="#c89a55" strokeOpacity={0.35} strokeWidth={1.5} />
-      {[70, 130, 205, 290, 365, 440, 515, 590, 650].map((y, i) => <Path key={y} d={`M14 ${y} C 190 ${y + (i % 2 ? 16 : -12)}, 430 ${y + (i % 2 ? -14 : 18)}, 686 ${y + 5}`} fill="none" stroke="#f3d3a0" strokeOpacity={0.07} strokeWidth={3} />)}
-      {lines.map(([a, b], i) => <Line key={`s${i}`} x1={c(POINTS[a][0])} y1={c(POINTS[a][1]) + 2.5} x2={c(POINTS[b][0])} y2={c(POINTS[b][1]) + 2.5} stroke="#1b0d04" strokeOpacity={0.7} strokeWidth={7} strokeLinecap="round" />)}
-      {lines.map(([a, b], i) => <Line key={`l${i}`} x1={c(POINTS[a][0])} y1={c(POINTS[a][1])} x2={c(POINTS[b][0])} y2={c(POINTS[b][1])} stroke="url(#mb)" strokeWidth={5.5} strokeLinecap="round" />)}
-      {POINTS.map(([x, y], i) => <Circle key={`r${i}`} cx={c(x)} cy={c(y)} r={21} fill="url(#mb)" />)}
+      <Rect width="700" height="700" rx="28" fill="url(#mf)" />
+      <Rect x="12" y="12" width="676" height="676" rx="20" fill="none" stroke={t.line} strokeOpacity={0.35} strokeWidth={2} />
+      {lines.map(([a, b], i) => <Line key={`s${i}`} x1={c(POINTS[a][0])} y1={c(POINTS[a][1]) + 2.5} x2={c(POINTS[b][0])} y2={c(POINTS[b][1]) + 2.5} stroke="#000" strokeOpacity={0.3} strokeWidth={7} strokeLinecap="round" />)}
+      {lines.map(([a, b], i) => <Line key={`l${i}`} x1={c(POINTS[a][0])} y1={c(POINTS[a][1])} x2={c(POINTS[b][0])} y2={c(POINTS[b][1])} stroke={t.line} strokeWidth={5.5} strokeLinecap="round" />)}
+      {POINTS.map(([x, y], i) => <Circle key={`r${i}`} cx={c(x)} cy={c(y)} r={21} fill={t.line} />)}
       {POINTS.map(([x, y], i) => <Circle key={`h${i}`} cx={c(x)} cy={c(y)} r={16.5} fill="url(#mh)" />)}
-      {POINTS.map(([x, y], i) => <Path key={`g${i}`} d={`M${c(x) - 12} ${c(y) + 9} A 15 15 0 0 0 ${c(x) + 12} ${c(y) + 9}`} fill="none" stroke="#f6dc9c" strokeOpacity={0.25} strokeWidth={2} />)}
+      {POINTS.map(([x, y], i) => <Path key={`g${i}`} d={`M${c(x) - 12} ${c(y) + 9} A 15 15 0 0 0 ${c(x) + 12} ${c(y) + 9}`} fill="none" stroke="#fff" strokeOpacity={0.18} strokeWidth={2} />)}
     </Svg>
   );
 });
@@ -158,6 +162,9 @@ export function MorrisRoom({ g, me, busy, name, onMove, onResign, onRematch }: P
   // Made a mill: the piece is down, now pick one of theirs to take.
   const [pend, setPend] = useState<{ from: number | null; to: number } | null>(null);
   const [rules, setRules] = useState(false);
+  const [themeId, setThemeId] = useState(() => pref.get("fc_board") ?? "emerald");
+  const theme = THEMES.find((x) => x.id === themeId) ?? THEMES[0];
+  const nextTheme = () => { const t = THEMES[(THEMES.indexOf(theme) + 1) % THEMES.length]; setThemeId(t.id); pref.set("fc_board", t.id); Haptics.selectionAsync().catch(() => {}); };
   const [sure, setSure] = useState(false);
   const [W, setW] = useState(0);
   const optimistic = sending ? play(base, parseTurn(sending)!, m.turns.length) : null;
@@ -266,10 +273,10 @@ export function MorrisRoom({ g, me, busy, name, onMove, onResign, onRematch }: P
   };
 
   return (
-    <View style={{ paddingTop: 4 }}>
+    <View style={{ flex: 1, paddingTop: 4 }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
         {side(0)}
-        <T style={{ fontSize: 12, fontWeight: "900", letterSpacing: 1, color: WOOD }}>VS</T>
+        <T style={{ fontSize: 12, fontWeight: "900", letterSpacing: 1, color: C.faint }}>VS</T>
         {side(1)}
       </View>
       {g.stake && !done ? <View style={{ marginTop: 10, borderRadius: 14, backgroundColor: "#fff3d6", paddingHorizontal: 14, paddingVertical: 8 }}><T style={{ textAlign: "center", fontSize: 13.5, fontWeight: "500", color: "#7a5200" }}>🎁 Playing for: <T style={{ fontWeight: "700", color: "#7a5200" }}>{g.stake}</T></T></View> : null}
@@ -278,7 +285,7 @@ export function MorrisRoom({ g, me, busy, name, onMove, onResign, onRematch }: P
         <View style={{ marginTop: 12 }}>
           {won ? (
             <Animated.View entering={ZoomIn.springify().damping(12)}>
-              <LinearGradient colors={["#7a4a20", "#c2417a"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: 24, paddingHorizontal: 20, paddingVertical: 20, alignItems: "center" }}>
+              <LinearGradient colors={[theme.b, "#c2417a"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: 24, paddingHorizontal: 20, paddingVertical: 20, alignItems: "center" }}>
                 <T style={{ fontSize: 48, lineHeight: 56 }}>🏆</T>
                 <T style={{ marginTop: 4, fontSize: 26, fontWeight: "800", letterSpacing: -0.6, color: "#fff" }}>You won!</T>
                 <T style={{ marginTop: 2, fontSize: 14, textAlign: "center", color: "rgba(255,255,255,.85)" }}>{reason}</T>
@@ -302,12 +309,12 @@ export function MorrisRoom({ g, me, busy, name, onMove, onResign, onRematch }: P
         </View>
       ) : null}
 
-      {/* The board */}
-      <View onLayout={(e) => setW(Math.min(560, Math.round(e.nativeEvent.layout.width)))} style={{ marginTop: 12, marginHorizontal: -14, alignItems: "center" }}>
-        <View style={{ width: W || "100%", aspectRatio: 1, borderRadius: 22, backgroundColor: "#2a1608", shadowColor: "#2e1809", shadowOpacity: 0.35, shadowRadius: 14, shadowOffset: { width: 0, height: 8 }, elevation: 6 }}>
+      {/* The board: as wide as the screen, in the middle of the space left */}
+      <View onLayout={(e) => setW(Math.min(560, Math.round(e.nativeEvent.layout.width)))} style={{ flex: 1, justifyContent: "center", paddingVertical: 12, marginHorizontal: -14, alignItems: "center" }}>
+        <View style={{ width: W || "100%", aspectRatio: 1, borderRadius: 22, backgroundColor: theme.b, shadowColor: "#000", shadowOpacity: 0.35, shadowRadius: 14, shadowOffset: { width: 0, height: 8 }, elevation: 6 }}>
           {W > 0 ? (
             <>
-              <Wood size={W} />
+              <Board size={W} t={theme} />
               {glow ? (
                 <Animated.View entering={FadeIn.duration(350)} key={glow.join() + m.turns.length + (pend ? "p" : "")} pointerEvents="none" style={{ position: "absolute", width: W, height: W }}>
                   <Svg viewBox="0 0 700 700" width={W} height={W}>
@@ -341,18 +348,19 @@ export function MorrisRoom({ g, me, busy, name, onMove, onResign, onRematch }: P
       </View>
 
       {status ? (
-        <View style={{ marginTop: 12, borderRadius: 16, paddingHorizontal: 16, paddingVertical: 12, backgroundColor: pend ? "#fff1c9" : myTurn ? "#f6ead8" : C.sunk }}>
+        <View style={{ borderRadius: 16, paddingHorizontal: 16, paddingVertical: 12, backgroundColor: pend ? "#fff1c9" : myTurn ? "#f6ead8" : C.sunk }}>
           <T style={{ textAlign: "center", fontSize: 14.5, fontWeight: "600", color: pend ? "#7a5200" : myTurn ? "#6b3f17" : C.soft }}>{status}</T>
         </View>
       ) : null}
       {!done && pend ? <Press onPress={() => setPend(null)} style={{ marginTop: 6, alignItems: "center", paddingVertical: 4 }}><T style={{ fontSize: 13, fontWeight: "500", color: C.soft }}>Undo that move</T></Press> : null}
       {!done && s.hand[0] + s.hand[1] === 0 && s.quiet >= DRAW_AFTER - 20 ? <T style={{ marginTop: 8, textAlign: "center", fontSize: 12.5, color: C.faint }}>{DRAW_AFTER - s.quiet} moves left without a capture before it&apos;s a draw</T> : null}
 
-      {done ? <Button title={won ? "Play again 🔁" : "Rematch: get your revenge 🔁"} onPress={onRematch} busy={busy} color="#7a4a20" style={{ marginTop: 16 }} /> : null}
+      {done ? <Button title={won ? "Play again 🔁" : "Rematch: get your revenge 🔁"} onPress={onRematch} busy={busy} color={theme.b} style={{ marginTop: 16 }} /> : null}
 
-      <View style={{ marginTop: 16, flexDirection: "row", justifyContent: "center", gap: 20 }}>
+      <View style={{ marginTop: 16, flexDirection: "row", justifyContent: "center", gap: 18 }}>
         <Press onPress={() => sound.setOn(!sound.on)}><T style={{ fontSize: 13, fontWeight: "500", color: C.soft }}>{sound.on ? "🔊 Sound on" : "🔇 Sound off"}</T></Press>
-        <Press onPress={() => setRules(!rules)}><T style={{ fontSize: 13, fontWeight: "500", color: C.soft }}>📖 How to play</T></Press>
+        <Press onPress={nextTheme} accessibilityLabel={`Board colour: ${theme.name}`}><T style={{ fontSize: 13, fontWeight: "500", color: C.soft }}>🎨 {theme.name}</T></Press>
+        <Press onPress={() => setRules(!rules)}><T style={{ fontSize: 13, fontWeight: "500", color: C.soft }}>📖 Rules</T></Press>
         {!done && mine >= 0 ? <Press onPress={() => { if (sure) { setSure(false); onResign(); } else { setSure(true); setTimeout(() => setSure(false), 4000); } }}><T style={{ fontSize: 13, fontWeight: "500", color: sure ? "#c0392b" : C.soft }}>{sure ? "Tap again to give up" : "🏳️ Give up"}</T></Press> : null}
       </View>
       {rules ? (
