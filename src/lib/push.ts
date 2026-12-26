@@ -3,7 +3,7 @@ import * as Device from "expo-device";
 import * as Notifications from "expo-notifications";
 import { AndroidImportance, AndroidNotificationVisibility, IosAuthorizationStatus } from "expo-notifications";
 import { Platform } from "react-native";
-import { api } from "./api";
+import { api, type Person } from "./api";
 
 /**
  * Alerts on the phone. Three Android channels so people can tune them:
@@ -20,10 +20,35 @@ export async function setupChannels() {
   ]).catch(() => {});
 }
 
+export type PushData = { kind?: string; url?: string; actorId?: string; circleId?: string; postId?: string; from?: Person | null };
+const json = (v: unknown): Record<string, unknown> | null => {
+  if (typeof v !== "string") return null;
+  try { const o = JSON.parse(v); return o && typeof o === "object" ? o : null; } catch { return null; }
+};
+/**
+ * What a notification carries. Android puts it in different places depending on whether
+ * FamCircle was open, in the background or closed, so look in every one of them. A buzz can
+ * always be told from its address (?buzz=<who sent it>) even if nothing else came through.
+ */
+export function pushData(n: Notifications.Notification): PushData {
+  const c = n.request.content as { data?: Record<string, unknown>; dataString?: string };
+  let d: Record<string, unknown> | null = c.data && Object.keys(c.data).length ? c.data : null;
+  d ??= json(c.dataString);
+  const rm = (n.request.trigger as { remoteMessage?: { data?: Record<string, string> } } | null)?.remoteMessage?.data;
+  if (!d && rm) d = json(rm.body) ?? json(rm.dataString) ?? (Object.keys(rm).length ? rm : null);
+  const out = { ...(d ?? {}) } as PushData & { from?: unknown };
+  if (typeof out.from === "string") out.from = json(out.from) as Person | null;
+  if (typeof out.url === "string") {
+    const who = /[?&]buzz=([0-9a-f-]{36})/i.exec(out.url)?.[1];
+    if (who) { out.kind ??= "buzz"; out.actorId ??= who; }
+  }
+  return out as PushData;
+}
+
 /** While FamCircle is open, a buzz shows full-screen in the app instead of as a banner. */
 Notifications.setNotificationHandler({
   handleNotification: async (n) => {
-    const kind = (n.request.content.data as { kind?: string } | undefined)?.kind;
+    const kind = pushData(n).kind;
     // A buzz shows as the full-screen heart, so no banner or sound on top. It still goes in the
     // notification list: Android lowers the priority of apps whose urgent pushes never appear.
     const inApp = kind === "buzz";

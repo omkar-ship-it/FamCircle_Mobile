@@ -12,7 +12,7 @@ import { useKeyboard } from "../lib/keyboard";
 import { backgroundState, driveHousekeeping, enableBackground, stopBackground, useSharing, type Pos } from "../lib/location";
 import { pref } from "../lib/prefs";
 import { startScreenSyncTask, syncScreen } from "../lib/screen";
-import { clearBadge, enablePush, pushState, type PushState } from "../lib/push";
+import { clearBadge, enablePush, pushData, pushState, type PushState } from "../lib/push";
 import { C, shadow } from "../lib/theme";
 import { CalendarTab, TodayStrip, type Plan } from "./Calendar";
 import { CircleTab } from "./CircleTab";
@@ -367,17 +367,27 @@ export function Main({ me, circles, reload, onAddCircle, onSignOut, onDeleteAcco
   const [buzzFrom, setBuzzFrom] = useState<Buzz | null>(null);
   const [loveTo, setLoveTo] = useState<{ person: Person; circleId: string } | null>(null);
   const lastBuzz = useRef<{ key: string; at: number } | null>(null);
-  /** Show a buzz once, however it arrives (push while open, inbox check, or a tapped notification). */
-  const showBuzz = useCallback((person: Person, url: string | null, circleId: string | null) => {
+  const buzzOpen = useRef(false);
+  useEffect(() => { buzzOpen.current = buzzFrom !== null; }, [buzzFrom]);
+  /**
+   * Show a buzz once, however it arrives (push while open, inbox check, or a tapped notification).
+   * `asked`: someone tapped it (a notification or the bell), so show it even if it showed before;
+   * only a second trigger in the same moment is skipped.
+   */
+  const showBuzz = useCallback((person: Person, url: string | null, circleId: string | null, asked = false) => {
     const q = query(url);
     // Newer alerts name the gesture; older ones only carry an emoji.
     const g = q.g ? gesture(q.g) : fromEmoji(q.e), text = q.m || null;
     const key = `${person.id}|${g.id}|${text ?? ""}`;
-    if (lastBuzz.current && lastBuzz.current.key === key && Date.now() - lastBuzz.current.at < 60_000) return;
+    // A tap shows it again, unless that very gesture is on screen right now (two triggers at once).
+    if (lastBuzz.current && lastBuzz.current.key === key && (asked ? buzzOpen.current : Date.now() - lastBuzz.current.at < 60_000)) return;
     lastBuzz.current = { key, at: Date.now() };
+    buzzOpen.current = true;
     setBuzzFrom({ person, circleId: q.c ?? circleId, gesture: g.id, text });
   }, []);
-  const inbox = useInbox(me.id, goTo, (n) => { if (n.actor) showBuzz(n.actor, n.url, n.circleId); });
+  // Tapping a gesture in the bell opens its full-screen moment (anything else goes where it points).
+  const openNotice = useCallback((n: Notice) => { if (n.kind === "buzz" && n.actor) showBuzz(n.actor, n.url, n.circleId, true); else goTo(n); }, [goTo, showBuzz]);
+  const inbox = useInbox(me.id, openNotice, (n) => { if (n.actor) showBuzz(n.actor, n.url, n.circleId); });
   const { data: planData, refresh: refreshPlans } = usePoll<{ plans: Plan[] }>(`/api/circles/${current.id}/events`, tab === "calendar" ? 15_000 : 60_000);
 
   /** Feels instant: say it's sent straight away, send in the background. */
@@ -403,9 +413,9 @@ export function Main({ me, circles, reload, onAddCircle, onSignOut, onDeleteAcco
   useEffect(() => {
     const sub = Notifications.addNotificationReceivedListener(async (n) => {
       refreshInbox();
-      const d = n.request.content.data as { kind?: string; url?: string; actorId?: string; circleId?: string; from?: Person | null } | undefined;
-      if (d?.kind === "buzz") { const p = await personFor(d.actorId ?? null, d.from); if (p) showBuzz(p, d.url ?? null, d.circleId ?? null); }
-      if (d?.kind === "sos") refresh();
+      const d = pushData(n);
+      if (d.kind === "buzz") { const p = await personFor(d.actorId ?? null, d.from); if (p) showBuzz(p, d.url ?? null, d.circleId ?? null); }
+      if (d.kind === "sos") refresh();
     });
     return () => sub.remove();
   }, [refreshInbox, personFor, showBuzz, refresh]);
@@ -416,11 +426,10 @@ export function Main({ me, circles, reload, onAddCircle, onSignOut, onDeleteAcco
   useEffect(() => {
     if (!last || handledTap.current === last.notification.request.identifier) return;
     handledTap.current = last.notification.request.identifier;
-    const d = last.notification.request.content.data as { kind?: string; url?: string; actorId?: string; circleId?: string; postId?: string; from?: Person | null } | undefined;
-    if (!d) return;
+    const d = pushData(last.notification);
     (async () => {
       const actor = await personFor(d.actorId ?? null, d.from);
-      if (d.kind === "buzz" && actor) showBuzz(actor, d.url ?? null, d.circleId ?? null);
+      if (d.kind === "buzz" && actor) showBuzz(actor, d.url ?? null, d.circleId ?? null, true);
       else goTo({ url: d.url ?? null, circleId: d.circleId ?? null, postId: d.postId ?? null, kind: d.kind ?? "", actor });
     })();
   }, [last, personFor, showBuzz, goTo]);

@@ -60,7 +60,12 @@ export function useInbox(meId: string, onGo: (n: Notice) => void, onBuzz?: (n: N
   useEffect(() => {
     if (!data) return;
     const top = data.items[0];
-    if (newest.current === undefined) { newest.current = top?.id ?? null; return; }
+    if (newest.current === undefined) {
+      newest.current = top?.id ?? null;
+      // Just opened (maybe by tapping the alert): a gesture from the last 10 minutes that hasn't been seen still gets its full-screen moment.
+      if (top && !top.read && top.kind === "buzz" && Date.now() - Date.parse(top.createdAt) < 10 * 60_000) buzzRef.current?.(top);
+      return;
+    }
     if (top && top.id !== newest.current) {
       newest.current = top.id;
       if (!top.read && top.kind === "buzz") buzzRef.current?.(top);

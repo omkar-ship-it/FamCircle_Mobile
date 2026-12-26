@@ -103,7 +103,7 @@ const FIRST_TRY = 6_000, SECOND_TRY = 15_000;
  * A request to our server. Reads (GET) are retried once on the other address if the first try
  * stalls; so are writes the caller marks `retry` (ones the server treats as safe to repeat).
  */
-export async function api<T = { ok: true }>(path: string, init?: { method?: string; body?: unknown; retry?: boolean }): Promise<T> {
+export async function api<T = { ok: true }>(path: string, init?: { method?: string; body?: unknown; retry?: boolean; quick?: boolean }): Promise<T> {
   const t = await getToken();
   const headers: Record<string, string> = { accept: "application/json" };
   if (t) headers.authorization = `Bearer ${t}`;
@@ -127,10 +127,12 @@ export async function api<T = { ok: true }>(path: string, init?: { method?: stri
   };
   let res: Response;
   try {
-    res = await attempt(canRetry ? FIRST_TRY : 20_000);
+    // `quick`: small game requests that normally answer in a fraction of a second; on a stalled
+    // connection, give up after 2.5 s and try a fresh one, rather than freezing the game for 6 s.
+    res = await attempt(canRetry ? (init?.quick ? 2_500 : FIRST_TRY) : 20_000);
   } catch (e) {
     if (!canRetry) throw e;
-    res = await attempt(SECOND_TRY);
+    res = await attempt(init?.quick ? 6_000 : SECOND_TRY);
   }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new ApiError(data.error ?? "Something went wrong. Try again.", res.status);

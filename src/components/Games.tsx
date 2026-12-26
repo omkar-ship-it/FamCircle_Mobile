@@ -469,7 +469,7 @@ function GameSheet({ id, me, onClose, onSwitch }: { id: string | null; me: Perso
     if (!id || asking.current || (!now && moving.current)) return;
     asking.current = true;
     const at = shown.current;
-    try { const x = await api<Played>(`/api/games/${id}`); if (shown.current === at) take(x); } catch { /* the next tick tries again */ } finally { asking.current = false; }
+    try { const x = await api<Played>(`/api/games/${id}`, { quick: true }); if (shown.current === at) take(x); } catch { /* the next tick tries again */ } finally { asking.current = false; }
   }, [id, take]);
   // Opening a game: loads once per game, not every time the list behind it redraws.
   const latest = useRef({ say, onClose, meId: me.id });
@@ -483,7 +483,7 @@ function GameSheet({ id, me, onClose, onSwitch }: { id: string | null; me: Perso
       // A weak connection gets a few tries; only a game that really isn't there closes the sheet.
       for (let tries = 0; !stop; tries++) {
         try {
-          const got = await api<Played>(`/api/games/${id}`);
+          const got = await api<Played>(`/api/games/${id}`, { quick: true });
           if (stop) return;
           const meId = latest.current.meId;
           // Live: you're in the room as soon as you open it.
@@ -505,7 +505,7 @@ function GameSheet({ id, me, onClose, onSwitch }: { id: string | null; me: Perso
   // only works on the game. They catch up a moment after it closes.
   useEffect(() => { if (id) return holdPolls(); }, [id]);
   // Secret100: check often while the other person moves; on my own turn nothing changes, so rarely.
-  const every = !g || g.phase === "done" ? 0 : g.kind === "secret" ? (g.secret?.turn === me.id ? 15_000 : 2000) : g.kind === "morris" ? (g.morris?.turn === me.id ? 15_000 : 1000) : g.kind === "puli" ? (g.puli?.turn === me.id ? 15_000 : 1000) : g.live ? 1500 : 5000;
+  const every = !g || g.phase === "done" ? 0 : g.kind === "secret" ? (g.secret?.turn === me.id ? 15_000 : 1000) : g.kind === "morris" ? (g.morris?.turn === me.id ? 15_000 : 800) : g.kind === "puli" ? (g.puli?.turn === me.id ? 15_000 : 800) : g.live ? 1500 : 5000;
   useEffect(() => {
     if (!every) return;
     const t = setInterval(() => load(), every);
@@ -542,7 +542,7 @@ function GameSheet({ id, me, onClose, onSwitch }: { id: string | null; me: Perso
     let ok = false;
     try {
       // Safe to resend: the server spots a guess or lock it already has (`at` = the turn it's for).
-      const r = await api<{ game: Played }>(`/api/games/${g.id}/answer`, { body: "guess" in b ? { ...b, at: g.step } : b, retry: true });
+      const r = await api<{ game: Played }>(`/api/games/${g.id}/answer`, { body: "guess" in b ? { ...b, at: g.step } : b, retry: true, quick: true });
       take(r.game); ok = true;
       if (r.game.secret?.winner) Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       else Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
@@ -556,7 +556,7 @@ function GameSheet({ id, me, onClose, onSwitch }: { id: string | null; me: Perso
     let ok = false;
     try {
       // Safe to resend: the server spots a move it already has (`at` = the turn it's for).
-      const r = await api<{ game: Played }>(`/api/games/${g.id}/answer`, { body: { move, at }, retry: true });
+      const r = await api<{ game: Played }>(`/api/games/${g.id}/answer`, { body: { move, at }, retry: true, quick: true });
       take(r.game); ok = true;
       if ((r.game.morris?.end && r.game.morris.winner === me.id) || (r.game.puli?.end && r.game.puli.winner === me.id)) Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     } catch (e) { say((e as Error).message); load(true); }
