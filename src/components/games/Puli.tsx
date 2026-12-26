@@ -33,7 +33,7 @@ export function PuliMark({ size = 40 }: { size?: number }) {
 
 /** Its picture in the Games grid: the triangle board, a tiger at the peak (it hops now and then), goats below. */
 export function PuliArt({ size }: { size: number }) {
-  const sx = (x: number) => (8 + (x / BOX.w) * 84) / 100 * size, sy = (y: number) => (6 + (y / BOX.h) * 84) / 100 * size;
+  const sx = (x: number) => (10 + (x / BOX.w) * 80) / 100 * size, sy = (y: number) => (16 + (y / BOX.h) * 76) / 100 * size;
   const hop = useSharedValue(0);
   useEffect(() => { hop.set(withRepeat(withSequence(withDelay(2600, withTiming(1, { duration: 220, easing: Easing.out(Easing.quad) })), withTiming(0, { duration: 260, easing: Easing.in(Easing.quad) }), withTiming(0, { duration: 500 })), -1)); }, [hop]);
   const hopSt = useAnimatedStyle(() => ({ transform: [{ translateY: -hop.value * size * 0.07 }] }));
