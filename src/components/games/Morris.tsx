@@ -111,7 +111,7 @@ export function MorrisArt({ size }: { size: number }) {
 }
 
 /** The board: pastel mint on the light page (the page is the quiet space around it), thin sage lines, small dots where pieces go. Nothing to pull the eye from the game. Drawn once per size. */
-const STONE = { a: "#eef7f1", b: "#dcede2", line: "#93ae9c" };
+const STONE = { a: "#e4f2e9", b: "#cde6d6", line: "#86a490" };
 const Board = memo(function Board({ size }: { size: number }) {
   const c = (v: number) => 50 + v * 100;
   const lines = MILLS.map((m) => [m[0], m[2]]);
@@ -254,7 +254,7 @@ export function MorrisRoom({ g, me, busy, name, onMove, onRematch }: Props) {
     : myTurn ? (placing ? `Your turn: place a piece (${s.hand[mine]} left)` : sel !== null ? "Now tap where it goes" : "Your turn: tap a piece to slide it")
     : `${themName} is thinking…`;
 
-  const cell = W / 7, piece = cell * 0.95;
+  const cell = W / 7, piece = cell * 0.84;
   const xy = (p: number) => ({ x: (POINTS[p][0] + 0.5) * cell, y: (POINTS[p][1] + 0.5) * cell });
   const newest = sending ? m.turns.length : m.turns.length - 1;
   const newestPlaced = sending ? parseTurn(sending)?.kind === "place" : s.last?.kind === "place";
