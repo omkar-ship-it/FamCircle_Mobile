@@ -110,8 +110,8 @@ export function MorrisArt({ size }: { size: number }) {
   );
 }
 
-/** The board: soft stone, thin quiet lines, small dots where pieces go. Nothing to pull the eye from the game. Drawn once per size. */
-const STONE = { a: "#f3f2ee", b: "#e4e2db", line: "#aca596" };
+/** The board: pastel mint on the light page (the page is the quiet space around it), thin sage lines, small dots where pieces go. Nothing to pull the eye from the game. Drawn once per size. */
+const STONE = { a: "#eef7f1", b: "#dcede2", line: "#93ae9c" };
 const Board = memo(function Board({ size }: { size: number }) {
   const c = (v: number) => 50 + v * 100;
   const lines = MILLS.map((m) => [m[0], m[2]]);
@@ -313,7 +313,7 @@ export function MorrisRoom({ g, me, busy, name, onMove, onRematch }: Props) {
 
       {/* The board: as wide as the screen, in the middle of the space left */}
       <View onLayout={(e) => setW(Math.min(560, Math.round(e.nativeEvent.layout.width)))} style={{ flex: 1, justifyContent: "center", paddingVertical: 12, marginHorizontal: -14, alignItems: "center" }}>
-        <View style={{ width: W || "100%", aspectRatio: 1, borderRadius: 22, backgroundColor: STONE.b, shadowColor: "#5a5040", shadowOpacity: 0.18, shadowRadius: 14, shadowOffset: { width: 0, height: 8 }, elevation: 6 }}>
+        <View style={{ width: W || "100%", aspectRatio: 1, borderRadius: 22, backgroundColor: STONE.b, shadowColor: "#3f6b50", shadowOpacity: 0.16, shadowRadius: 14, shadowOffset: { width: 0, height: 8 }, elevation: 6 }}>
           {W > 0 ? (
             <>
               <Board size={W} />
