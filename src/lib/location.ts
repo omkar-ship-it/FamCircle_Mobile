@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { getToken, timed } from "./api";
-import { closeIfQuiet, fresh, step, type DriveState, type Pt } from "./drive";
+import { DRIVE_MAP_EVERY, SAVE_EVERY, closeIfQuiet, fresh, step, type DriveState, type Pt } from "./drive";
 import { onBackgroundTick, syncScreen } from "./screen";
 
 export type Pos = { lat: number; lng: number; accuracy: number };
@@ -48,10 +48,27 @@ async function sendPoint(c: Location.LocationObjectCoords) {
 const DRIVE_KEY = "fc_drive";
 const QUEUE_KEY = "fc_drive_queue";
 
+/**
+ * The drive being recorded lives in memory; the phone's storage gets a copy when a drive
+ * starts or ends and otherwise at most every 30 s (rewriting a long drive on every fix
+ * wasted battery and could make the app stutter). If the app is closed, it reloads from there.
+ */
+let cached: DriveState | null = null;
+let savedAt = 0, savedMode: DriveState["mode"] | null = null;
 async function loadDrive(): Promise<DriveState> {
-  try { return JSON.parse((await AsyncStorage.getItem(DRIVE_KEY)) ?? "") as DriveState; } catch { return fresh(); }
+  if (cached) return cached;
+  try { cached = JSON.parse((await AsyncStorage.getItem(DRIVE_KEY)) ?? "") as DriveState; } catch { cached = fresh(); }
+  savedMode = cached.mode;
+  return cached;
 }
-const saveDrive = (s: DriveState) => AsyncStorage.setItem(DRIVE_KEY, JSON.stringify(s)).catch(() => {});
+async function saveDrive(s: DriveState, now = false) {
+  cached = s;
+  if (!now && s.mode === savedMode && Date.now() - savedAt < SAVE_EVERY) return;
+  savedAt = Date.now(); savedMode = s.mode;
+  await AsyncStorage.setItem(DRIVE_KEY, JSON.stringify(s)).catch(() => {});
+}
+// Going to the background: keep a fresh copy in case the phone closes the app.
+AppState.addEventListener("change", (st) => { if (st !== "active" && cached) saveDrive(cached, true); });
 
 /** Finished drives waiting to be sent (kept if the phone was offline). */
 async function queueDrive(points: Pt[]) {
@@ -87,7 +104,7 @@ async function finishDrive(points: Pt[]) {
 export function driveHousekeeping() {
   const run = feeding.then(async () => {
     const r = closeIfQuiet(await loadDrive(), Date.now());
-    if (r.ended) { await saveDrive(r.state); await finishDrive(r.ended); }
+    if (r.ended) { await saveDrive(r.state, true); await finishDrive(r.ended); }
     else await sendDrives();
   });
   feeding = run.catch(() => {});
@@ -105,8 +122,8 @@ function feedDrive(fixes: Location.LocationObject[]): Promise<DriveState> {
     for (const l of fixes) {
       const r = step(s, { lat: l.coords.latitude, lng: l.coords.longitude, t: l.timestamp, speed: l.coords.speed ?? null, accuracy: l.coords.accuracy ?? null });
       s = r.state;
-      if (r.ended) { await saveDrive(s); await finishDrive(r.ended); }
-      if (r.started) { await saveDrive(s); await setMode("driving"); }
+      if (r.ended) { await saveDrive(s, true); await finishDrive(r.ended); }
+      if (r.started) { await saveDrive(s, true); await setMode("driving"); }
     }
     await saveDrive(s);
     // Keep the phone's tracking in step with the drive (a switch that failed, e.g.
@@ -130,9 +147,9 @@ TaskManager.defineTask<{ locations: Location.LocationObject[] }>(TASK, async ({ 
   if (error || !data?.locations?.length) return;
   const fixes = [...data.locations].sort((a, b) => a.timestamp - b.timestamp);
   const s = await feedDrive(fixes);
-  // The family's map: every fix normally; while driving, every 30 seconds is plenty.
+  // The family's map: every batch normally (at most once a minute); while driving, once a minute.
   const latest = fixes[fixes.length - 1];
-  if (s.mode !== "driving" || Date.now() - lastSent > 30_000) {
+  if (s.mode !== "driving" || Date.now() - lastSent > DRIVE_MAP_EVERY) {
     lastSent = Date.now();
     await sendPoint(latest.coords);
   }
@@ -148,14 +165,22 @@ export async function backgroundState(): Promise<"on" | "off" | "denied"> {
   return (await Location.hasStartedLocationUpdatesAsync(TASK).catch(() => false)) ? "on" : "off";
 }
 
-/** Light tracking most of the time; close tracking (a fix every few seconds) only while driving. */
-function options(mode: "normal" | "driving"): Location.LocationTaskOptions {
-  const driving = mode === "driving";
+type Mode = "normal" | "driving" | "driving-light";
+
+/**
+ * Light tracking most of the time; closer tracking only while driving: a fix about every
+ * 10 s, handed over in batches, with the phone's ordinary high accuracy (not the extra-power
+ * navigation mode). Low battery or Battery Saver / Low Power Mode: a lighter drive, a fix
+ * every 30 s, so the drive is still there but costs little.
+ */
+function options(mode: Mode): Location.LocationTaskOptions {
+  const driving = mode !== "normal", light = mode === "driving-light";
   return {
-    accuracy: driving ? Location.Accuracy.BestForNavigation : Location.Accuracy.Balanced,
-    distanceInterval: driving ? 15 : 40,
-    timeInterval: driving ? 5_000 : 60_000,
-    deferredUpdatesInterval: driving ? 0 : 60_000,
+    accuracy: !driving ? Location.Accuracy.Balanced : light ? Location.Accuracy.Balanced : Location.Accuracy.High,
+    // While recording, fixes keep coming even when standing still, so a parked car is noticed within minutes.
+    distanceInterval: driving ? 0 : 40,
+    timeInterval: !driving ? 60_000 : light ? 30_000 : 10_000,
+    deferredUpdatesInterval: !driving ? 60_000 : light ? 30_000 : 15_000,
     deferredUpdatesDistance: driving ? 0 : 40,
     pausesUpdatesAutomatically: false,
     activityType: driving ? Location.ActivityType.AutomotiveNavigation : Location.ActivityType.Other,
@@ -169,9 +194,21 @@ function options(mode: "normal" | "driving"): Location.LocationTaskOptions {
   };
 }
 
-let currentMode: "normal" | "driving" | null = null;
+/** Low battery (under 20% and not charging) or the phone's battery saver: record drives lightly. */
+async function lowPower() {
+  try {
+    const p = await Battery.getPowerStateAsync();
+    const charging = p.batteryState === Battery.BatteryState.CHARGING || p.batteryState === Battery.BatteryState.FULL;
+    return p.lowPowerMode || (!charging && p.batteryLevel >= 0 && p.batteryLevel < 0.2);
+  } catch { return false; }
+}
+
+let currentMode: Mode | null = null;
+/** Whether background tracking is running (then it alone feeds the drive, not the open app too). */
+let backgroundOn = false;
 /** Switch between light and close tracking (restarting updates with the new settings). */
-async function setMode(mode: "normal" | "driving") {
+async function setMode(want: "normal" | "driving") {
+  const mode: Mode = want === "driving" && (await lowPower()) ? "driving-light" : want;
   if (currentMode === mode) return;
   if (!(await Location.hasStartedLocationUpdatesAsync(TASK).catch(() => false))) return;
   currentMode = mode;
@@ -179,10 +216,11 @@ async function setMode(mode: "normal" | "driving") {
 }
 
 async function startBackground() {
-  if (await Location.hasStartedLocationUpdatesAsync(TASK).catch(() => false)) return;
-  const mode = (await loadDrive()).mode === "driving" ? "driving" : "normal";
+  if (await Location.hasStartedLocationUpdatesAsync(TASK).catch(() => false)) { backgroundOn = true; return; }
+  const mode: Mode = (await loadDrive()).mode === "driving" ? ((await lowPower()) ? "driving-light" : "driving") : "normal";
   currentMode = mode;
   await Location.startLocationUpdatesAsync(TASK, options(mode));
+  backgroundOn = true;
 }
 
 /** Ask for "Always" and start. Foreground permission must come first. */
@@ -196,6 +234,7 @@ export async function enableBackground(): Promise<"on" | "denied"> {
 }
 
 export async function stopBackground() {
+  backgroundOn = false;
   if (await Location.hasStartedLocationUpdatesAsync(TASK).catch(() => false)) await Location.stopLocationUpdatesAsync(TASK).catch(() => {});
 }
 
@@ -244,7 +283,8 @@ export function useSharing(enabled: boolean, fast = false) {
     if (watch.current) return;
     watch.current = await Location.watchPositionAsync(
       { accuracy: Location.Accuracy.High, distanceInterval: 10, timeInterval: 5_000 },
-      (l) => { setStatus("live"); send(l.coords); feedDrive([l]).catch(() => {}); },
+      // The open app feeds the drive only when background tracking isn't running (one feed, not two).
+      (l) => { setStatus("live"); send(l.coords); if (!backgroundOn) feedDrive([l]).catch(() => {}); },
     ).catch(() => null);
     if (!watch.current) setStatus("unsupported");
   }, [send]);

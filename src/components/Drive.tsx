@@ -77,7 +77,7 @@ export function DriveCard({ m, mine, circleId, circleName, limit }: { m: Member;
           ))}
         </View>
       ) : (
-        <T style={{ marginTop: 8, fontSize: 13.5, lineHeight: 19, color: C.soft }}>{mine ? "No drives yet. Drives are recorded by themselves when you travel faster than 25 km/h, with location set to “Always” / “Allow all the time”." : "No drives in the last week."}</T>
+        <T style={{ marginTop: 8, fontSize: 13.5, lineHeight: 19, color: C.soft }}>{mine && !data.trips.length ? "No drives yet. Drives are recorded by themselves when you travel faster than 25 km/h, with location set to “Always” / “Allow all the time”." : (data.trips.length ? "No drives in the last 7 days. Earlier ones below." : "No drives in the last 2 weeks.")}</T>
       )}
       {list.length ? (
         <View style={{ marginTop: 10 }}>
