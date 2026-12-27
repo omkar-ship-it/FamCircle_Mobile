@@ -22,6 +22,7 @@ import { PuliArt, PuliMark, PuliRoom } from "./games/Puli";
 type Draft = { text: string; options: string[]; answer: number | null };
 const GOAT_ICON = require("../../assets/puli/goat.png");
 const TIGER_ICON = require("../../assets/puli/tiger.png");
+const MY_TURN = 4_000;
 type Start = { kind: "quiz" | "pack" | "trivia" | "secret" | "morris" | "puli"; pack?: string; title?: string; emoji?: string; questions?: Draft[]; live: boolean };
 type Flow = null | { t: "quiz"; live: boolean } | { t: "trivia"; live: boolean } | { t: "live" } | { t: "start"; start: Start };
 
@@ -519,8 +520,10 @@ function GameSheet({ id, me, onClose, onSwitch }: { id: string | null; me: Perso
   // While a game is open, the screens behind it (map, circle, alerts) stop refreshing: the phone
   // only works on the game. They catch up a moment after it closes.
   useEffect(() => { if (id) return holdPolls(); }, [id]);
-  // Secret100: check often while the other person moves; on my own turn nothing changes, so rarely.
-  const every = !g || g.phase === "done" ? 0 : g.kind === "secret" ? (g.secret?.turn === me.id ? 15_000 : 1000) : g.kind === "morris" ? (g.morris?.turn === me.id ? 15_000 : 800) : g.kind === "puli" ? (g.puli?.turn === me.id ? 15_000 : 800) : g.live ? 1500 : 5000;
+  // Check often while the other person moves. On my own turn nothing changes, but a light check
+  // every 4 s keeps the connection alive: some networks (Jio) silently drop one left idle, and a
+  // move sent over a dropped connection hangs.
+  const every = !g || g.phase === "done" ? 0 : g.kind === "secret" ? (g.secret?.turn === me.id ? MY_TURN : 1000) : g.kind === "morris" ? (g.morris?.turn === me.id ? MY_TURN : 800) : g.kind === "puli" ? (g.puli?.turn === me.id ? MY_TURN : 800) : g.live ? 1500 : 5000;
   useEffect(() => {
     if (!every) return;
     const t = setInterval(() => load(), every);

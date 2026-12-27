@@ -126,17 +126,61 @@ export async function api<T = { ok: true }>(path: string, init?: { method?: stri
     }
   };
   let res: Response;
-  try {
-    // `quick`: small game requests that normally answer in a fraction of a second; on a stalled
-    // connection, give up after 2.5 s and try a fresh one, rather than freezing the game for 6 s.
-    res = await attempt(canRetry ? (init?.quick ? 2_500 : FIRST_TRY) : 20_000);
+  if (init?.quick && canRetry) res = await hedged(path, { method, headers, body });
+  else try {
+    res = await attempt(canRetry ? FIRST_TRY : 20_000);
   } catch (e) {
     if (!canRetry) throw e;
-    res = await attempt(init?.quick ? 6_000 : SECOND_TRY);
+    res = await attempt(SECOND_TRY);
   }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new ApiError(data.error ?? "Something went wrong. Try again.", res.status);
   return data as T;
+}
+
+/**
+ * Game requests (a move, a board refresh): normally answered in a fraction of a second. If the
+ * current address hasn't answered within 1 s, the same request also goes to the other address over
+ * a fresh connection, and whichever answers first wins (moves carry their turn number, so the
+ * server counts a move sent twice once). Then the phone stays on the address that answered.
+ */
+const HEDGE_AFTER = 1_000, HEDGE_LIMIT = 6_000;
+function hedged(path: string, init: RequestInit): Promise<Response> {
+  const first = base();
+  const hosts = HOSTS.length > 1 ? [first, HOSTS.find((h) => h !== first)!] : [first];
+  const ctls = new Map<string, AbortController>();
+  return new Promise<Response>((resolve, reject) => {
+    let settled = false, pending = 0, started = 0, fallback: Response | null = null;
+    const finish = (r: Response | null, winner?: string) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(hedge); clearTimeout(limit);
+      // Cancel the loser, never the winner (its answer is still being read).
+      ctls.forEach((c, h) => { if (h !== winner) c.abort(); });
+      if (winner !== first) stalled(first);
+      if (r) resolve(r); else reject(new ApiError("That's taking too long. Check your connection and try again."));
+    };
+    const go = (host: string) => {
+      if (settled || started >= hosts.length) return;
+      started++; pending++;
+      const ctl = new AbortController(); ctls.set(host, ctl);
+      fetch(host + path, { ...init, signal: ctl.signal }).then((r) => {
+        pending--;
+        // A real answer means this connection works. A success wins at once; so does an error
+        // ("not your turn") unless the other address is still being asked and might succeed.
+        if (r.ok || pending === 0) return finish(r, host);
+        fallback ??= r;
+      }, () => {
+        pending--;
+        // Dropped or refused: try the other address now rather than waiting for the 1 s mark.
+        if (started < hosts.length) go(hosts[started]);
+        else if (pending === 0) finish(fallback, fallback ? host : undefined);
+      });
+    };
+    const hedge = setTimeout(() => go(hosts[started]), HEDGE_AFTER);
+    const limit = setTimeout(() => finish(fallback), HEDGE_LIMIT);
+    go(hosts[0]);
+  });
 }
 
 /** Shrinks a photo on the phone before upload: quick on mobile data, and inside the server's 4 MB limit. */
