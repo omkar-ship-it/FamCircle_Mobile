@@ -73,7 +73,7 @@ const Target = memo(function Target({ x, y, size, jump }: { x: number; y: number
   return <Animated.View pointerEvents="none" style={[{ position: "absolute", left: x - size / 2, top: y - size / 2, width: size, height: size, borderRadius: size, backgroundColor: c, borderWidth: size * 0.2, borderColor: "rgba(255,243,230,.95)" }, st]} />;
 });
 
-type Props = { g: Played; me: Person; busy: boolean; name: (id: string) => string; onMove: (move: string, at: number) => Promise<boolean>; onRematch: () => void };
+type Props = { g: Played; me: Person; busy: boolean; name: (id: string) => string; onMove: (move: string, at: number) => Promise<boolean>; onRematch: (side: "goats" | "tigers") => void };
 
 export function PuliRoom({ g, me, busy, name, onMove, onRematch }: Props) {
   const v = g.puli!;
@@ -223,7 +223,10 @@ export function PuliRoom({ g, me, busy, name, onMove, onRematch }: Props) {
         </View>
       ) : null}
       {!done && v.toPlace === 0 && v.quiet >= v.drawAfter - 20 ? <T style={{ marginTop: 8, textAlign: "center", fontSize: 12.5, color: C.faint }}>{v.drawAfter - v.quiet} turns left without a catch before it&apos;s a draw</T> : null}
-      {done ? <Button title={mySide === 0 ? "Rematch as the tigers" : "Rematch as the goats"} onPress={onRematch} busy={busy} color="#ea7a2c" style={{ marginTop: 16 }} /> : null}
+      {done ? <>
+        <Button title={mySide === 0 ? "Rematch as the tigers 🐯" : "Rematch as the goats 🐐"} onPress={() => onRematch(mySide === 0 ? "tigers" : "goats")} busy={busy} color="#ea7a2c" style={{ marginTop: 16 }} />
+        <Pressable onPress={() => onRematch(mySide === 0 ? "goats" : "tigers")} disabled={busy} style={{ marginTop: 6, paddingVertical: 10, alignItems: "center", opacity: busy ? 0.5 : 1 }}><T style={{ fontSize: 14, fontWeight: "600", color: C.soft }}>{mySide === 0 ? "Or stay the goats" : "Or stay the tigers"}</T></Pressable>
+      </> : null}
     </View>
   );
 }
