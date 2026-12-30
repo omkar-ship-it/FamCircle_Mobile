@@ -12,6 +12,7 @@ import type { Pos } from "../lib/location";
 import { STYLE, ring } from "../lib/mapbox";
 import { C, shadow } from "../lib/theme";
 import { Avatar, Button, Card, Chip, Field, Input, Label, PLACE_ICON, Press, Sheet, Spinner, T, Toggle, useToast } from "./ui";
+import { DRIVES } from "../lib/features";
 
 const KINDS: { k: PlaceKind; label: string }[] = [{ k: "home", label: "Home" }, { k: "school", label: "School" }, { k: "work", label: "Work" }, { k: "gym", label: "Gym" }, { k: "other", label: "Other" }];
 const SIZES = [50, 100, 150, 250, 400, 600];
@@ -267,6 +268,8 @@ export function CircleTab({ state, meId, circles, myPos, onRefresh, onSwitch, on
         </Card>
       </View>
 
+      {/* Driving alerts: paused with driving reports (lib/features.ts). */}
+      {DRIVES ? (
       <View>
         <Label>Driving alerts</Label>
         <Card style={{ borderRadius: 24, padding: 16 }}>
@@ -280,6 +283,7 @@ export function CircleTab({ state, meId, circles, myPos, onRefresh, onSwitch, on
           <T style={{ marginTop: 8, fontSize: 12, color: C.faint }}>One alert per drive, after it ends. Drives marked “I was a passenger” never alert.</T>
         </Card>
       </View>
+      ) : null}
 
       <View>
         <Label>Places</Label>

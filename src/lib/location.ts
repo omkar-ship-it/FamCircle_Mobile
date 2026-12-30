@@ -7,6 +7,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { getToken, timed } from "./api";
 import { DRIVE_MAP_EVERY, SAVE_EVERY, closeIfQuiet, fresh, step, type DriveState, type Pt } from "./drive";
 import { onBackgroundTick, syncScreen } from "./screen";
+import { DRIVES } from "./features";
 
 export type Pos = { lat: number; lng: number; accuracy: number };
 export type ShareStatus = "idle" | "asking" | "live" | "denied" | "unsupported";
@@ -103,6 +104,8 @@ async function finishDrive(points: Pt[]) {
 /** The phone parked and went quiet: close the drive (run on app open and on the ~15-minute wake-up). */
 export function driveHousekeeping() {
   const run = feeding.then(async () => {
+    // Driving reports paused: nothing to close or send.
+    if (!DRIVES) return;
     const r = closeIfQuiet(await loadDrive(), Date.now());
     if (r.ended) { await saveDrive(r.state, true); await finishDrive(r.ended); }
     else await sendDrives();
@@ -118,6 +121,13 @@ onBackgroundTick(driveHousekeeping);
  */
 function feedDrive(fixes: Location.LocationObject[]): Promise<DriveState> {
   const run = feeding.then(async () => {
+    // Driving reports paused (lib/features.ts): don't spot drives; light tracking only.
+    // A phone that was mid-drive when this arrived drops it and goes back to light tracking.
+    if (!DRIVES) {
+      if ((await loadDrive()).mode === "driving") await saveDrive(fresh(), true);
+      await setMode("normal");
+      return fresh();
+    }
     let s = await loadDrive();
     for (const l of fixes) {
       const r = step(s, { lat: l.coords.latitude, lng: l.coords.longitude, t: l.timestamp, speed: l.coords.speed ?? null, accuracy: l.coords.accuracy ?? null });
@@ -217,7 +227,7 @@ async function setMode(want: "normal" | "driving") {
 
 async function startBackground() {
   if (await Location.hasStartedLocationUpdatesAsync(TASK).catch(() => false)) { backgroundOn = true; return; }
-  const mode: Mode = (await loadDrive()).mode === "driving" ? ((await lowPower()) ? "driving-light" : "driving") : "normal";
+  const mode: Mode = DRIVES && (await loadDrive()).mode === "driving" ? ((await lowPower()) ? "driving-light" : "driving") : "normal";
   currentMode = mode;
   await Location.startLocationUpdatesAsync(TASK, options(mode));
   backgroundOn = true;

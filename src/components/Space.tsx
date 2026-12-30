@@ -20,6 +20,7 @@ import { MentionList, Rich, useMentions } from "./Mentions";
 import { SnapshotCard, screenSnap } from "./Screen";
 import { Avatar, Button, Card, Chip, Press, SPRING, Sheet, Spinner, T, useToast, Input } from "./ui";
 import { LiveBars, MAX_SECONDS, VoiceNote, mmss, useRecorder } from "./Voice";
+import { DRIVES } from "../lib/features";
 
 const EMOJI = ["❤️", "😂", "😮", "🙏", "🔥"];
 const ACTIVITY = new Set<Post["kind"]>(["arrived", "left", "joined", "sos"]);
@@ -64,7 +65,8 @@ export function LinkCard({ link }: { link: Link }) {
 /* ------------------------------------------------------------------ when a surprise opens */
 
 /** An arrival that ended a drive carries its minutes and kilometres. */
-const driveOf = (p: Post) => ((p.data as { drive?: { min: number; km: number } } | null)?.drive ?? null);
+/** Shown only while driving reports are on (lib/features.ts). */
+const driveOf = (p: Post) => (!DRIVES ? null : (p.data as { drive?: { min: number; km: number } } | null)?.drive ?? null);
 
 function whenChoices(now: number) {
   const at = (h: number, m = 0, addDays = 0) => { const d = new Date(now); d.setDate(d.getDate() + addDays); d.setHours(h, m, 0, 0); return d; };

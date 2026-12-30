@@ -15,6 +15,7 @@ import { C, num, shadow } from "../lib/theme";
 import { FloatHeart, HoldHeart } from "./Delight";
 import { ExactRing, hasExactRing, prefetchScreen, ScreenCard, today, UsageRing } from "./Screen";
 import { DriveCard } from "./Drive";
+import { DRIVES } from "../lib/features";
 import { hm } from "../lib/screenKinds";
 import { Avatar, Button, PLACE_ICON, Press, SPRING, Sheet, T, useToast } from "./ui";
 
@@ -131,7 +132,8 @@ export function MemberSheet({ circleId, circleName, speedLimit, m, meId, open, o
     <Sheet open={open} onClose={onClose}>
       {m ? <MemberBody m={m} meId={meId} myPos={myPos} onNudge={onNudge} onCheckin={onCheckin} now={now} /> : null}
       {m ? <ScreenCard key={m.id} m={m} mine={m.id === meId} circleId={circleId} circleName={circleName} /> : null}
-      {m ? <DriveCard key={`d-${m.id}`} m={m} mine={m.id === meId} circleId={circleId} circleName={circleName} limit={speedLimit ?? null} /> : null}
+      {/* Driving reports are paused (lib/features.ts). */}
+      {m && DRIVES ? <DriveCard key={`d-${m.id}`} m={m} mine={m.id === meId} circleId={circleId} circleName={circleName} limit={speedLimit ?? null} /> : null}
       {m && m.id !== meId ? <HoldHeart name={first(m.name)} onSend={() => onBuzz(m)} onNote={() => { onClose(); setTimeout(() => onLove(m), 300); }} /> : null}
     </Sheet>
   );
