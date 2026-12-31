@@ -130,9 +130,12 @@ export function GamesTab({ state, me, bell, focusGame, onFocused }: { state: Cir
           ))}
         </View>
         <Label style={{ marginTop: 24, marginBottom: 10, paddingHorizontal: 6 }}>GAMES</Label>
+        {/* Two by two, so every picture is big and every name fits. */}
         <View style={{ flexDirection: "row", gap: 12 }}>
           <GameTile art={(w) => <SecretArt size={w} />} name="Secret100" sub="Guess the number" onPress={() => secret100(false)} />
           <GameTile art={(w) => <WordArt size={w} />} name="Secret Word" sub="Guess the word" onPress={secretWord} />
+        </View>
+        <View style={{ flexDirection: "row", gap: 12, marginTop: 16 }}>
           <GameTile art={(w) => <MorrisArt size={w} />} name="9 Men's Morris" sub="Daadi · strategy" onPress={morris} />
           <GameTile art={(w) => <PuliArt size={w} />} name="Tigers vs Goats" sub="Puli Meka · strategy" onPress={puli} />
         </View>

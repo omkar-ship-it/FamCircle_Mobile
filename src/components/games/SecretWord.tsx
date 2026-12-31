@@ -29,20 +29,26 @@ export function WordMark({ size = 40 }: { size?: number }) {
   );
 }
 
-/** Its picture in the Games grid: a guess row of coloured letter tiles, gently floating, on a deep green. */
+/** Its picture in the Games grid: four big letter tiles spelling WORD, gently floating, on a deep green. */
 export function WordArt({ size }: { size: number }) {
   const t = useSharedValue(0);
-  useEffect(() => { t.set(withRepeat(withTiming(1, { duration: 1700, easing: Easing.inOut(Easing.quad) }), -1, true)); }, [t]);
-  const st = useAnimatedStyle(() => ({ transform: [{ translateY: -t.value * size * 0.05 }, { rotate: `${-9 + t.value * 5}deg` }] }));
-  const tile = size * 0.15;
+  useEffect(() => { t.set(withRepeat(withTiming(1, { duration: 1800, easing: Easing.inOut(Easing.quad) }), -1, true)); }, [t]);
+  const st = useAnimatedStyle(() => ({ transform: [{ translateY: -t.value * size * 0.04 }, { rotate: `${-7 + t.value * 4}deg` }] }));
+  const tile = size * 0.33, gap = size * 0.045;
+  const row = (cells: readonly (readonly [string, string])[]) => (
+    <View style={{ flexDirection: "row", gap }}>
+      {cells.map(([l, c]) => (
+        <View key={l} style={{ width: tile, height: tile, borderRadius: tile * 0.22, backgroundColor: c === "." ? "#7d8a83" : tone(c)!, alignItems: "center", justifyContent: "center", borderBottomWidth: tile * 0.07, borderBottomColor: "rgba(0,0,0,.22)", shadowColor: "#000", shadowOpacity: 0.3, shadowRadius: 5, shadowOffset: { width: 0, height: 4 }, elevation: 4 }}>
+          <T allowFontScaling={false} style={{ color: "#fff", fontSize: tile * 0.62, lineHeight: tile * 0.76, fontWeight: "900" }}>{l}</T>
+        </View>
+      ))}
+    </View>
+  );
   return (
     <LinearGradient colors={["#5cc184", "#2f8653", "#154a2c"]} locations={[0, 0.5, 1]} start={{ x: 0.1, y: 0 }} end={{ x: 0.9, y: 1 }} style={{ width: size, height: size, alignItems: "center", justifyContent: "center" }}>
-      <Animated.View style={[{ flexDirection: "row", gap: size * 0.02 }, st]}>
-        {([["W", "g"], ["O", "y"], ["R", "."], ["D", "g"], ["S", "y"]] as const).map(([l, c], i) => (
-          <View key={i} style={{ width: tile, height: tile, borderRadius: tile * 0.25, backgroundColor: c === "." ? "#6e7a73" : tone(c)!, alignItems: "center", justifyContent: "center", shadowColor: "#000", shadowOpacity: 0.3, shadowRadius: 4, shadowOffset: { width: 0, height: 3 }, elevation: 3 }}>
-            <T allowFontScaling={false} style={{ color: "#fff", fontSize: tile * 0.6, lineHeight: tile * 0.75, fontWeight: "900" }}>{l}</T>
-          </View>
-        ))}
+      <Animated.View style={[{ gap }, st]}>
+        {row([["W", "g"], ["O", "y"]] as const)}
+        {row([["R", "."], ["D", "g"]] as const)}
       </Animated.View>
     </LinearGradient>
   );
