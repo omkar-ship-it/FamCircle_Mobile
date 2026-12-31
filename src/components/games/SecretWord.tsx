@@ -4,9 +4,9 @@
  * somewhere else, grey not in it. You see the other person's colours, never
  * their letters, until it's over. Mirrors the website's components/games/SecretWord.tsx.
  */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Platform, TextInput, View } from "react-native";
-import Animated, { Easing, ZoomIn, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from "react-native-reanimated";
+import Animated, { Easing, FlipInXDown, ZoomIn, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from "react-native-reanimated";
 import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
 import type { Person } from "../../lib/api";
@@ -49,15 +49,15 @@ export function WordArt({ size }: { size: number }) {
 }
 
 /** Five letter tiles; empty ones are outlined. */
-function Tiles({ word, clue, size = 50, faded }: { word: string; clue?: string; size?: number; faded?: boolean }) {
+function Tiles({ word, clue, size = 50, faded, flip, gap }: { word: string; clue?: string; size?: number; faded?: boolean; flip?: boolean; gap?: number }) {
   return (
-    <View style={{ flexDirection: "row", justifyContent: "center", gap: size * 0.12, opacity: faded ? 0.6 : 1 }}>
+    <View style={{ flexDirection: "row", justifyContent: "center", gap: gap ?? size * 0.12, opacity: faded ? 0.6 : 1 }}>
       {Array.from({ length: 5 }, (_, i) => {
         const l = word[i] ?? "", bg = tone(clue?.[i]);
         return (
-          <View key={i} style={{ width: size, height: size, borderRadius: size * 0.2, backgroundColor: bg ?? "#fff", borderWidth: bg ? 0 : 2, borderColor: l ? "#9aa59f" : C.line, alignItems: "center", justifyContent: "center" }}>
+          <Animated.View key={i} entering={flip ? FlipInXDown.delay(i * 110).duration(450) : undefined} style={{ width: size, height: size, borderRadius: Math.max(4, size * 0.2), backgroundColor: bg ?? "#fff", borderWidth: bg ? 0 : 2, borderColor: l ? "#9aa59f" : C.line, alignItems: "center", justifyContent: "center" }}>
             <T allowFontScaling={false} style={{ fontSize: size * 0.48, lineHeight: size * 0.6, fontWeight: "800", color: bg ? "#fff" : C.ink }}>{l}</T>
-          </View>
+          </Animated.View>
         );
       })}
     </View>
@@ -98,6 +98,24 @@ function Letters({ states }: { states: Record<string, string> }) {
   );
 }
 
+/** Who's closer: five slots each. Mine show the letters I've placed; theirs only which slots they've found. */
+function Score({ label, found, letters, extra, turn }: { label: string; found: boolean[]; letters?: (string | null)[]; extra: number; turn: boolean }) {
+  const n = found.filter(Boolean).length;
+  return (
+    <View style={{ flex: 1, borderRadius: 18, backgroundColor: "#fff", borderWidth: turn ? 2.5 : 1, borderColor: turn ? GREEN : C.line, paddingHorizontal: 8, paddingVertical: 12, alignItems: "center" }}>
+      <T numberOfLines={1} style={{ fontSize: 12, fontWeight: "600", color: C.soft }}>{label}</T>
+      <View style={{ marginTop: 8, flexDirection: "row", gap: 4 }}>
+        {found.map((f, i) => (
+          <Animated.View key={`${i}-${f}`} entering={f ? ZoomIn.springify().damping(12) : undefined} style={{ width: 25, height: 25, borderRadius: 6, backgroundColor: f ? GREEN : C.sunk, alignItems: "center", justifyContent: "center" }}>
+            <T allowFontScaling={false} style={{ fontSize: 13, fontWeight: "800", color: "#fff" }}>{f ? letters?.[i] ?? "" : ""}</T>
+          </Animated.View>
+        ))}
+      </View>
+      <T style={{ marginTop: 6, fontSize: 12.5, fontWeight: "600" }}>{n} of 5 found{extra ? <T style={{ fontSize: 12.5, fontWeight: "500", color: "#a07a10" }}> · +{extra} 🟨</T> : null}</T>
+    </View>
+  );
+}
+
 export function WordRoom({ g, me, busy, name, onMove, onCheck, onRematch }: { g: Played; me: Person; busy: boolean; name: (id: string) => string; onMove: (b: { lock: string } | { guess: string }) => Promise<boolean>; onCheck: (w: string) => Promise<string | null>; onRematch: () => void }) {
   const s = g.word!;
   const other = g.players.find((p) => p !== me.id) ?? g.createdBy;
@@ -124,6 +142,36 @@ export function WordRoom({ g, me, busy, name, onMove, onCheck, onRematch }: { g:
   const mine = s.guesses.filter((x) => x.by === me.id);
   const theirs = s.guesses.filter((x) => x.by === other);
   const states = letterStates(me.id, s.guesses);
+  // Rows already there when the game opened sit still; new ones turn over.
+  const [seen] = useState(() => ({ me: mine.length, them: theirs.length }));
+  // Their new guess arrived: a little buzz, so it's noticed while thinking about yours.
+  const theirCount = theirs.length;
+  const heard = useRef(theirCount);
+  useEffect(() => { if (theirCount > heard.current) Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); heard.current = theirCount; }, [theirCount]);
+  const progressOf = (id: string) => s.progress?.find((p) => p.userId === id) ?? { found: [0, 1, 2, 3, 4].map((i) => s.guesses.some((x) => x.by === id && x.clue[i] === "g")), extra: 0 };
+  const myLetters = [0, 1, 2, 3, 4].map((i) => mine.find((x) => x.clue[i] === "g")?.w?.[i] ?? null);
+  const rounds = Math.max(mine.length + (pending !== null ? 1 : 0), theirs.length);
+  const head = { fontSize: 11, fontWeight: "600", letterSpacing: 0.7, color: C.faint } as const;
+  /** Round by round: my guess on the left (letters), theirs on the right (colours; letters once it's over). */
+  const board = rounds > 0 ? (
+    <View style={{ marginTop: 12, borderRadius: 18, backgroundColor: "#fff", borderWidth: 1, borderColor: C.line, paddingHorizontal: 10, paddingVertical: 10 }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingBottom: 6 }}>
+        <T style={[head, { width: 16 }]}>#</T><T style={[head, { flex: 1, textAlign: "center" }]}>YOU</T><T numberOfLines={1} style={[head, { width: 107, textAlign: "center" }]}>{them.toUpperCase()}</T>
+      </View>
+      <View style={{ gap: 6 }}>
+        {Array.from({ length: rounds }, (_, r) => {
+          const a = mine[r], b = theirs[r];
+          return (
+            <View key={r} style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+              <T style={{ width: 16, fontSize: 12, fontWeight: "600", color: C.faint }}>{r + 1}</T>
+              <View style={{ flex: 1 }}>{a ? <Tiles word={a.w ?? ""} clue={a.clue} size={30} gap={4} flip={r >= seen.me} /> : r === mine.length && pending !== null ? <Tiles word={pending} size={30} gap={4} faded /> : null}</View>
+              <View style={{ width: 107 }}>{b ? <Tiles word={b.w ?? ""} clue={b.clue} size={19} gap={3} flip={r >= seen.them} /> : null}</View>
+            </View>
+          );
+        })}
+      </View>
+    </View>
+  ) : null;
 
   // Picking: as soon as five letters are in, ask the server whether it's a fair word.
   useEffect(() => {
@@ -243,45 +291,20 @@ export function WordRoom({ g, me, busy, name, onMove, onCheck, onRematch }: { g:
         </View>
       ) : (
         <View style={{ marginTop: 16 }}>
-          <T style={{ marginBottom: 8, textAlign: "center", fontSize: myTurn ? 15 : 13, fontWeight: myTurn ? "600" : "400", color: myTurn ? C.ink : C.soft }}>
-            {myTurn ? `Your turn: guess ${them}'s word` : pending !== null ? (slow ? "Still sending. Weak connection…" : "Checking…") : `${them} is guessing your word…`}
-          </T>
-          <View style={{ gap: 6 }}>
-            {mine.map((x, i) => <Tiles key={i} word={x.w ?? ""} clue={x.clue} size={46} />)}
-            {pending !== null ? <Tiles word={pending} size={46} faded /> : null}
+          <View style={{ flexDirection: "row", gap: 8 }}>
+            <Score label={`You → ${them}'s word`} found={progressOf(me.id).found} letters={myLetters} extra={progressOf(me.id).extra} turn={myTurn} />
+            <Score label={`${them} → your word`} found={progressOf(other).found} extra={progressOf(other).extra} turn={s.turn === other} />
           </View>
+          {board}
+          <T style={{ marginTop: 12, textAlign: "center", fontSize: myTurn ? 15 : 13, fontWeight: myTurn ? "600" : "400", color: myTurn ? C.ink : C.soft }}>
+            {myTurn ? `Your turn: guess ${them}'s word` : pending !== null ? (slow ? "Still sending. Weak connection…" : "Checking…") : `${them} is guessing your word (${s.mySecret})…`}
+          </T>
           {myTurn && pending === null ? <Entry val={val} onChange={type} onSubmit={submit} button="Guess" ready={val.length === 5} busy={busy} /> : null}
           <Letters states={states} />
-          {theirs.length > 0 ? (
-            <View style={[box, { marginTop: 16, paddingHorizontal: 16, paddingVertical: 12 }]}>
-              <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 8 }}>
-                <T style={{ fontSize: 13, color: C.soft }}>{them}&apos;s guesses at your word</T>
-                <T style={{ fontSize: 12, color: C.faint }}>yours: {s.mySecret}</T>
-              </View>
-              <View style={{ marginTop: 8, flexDirection: "row", flexWrap: "wrap", columnGap: 12, rowGap: 6 }}>
-                {theirs.map((x, i) => (
-                  <View key={i} style={{ flexDirection: "row", gap: 3 }}>{[...x.clue].map((c, j) => <View key={j} style={{ width: 14, height: 14, borderRadius: 3, backgroundColor: tone(c)! }} />)}</View>
-                ))}
-              </View>
-            </View>
-          ) : null}
         </View>
       )}
 
-      {done && s.guesses.length > 0 ? (
-        <>
-          <T style={{ marginBottom: 8, marginTop: 24, fontSize: 12, fontWeight: "600", letterSpacing: 0.9, color: C.faint }}>GUESSES</T>
-          <View style={{ gap: 6 }}>
-            {[...s.guesses].reverse().map((x, i) => (
-              <View key={s.guesses.length - i} style={[box, { borderRadius: 14, flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12, paddingVertical: 8 }]}>
-                {person(x.by) ? <Avatar p={person(x.by)!} size={26} /> : null}
-                <T style={{ flex: 1, fontSize: 13.5, color: C.soft }}>{x.by === me.id ? "You" : them}</T>
-                <Tiles word={x.w ?? ""} clue={x.clue} size={26} />
-              </View>
-            ))}
-          </View>
-        </>
-      ) : null}
+      {done ? board : null}
     </View>
   );
 }

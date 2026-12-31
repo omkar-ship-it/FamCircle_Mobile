@@ -67,6 +67,8 @@ export type WordView = {
   locked: string[]; mySecret: string | null; turn: string | null;
   guesses: { by: string; w: string | null; clue: string }[];
   winner: string | null; secrets: { userId: string; w: string }[] | null;
+  /** Per player: positions found (green) and other letters known to be in the word. No letters (missing from older servers). */
+  progress?: { userId: string; found: boolean[]; extra: number }[];
 };
 
 /** The best each letter has done in my guesses, for the keyboard: "g" beats "y" beats ".". */
