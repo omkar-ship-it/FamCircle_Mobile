@@ -1,0 +1,285 @@
+/**
+ * Secret Word: lock a five-letter word, then take turns guessing the other's.
+ * Every guess gets a colour per letter: green right place, yellow in the word
+ * somewhere else, grey not in it. You see the other person's colours, never
+ * their letters, until it's over. Mirrors the website's components/games/SecretWord.tsx.
+ */
+import { useEffect, useState } from "react";
+import { View } from "react-native";
+import Animated, { Easing, ZoomIn, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from "react-native-reanimated";
+import { LinearGradient } from "expo-linear-gradient";
+import * as Haptics from "expo-haptics";
+import type { Person } from "../../lib/api";
+import { letterStates, type Played } from "../../lib/gameKinds";
+import { wordIdeas } from "../../lib/wordIdeas";
+import { C } from "../../lib/theme";
+import { Avatar, Button, Press, T } from "../ui";
+import { Confetti } from "../Confetti";
+
+const GREEN = "#3f9a5e", DEEP = "#2f8653", YELLOW = "#d9a823", GREY = "#8f969c", RED = "#c2413b";
+const tone = (c: string | undefined) => (c === "g" ? GREEN : c === "y" ? YELLOW : c === "." ? GREY : null);
+
+/** The Secret Word mark: a green letter tile. */
+export function WordMark({ size = 40 }: { size?: number }) {
+  return (
+    <LinearGradient colors={["#4fb574", "#2c7a49"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: size, height: size, borderRadius: size * 0.28, alignItems: "center", justifyContent: "center", borderBottomWidth: size * 0.07, borderBottomColor: "rgba(0,0,0,.2)" }}>
+      <T allowFontScaling={false} style={{ color: "#fff", fontSize: size * 0.54, lineHeight: size * 0.66, fontWeight: "900" }}>W</T>
+      <View style={{ position: "absolute", right: size * 0.1, top: size * 0.1, width: size * 0.18, height: size * 0.18, borderRadius: 3, backgroundColor: YELLOW }} />
+    </LinearGradient>
+  );
+}
+
+/** Its picture in the Games grid: a guess row of coloured letter tiles, gently floating, on a deep green. */
+export function WordArt({ size }: { size: number }) {
+  const t = useSharedValue(0);
+  useEffect(() => { t.set(withRepeat(withTiming(1, { duration: 1700, easing: Easing.inOut(Easing.quad) }), -1, true)); }, [t]);
+  const st = useAnimatedStyle(() => ({ transform: [{ translateY: -t.value * size * 0.05 }, { rotate: `${-9 + t.value * 5}deg` }] }));
+  const tile = size * 0.15;
+  return (
+    <LinearGradient colors={["#5cc184", "#2f8653", "#154a2c"]} locations={[0, 0.5, 1]} start={{ x: 0.1, y: 0 }} end={{ x: 0.9, y: 1 }} style={{ width: size, height: size, alignItems: "center", justifyContent: "center" }}>
+      <Animated.View style={[{ flexDirection: "row", gap: size * 0.02 }, st]}>
+        {([["W", "g"], ["O", "y"], ["R", "."], ["D", "g"], ["S", "y"]] as const).map(([l, c], i) => (
+          <View key={i} style={{ width: tile, height: tile, borderRadius: tile * 0.25, backgroundColor: c === "." ? "#6e7a73" : tone(c)!, alignItems: "center", justifyContent: "center", shadowColor: "#000", shadowOpacity: 0.3, shadowRadius: 4, shadowOffset: { width: 0, height: 3 }, elevation: 3 }}>
+            <T allowFontScaling={false} style={{ color: "#fff", fontSize: tile * 0.6, lineHeight: tile * 0.75, fontWeight: "900" }}>{l}</T>
+          </View>
+        ))}
+      </Animated.View>
+    </LinearGradient>
+  );
+}
+
+/** Five letter tiles; empty ones are outlined. */
+function Tiles({ word, clue, size = 50, faded }: { word: string; clue?: string; size?: number; faded?: boolean }) {
+  return (
+    <View style={{ flexDirection: "row", justifyContent: "center", gap: size * 0.12, opacity: faded ? 0.6 : 1 }}>
+      {Array.from({ length: 5 }, (_, i) => {
+        const l = word[i] ?? "", bg = tone(clue?.[i]);
+        return (
+          <View key={i} style={{ width: size, height: size, borderRadius: size * 0.2, backgroundColor: bg ?? "#fff", borderWidth: bg ? 0 : 2, borderColor: l ? "#9aa59f" : C.line, alignItems: "center", justifyContent: "center" }}>
+            <T allowFontScaling={false} style={{ fontSize: size * 0.48, lineHeight: size * 0.6, fontWeight: "800", color: bg ? "#fff" : C.ink }}>{l}</T>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
+const ROWS = ["QWERTYUIOP", "ASDFGHJKL", "+ZXCVBNM-"];
+
+/** On-screen keyboard; letters coloured by what my guesses found. "+" is Enter, "-" is delete. */
+function Keys({ states, onKey, enter }: { states: Record<string, string>; onKey: (k: string) => void; enter: string }) {
+  return (
+    <View style={{ marginTop: 16, gap: 6 }}>
+      {ROWS.map((r, ri) => (
+        <View key={ri} style={{ flexDirection: "row", justifyContent: "center", gap: 4 }}>
+          {[...r].map((k) => {
+            const wide = k === "+" || k === "-";
+            const bg = tone(states[k.toLowerCase()]);
+            return (
+              <Press key={k} accessibilityLabel={k === "+" ? enter : k === "-" ? "Delete letter" : k} onPress={() => onKey(k)} scale={0.92}
+                style={{ flex: wide ? 1.6 : 1, maxWidth: wide ? 64 : 40, height: 50, borderRadius: 8, backgroundColor: bg ?? C.sunk, alignItems: "center", justifyContent: "center" }}>
+                <T allowFontScaling={false} style={{ fontSize: k === "+" ? 11.5 : 16, fontWeight: "700", color: bg ? "#fff" : C.ink }}>{k === "+" ? enter : k === "-" ? "⌫" : k}</T>
+              </Press>
+            );
+          })}
+        </View>
+      ))}
+    </View>
+  );
+}
+
+export function WordRoom({ g, me, busy, name, onMove, onCheck, onRematch }: { g: Played; me: Person; busy: boolean; name: (id: string) => string; onMove: (b: { lock: string } | { guess: string }) => Promise<boolean>; onCheck: (w: string) => Promise<string | null>; onRematch: () => void }) {
+  const s = g.word!;
+  const other = g.players.find((p) => p !== me.id) ?? g.createdBy;
+  const person = (id: string) => g.people.find((p) => p.id === id);
+  const them = name(other);
+  const [val, setVal] = useState("");
+  const [pending, setPending] = useState<string | null>(null);
+  const [ideas, setIdeas] = useState<string[] | null>(null);
+  const [sure, setSure] = useState(false);
+  const [check, setCheck] = useState<{ w: string; error: string | null } | null>(null);
+  // Still waiting after a few seconds: the app is moving to a fresh connection; say so.
+  const [slowFor, setSlowFor] = useState<string | null>(null);
+  useEffect(() => {
+    if (pending === null) return;
+    const t = setTimeout(() => setSlowFor(pending), 5000);
+    return () => clearTimeout(t);
+  }, [pending]);
+  const slow = pending !== null && slowFor === pending;
+  const done = Boolean(s.winner) || g.phase === "done";
+  const myTurn = s.turn === me.id;
+  const picking = !done && s.mySecret === null;
+  const typing = picking || (myTurn && pending === null);
+  const tries = (id: string) => s.guesses.filter((x) => x.by === id).length;
+  const won = Boolean(s.winner) && s.winner === me.id;
+  const mine = s.guesses.filter((x) => x.by === me.id);
+  const theirs = s.guesses.filter((x) => x.by === other);
+  const states = letterStates(me.id, s.guesses);
+
+  // Picking: as soon as five letters are in, ask the server whether it's a fair word.
+  useEffect(() => {
+    if (!picking || val.length !== 5) return;
+    let stop = false;
+    onCheck(val).then((e) => { if (!stop) setCheck({ w: val, error: e }); });
+    return () => { stop = true; };
+  }, [picking, val, onCheck]);
+  const verdict = picking && val.length === 5 && check?.w === val ? check : null;
+
+  const submit = async () => {
+    if (busy || val.length !== 5) return;
+    if (picking) {
+      if (!verdict || verdict.error) { Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {}); return; }
+      if (!sure) { setSure(true); return; }
+      if (await onMove({ lock: val })) { setVal(""); setSure(false); }
+      return;
+    }
+    if (!myTurn || pending !== null) return;
+    const w = val;
+    setPending(w); setVal("");
+    const ok = await onMove({ guess: w });
+    setPending(null);
+    if (!ok) setVal(w);
+  };
+  const key = (k: string) => {
+    if (!typing || busy) return;
+    Haptics.selectionAsync().catch(() => {});
+    setSure(false);
+    if (k === "+") { submit(); return; }
+    if (k === "-") { setVal((v) => v.slice(0, -1)); return; }
+    setVal((v) => (v.length < 5 ? v + k : v));
+  };
+
+  const face = (id: string, label: string) => {
+    const p = person(id);
+    const turn = s.turn === id;
+    return (
+      <View style={{ flex: 1, alignItems: "center", gap: 5 }}>
+        <View style={{ borderRadius: 999, padding: 3, backgroundColor: turn ? GREEN : "transparent" }}>{p ? <Avatar p={p} size={54} /> : null}</View>
+        <T style={{ fontSize: 14, fontWeight: "600" }}>{label}</T>
+        <T style={{ fontSize: 12, color: C.soft }}>{g.phase === "setup" ? (s.locked.includes(id) ? "🔒 Locked in" : "Picking…") : s.winner === id ? "🏆 Winner" : turn ? "Guessing…" : `${tries(id)} ${tries(id) === 1 ? "guess" : "guesses"}`}</T>
+      </View>
+    );
+  };
+  const box = { borderRadius: 18, backgroundColor: "#fff", borderWidth: 1, borderColor: C.line } as const;
+  const chip = { borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 } as const;
+
+  return (
+    <View style={{ paddingTop: 4 }}>
+      <LinearGradient colors={["#eef7f0", "#e0f0e5"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: 22, paddingVertical: 16, paddingHorizontal: 8, flexDirection: "row", alignItems: "flex-start", gap: 8 }}>
+        {face(me.id, "You")}
+        <T style={{ marginTop: 18, fontSize: 15, fontWeight: "900", letterSpacing: 1, color: GREEN }}>VS</T>
+        {face(other, them)}
+      </LinearGradient>
+      {g.stake && !done ? <View style={{ marginTop: 10, borderRadius: 14, backgroundColor: "#fff3d6", paddingHorizontal: 14, paddingVertical: 10 }}><T style={{ textAlign: "center", fontSize: 14, fontWeight: "500", color: "#7a5200" }}>🎁 Playing for: <T style={{ fontWeight: "700", color: "#7a5200" }}>{g.stake}</T></T></View> : null}
+
+      {done ? (
+        <View style={{ marginTop: 16, alignItems: "center" }}>
+          {won ? (
+            <Animated.View entering={ZoomIn.springify().damping(12)} style={{ alignSelf: "stretch" }}>
+              <LinearGradient colors={[DEEP, "#c79a1c"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: 24, paddingHorizontal: 20, paddingVertical: 24, alignItems: "center" }}>
+                <T style={{ fontSize: 56, lineHeight: 64 }}>🏆</T>
+                <T style={{ marginTop: 6, fontSize: 28, fontWeight: "800", letterSpacing: -0.6, color: "#fff" }}>You won!</T>
+                <T style={{ marginTop: 4, fontSize: 14.5, textAlign: "center", color: "rgba(255,255,255,.85)" }}>You cracked {them}&apos;s word in {tries(me.id)} {tries(me.id) === 1 ? "guess" : "guesses"}</T>
+                <T style={{ marginTop: 10, fontSize: 24, letterSpacing: 6 }}>🎉✨🎊</T>
+              </LinearGradient>
+              <Confetti top={56} />
+            </Animated.View>
+          ) : s.winner ? (
+            <Animated.View entering={ZoomIn.duration(300)} style={{ alignSelf: "stretch", borderRadius: 24, backgroundColor: "#eceef3", paddingHorizontal: 20, paddingVertical: 24, alignItems: "center" }}>
+              <T style={{ fontSize: 56, lineHeight: 64 }}>😔</T>
+              <T style={{ marginTop: 6, fontSize: 26, fontWeight: "700", letterSpacing: -0.5 }}>You lost this one</T>
+              <T style={{ marginTop: 4, fontSize: 14.5, textAlign: "center", color: C.soft }}>{them} cracked your word in {tries(other)} {tries(other) === 1 ? "guess" : "guesses"}</T>
+            </Animated.View>
+          ) : (
+            <T style={{ fontSize: 20, fontWeight: "600" }}>Game over</T>
+          )}
+          {g.stake && s.winner ? <View style={{ marginTop: 12, alignSelf: "stretch", borderRadius: 14, backgroundColor: "#fff3d6", paddingHorizontal: 14, paddingVertical: 10 }}><T style={{ textAlign: "center", fontSize: 14.5, color: "#7a5200" }}>🎁 {won ? `${them} owes you` : `You owe ${them}`}: <T style={{ fontWeight: "700", color: "#7a5200" }}>{g.stake}</T></T></View> : null}
+          <View style={{ marginTop: 16, flexDirection: "row", gap: 8, alignSelf: "stretch" }}>
+            {[me.id, other].map((id) => (
+              <View key={id} style={[box, { flex: 1, alignItems: "center", paddingVertical: 12 }]}>
+                <T style={{ fontSize: 12, color: C.soft }}>{id === me.id ? "Your word" : `${them}'s word`}</T>
+                <T style={{ fontSize: 24, fontWeight: "800", letterSpacing: 3 }}>{s.secrets?.find((x) => x.userId === id)?.w ?? "?"}</T>
+              </View>
+            ))}
+          </View>
+          <Button title={won ? "Play again 🔁" : "Rematch: get your revenge 🔁"} onPress={onRematch} busy={busy} color={DEEP} style={{ marginTop: 16, alignSelf: "stretch" }} />
+        </View>
+      ) : picking ? (
+        <View style={{ marginTop: 20 }}>
+          <T style={{ fontSize: 17, fontWeight: "600" }}>Pick your secret word</T>
+          <T style={{ fontSize: 13.5, color: C.soft }}>5 letters. {them} will try to guess it, so make it a tricky one.</T>
+          <View style={{ marginTop: 16 }}><Tiles word={val} /></View>
+          <T style={{ marginTop: 8, height: 20, textAlign: "center", fontSize: 13.5, fontWeight: "500", color: verdict?.error ? RED : GREEN }}>
+            {val.length < 5 ? "" : !verdict ? "Checking…" : verdict.error ?? "✓ Good word"}
+          </T>
+          {sure ? (
+            <View style={{ marginTop: 8, borderRadius: 18, backgroundColor: "#eef7f0", paddingHorizontal: 16, paddingVertical: 14, alignItems: "center" }}>
+              <T style={{ fontSize: 15, fontWeight: "600", textAlign: "center" }}>Lock {val}? {them} has to guess this.</T>
+              <View style={{ marginTop: 12, flexDirection: "row", gap: 8, alignSelf: "stretch" }}>
+                <Button title="Change" kind="ghost" onPress={() => setSure(false)} style={{ flex: 1 }} />
+                <Button title="Lock 🔒" onPress={submit} busy={busy} color={DEEP} style={{ flex: 1 }} />
+              </View>
+            </View>
+          ) : (
+            <View style={{ marginTop: 8, flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 8 }}>
+              <Press accessibilityLabel={ideas ? "More ideas" : "Give me ideas"} onPress={() => { Haptics.selectionAsync().catch(() => {}); setIdeas(wordIdeas()); }} style={[chip, { backgroundColor: "#fff", borderWidth: 1, borderColor: C.line }]}>
+                <T style={{ fontSize: 13.5, fontWeight: "600" }}>💡 {ideas ? "More ideas" : "Give me ideas"}</T>
+              </Press>
+              {ideas?.map((w) => (
+                <Press key={w} accessibilityLabel={`Use ${w}`} onPress={() => { setVal(w.toUpperCase()); setSure(false); }} style={[chip, { backgroundColor: "#eef7f0" }]}>
+                  <T style={{ fontSize: 13.5, fontWeight: "700", letterSpacing: 1, color: DEEP }}>{w.toUpperCase()}</T>
+                </Press>
+              ))}
+            </View>
+          )}
+          {!sure ? <Keys states={{}} onKey={key} enter="LOCK" /> : null}
+        </View>
+      ) : g.phase === "setup" ? (
+        <View style={[box, { marginTop: 20, paddingHorizontal: 16, paddingVertical: 16, alignItems: "center" }]}>
+          <T style={{ fontSize: 13, color: C.soft }}>Your secret word</T>
+          <T style={{ marginTop: 4, fontSize: 30, fontWeight: "800", letterSpacing: 4 }}>🔒 {s.mySecret}</T>
+          <T style={{ marginTop: 4, fontSize: 13.5, color: C.soft }}>Waiting for {them} to lock theirs…</T>
+        </View>
+      ) : (
+        <View style={{ marginTop: 16 }}>
+          <T style={{ marginBottom: 8, textAlign: "center", fontSize: myTurn ? 15 : 13, fontWeight: myTurn ? "600" : "400", color: myTurn ? C.ink : C.soft }}>
+            {myTurn ? `Your turn: guess ${them}'s word` : pending !== null ? (slow ? "Still sending. Weak connection…" : "Checking…") : `${them} is guessing your word…`}
+          </T>
+          <View style={{ gap: 6 }}>
+            {mine.map((x, i) => <Tiles key={i} word={x.w ?? ""} clue={x.clue} size={46} />)}
+            {pending !== null ? <Tiles word={pending} size={46} faded /> : myTurn ? <Tiles word={val} size={46} /> : null}
+          </View>
+          {myTurn && pending === null ? <Keys states={states} onKey={key} enter="GUESS" /> : null}
+          {theirs.length > 0 ? (
+            <View style={[box, { marginTop: 16, paddingHorizontal: 16, paddingVertical: 12 }]}>
+              <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 8 }}>
+                <T style={{ fontSize: 13, color: C.soft }}>{them}&apos;s guesses at your word</T>
+                <T style={{ fontSize: 12, color: C.faint }}>yours: {s.mySecret}</T>
+              </View>
+              <View style={{ marginTop: 8, flexDirection: "row", flexWrap: "wrap", columnGap: 12, rowGap: 6 }}>
+                {theirs.map((x, i) => (
+                  <View key={i} style={{ flexDirection: "row", gap: 3 }}>{[...x.clue].map((c, j) => <View key={j} style={{ width: 14, height: 14, borderRadius: 3, backgroundColor: tone(c)! }} />)}</View>
+                ))}
+              </View>
+            </View>
+          ) : null}
+        </View>
+      )}
+
+      {done && s.guesses.length > 0 ? (
+        <>
+          <T style={{ marginBottom: 8, marginTop: 24, fontSize: 12, fontWeight: "600", letterSpacing: 0.9, color: C.faint }}>GUESSES</T>
+          <View style={{ gap: 6 }}>
+            {[...s.guesses].reverse().map((x, i) => (
+              <View key={s.guesses.length - i} style={[box, { borderRadius: 14, flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12, paddingVertical: 8 }]}>
+                {person(x.by) ? <Avatar p={person(x.by)!} size={26} /> : null}
+                <T style={{ flex: 1, fontSize: 13.5, color: C.soft }}>{x.by === me.id ? "You" : them}</T>
+                <Tiles word={x.w ?? ""} clue={x.clue} size={26} />
+              </View>
+            ))}
+          </View>
+        </>
+      ) : null}
+    </View>
+  );
+}

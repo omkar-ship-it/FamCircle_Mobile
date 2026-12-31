@@ -62,6 +62,27 @@ export function secretRange(meId: string, guesses: SecretView["guesses"]) {
   return { lo, hi };
 }
 
+/** Secret Word, as one player sees it: clue letters "g" right place, "y" elsewhere in the word, "." not in it. Their guesses' letters stay hidden (null) until it's over. */
+export type WordView = {
+  locked: string[]; mySecret: string | null; turn: string | null;
+  guesses: { by: string; w: string | null; clue: string }[];
+  winner: string | null; secrets: { userId: string; w: string }[] | null;
+};
+
+/** The best each letter has done in my guesses, for the keyboard: "g" beats "y" beats ".". */
+export function letterStates(meId: string, guesses: WordView["guesses"]) {
+  const out: Record<string, "g" | "y" | "."> = {};
+  const rank = { g: 3, y: 2, ".": 1 } as const;
+  for (const x of guesses) {
+    if (x.by !== meId || !x.w) continue;
+    for (let i = 0; i < 5; i++) {
+      const l = x.w[i], c = x.clue[i] as "g" | "y" | ".";
+      if (!out[l] || rank[c] > rank[out[l]]) out[l] = c;
+    }
+  }
+  return out;
+}
+
 /** 9 Men's Morris, as both players see it: every turn so far (replay with morrisRules), whose turn, how it ended. */
 export type MorrisView = { turns: string[]; turn: string | null; winner: string | null; end: null | "pieces" | "blocked" | "draw" | "resign"; gaveUp: string | null };
 
@@ -74,7 +95,7 @@ export type PuliView = {
 };
 
 export type Played = {
-  id: string; circleId: string; kind: "quiz" | "pack" | "trivia" | "secret" | "morris" | "puli"; title: string; emoji: string; createdBy: string; live: boolean;
+  id: string; circleId: string; kind: "quiz" | "pack" | "trivia" | "secret" | "word" | "morris" | "puli"; title: string; emoji: string; createdBy: string; live: boolean;
   /** Own time: "open" | "done". Live: "lobby" | "question" | "reveal" | "done". */
   phase: string; step: number; stepAt: string | null; serverNow: string; liveSecs: number;
   people: { id: string; name: string | null; photoUrl: string | null; hue: number }[];
@@ -85,6 +106,8 @@ export type Played = {
   scores: { userId: string; score: number }[] | null;
   scored: boolean;
   secret: SecretView | null;
+  /** Secret Word (missing from older servers). */
+  word?: WordView | null;
   /** 9 Men's Morris (missing from older servers). */
   morris?: MorrisView | null;
   /** Puli Meka (missing from older servers). */
