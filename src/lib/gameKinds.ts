@@ -117,5 +117,7 @@ export type Played = {
   /** Secret100: optional bet/reward the loser owes the winner (missing from older servers). */
   stake?: string | null;
 };
-export type GameRow = { id: string; kind: Played["kind"]; title: string; emoji: string; createdBy: string; live: boolean; status: "your-turn" | "waiting" | "results" | "lobby" | "live"; players: number; finished: number; createdAt: string };
+export type GameRow = { id: string; kind: Played["kind"]; title: string; emoji: string; createdBy: string; live: boolean; status: "your-turn" | "waiting" | "results" | "lobby" | "live"; players: number; finished: number; createdAt: string;
+  /** Secret100 / Secret Word still waiting for both secrets (missing from older servers). */
+  waitingForSecrets?: boolean };
 export type GamesHub = { games: GameRow[]; packs: { id: string; title: string; emoji: string; blurb: string; count: number }[]; trivia: { calendar: number; facts: number } };

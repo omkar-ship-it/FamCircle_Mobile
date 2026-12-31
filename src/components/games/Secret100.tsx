@@ -91,7 +91,7 @@ export function SecretRoom({ g, me, busy, name, onMove, onRematch }: { g: Played
     const turn = s.turn === id;
     return (
       <View style={{ flex: 1, alignItems: "center", gap: 5 }}>
-        <View style={{ borderRadius: 999, padding: 3, backgroundColor: turn ? PURPLE : "transparent" }}>{p ? <Avatar p={p} size={54} /> : null}</View>
+        <View style={{ width: 60, height: 60, borderRadius: 30, alignItems: "center", justifyContent: "center", backgroundColor: turn ? PURPLE : "transparent" }}>{p ? <Avatar p={p} size={54} /> : null}</View>
         <T style={{ fontSize: 14, fontWeight: "600" }}>{label}</T>
         <T style={{ fontSize: 12, color: C.soft }}>{g.phase === "setup" ? (s.locked.includes(id) ? "🔒 Locked in" : "Picking…") : s.winner === id ? "🏆 Winner" : turn ? "Guessing…" : `${tries(id)} ${tries(id) === 1 ? "guess" : "guesses"}`}</T>
       </View>

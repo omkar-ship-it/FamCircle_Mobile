@@ -98,24 +98,6 @@ function Letters({ states }: { states: Record<string, string> }) {
   );
 }
 
-/** Who's closer: five slots each. Mine show the letters I've placed; theirs only which slots they've found. */
-function Score({ label, found, letters, extra, turn }: { label: string; found: boolean[]; letters?: (string | null)[]; extra: number; turn: boolean }) {
-  const n = found.filter(Boolean).length;
-  return (
-    <View style={{ flex: 1, borderRadius: 18, backgroundColor: "#fff", borderWidth: turn ? 2.5 : 1, borderColor: turn ? GREEN : C.line, paddingHorizontal: 8, paddingVertical: 12, alignItems: "center" }}>
-      <T numberOfLines={1} style={{ fontSize: 12, fontWeight: "600", color: C.soft }}>{label}</T>
-      <View style={{ marginTop: 8, flexDirection: "row", gap: 4 }}>
-        {found.map((f, i) => (
-          <Animated.View key={`${i}-${f}`} entering={f ? ZoomIn.springify().damping(12) : undefined} style={{ width: 25, height: 25, borderRadius: 6, backgroundColor: f ? GREEN : C.sunk, alignItems: "center", justifyContent: "center" }}>
-            <T allowFontScaling={false} style={{ fontSize: 13, fontWeight: "800", color: "#fff" }}>{f ? letters?.[i] ?? "" : ""}</T>
-          </Animated.View>
-        ))}
-      </View>
-      <T style={{ marginTop: 6, fontSize: 12.5, fontWeight: "600" }}>{n} of 5 found{extra ? <T style={{ fontSize: 12.5, fontWeight: "500", color: "#a07a10" }}> · +{extra} 🟨</T> : null}</T>
-    </View>
-  );
-}
-
 export function WordRoom({ g, me, busy, name, onMove, onCheck, onRematch }: { g: Played; me: Person; busy: boolean; name: (id: string) => string; onMove: (b: { lock: string } | { guess: string }) => Promise<boolean>; onCheck: (w: string) => Promise<string | null>; onRematch: () => void }) {
   const s = g.word!;
   const other = g.players.find((p) => p !== me.id) ?? g.createdBy;
@@ -149,29 +131,33 @@ export function WordRoom({ g, me, busy, name, onMove, onCheck, onRematch }: { g:
   const heard = useRef(theirCount);
   useEffect(() => { if (theirCount > heard.current) Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); heard.current = theirCount; }, [theirCount]);
   const progressOf = (id: string) => s.progress?.find((p) => p.userId === id) ?? { found: [0, 1, 2, 3, 4].map((i) => s.guesses.some((x) => x.by === id && x.clue[i] === "g")), extra: 0 };
-  const myLetters = [0, 1, 2, 3, 4].map((i) => mine.find((x) => x.clue[i] === "g")?.w?.[i] ?? null);
-  const rounds = Math.max(mine.length + (pending !== null ? 1 : 0), theirs.length);
-  const head = { fontSize: 11, fontWeight: "600", letterSpacing: 0.7, color: C.faint } as const;
-  /** Round by round: my guess on the left (letters), theirs on the right (colours; letters once it's over). */
-  const board = rounds > 0 ? (
-    <View style={{ marginTop: 12, borderRadius: 18, backgroundColor: "#fff", borderWidth: 1, borderColor: C.line, paddingHorizontal: 10, paddingVertical: 10 }}>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingBottom: 6 }}>
-        <T style={[head, { width: 16 }]}>#</T><T style={[head, { flex: 1, textAlign: "center" }]}>YOU</T><T numberOfLines={1} style={[head, { width: 107, textAlign: "center" }]}>{them.toUpperCase()}</T>
+  // Mine by default; theirs one tap away. "New" counts their guesses since I last looked.
+  const [view, setView] = useState<"me" | "them">("me");
+  const [looked, setLooked] = useState(theirCount);
+  const show = (v: "me" | "them") => { Haptics.selectionAsync().catch(() => {}); setView(v); if (v === "them") setLooked(theirCount); };
+  const fresh = view === "them" ? 0 : Math.max(0, theirCount - looked);
+  const rows = view === "me" ? mine : theirs;
+  const tab = (v: "me" | "them", label: string, badge = 0) => (
+    <Press key={v} accessibilityLabel={badge ? `${label}, ${badge} new` : label} accessibilityState={{ selected: view === v }} onPress={() => show(v)} scale={0.98}
+      style={{ flex: 1, borderRadius: 12, paddingVertical: 9, alignItems: "center", flexDirection: "row", justifyContent: "center", gap: 6, backgroundColor: view === v ? "#fff" : "transparent", shadowColor: "#000", shadowOpacity: view === v ? 0.12 : 0, shadowRadius: 3, shadowOffset: { width: 0, height: 1 }, elevation: view === v ? 2 : 0 }}>
+      <T numberOfLines={1} style={{ fontSize: 13.5, fontWeight: "600", color: view === v ? C.ink : C.soft }}>{label}</T>
+      {badge ? <View style={{ borderRadius: 999, backgroundColor: YELLOW, paddingHorizontal: 6, paddingVertical: 1 }}><T style={{ fontSize: 11, fontWeight: "700", color: "#fff" }}>{badge} new</T></View> : null}
+    </Press>
+  );
+  /** One board that grows a row per guess: mine (letters) or theirs (colours; letters once it's over). */
+  const board = (
+    <View style={{ marginTop: 16 }}>
+      <View style={{ flexDirection: "row", gap: 4, borderRadius: 14, backgroundColor: C.sunk, padding: 4 }}>
+        {tab("me", "Your guesses")}
+        {tab("them", `${them}'s guesses`, fresh)}
       </View>
-      <View style={{ gap: 6 }}>
-        {Array.from({ length: rounds }, (_, r) => {
-          const a = mine[r], b = theirs[r];
-          return (
-            <View key={r} style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-              <T style={{ width: 16, fontSize: 12, fontWeight: "600", color: C.faint }}>{r + 1}</T>
-              <View style={{ flex: 1 }}>{a ? <Tiles word={a.w ?? ""} clue={a.clue} size={30} gap={4} flip={r >= seen.me} /> : r === mine.length && pending !== null ? <Tiles word={pending} size={30} gap={4} faded /> : null}</View>
-              <View style={{ width: 107 }}>{b ? <Tiles word={b.w ?? ""} clue={b.clue} size={19} gap={3} flip={r >= seen.them} /> : null}</View>
-            </View>
-          );
-        })}
+      <View style={{ marginTop: 12, gap: 6 }}>
+        {rows.map((x, r) => <Tiles key={`${view}-${r}`} word={x.w ?? ""} clue={x.clue} size={48} flip={r >= (view === "me" ? seen.me : seen.them)} />)}
+        {view === "me" && !done ? (pending !== null ? <Tiles word={pending} size={48} faded /> : myTurn ? <Tiles word={val} size={48} /> : null) : null}
+        {!rows.length && !(view === "me" && myTurn) ? <T style={{ paddingVertical: 12, textAlign: "center", fontSize: 13.5, color: C.faint }}>{view === "me" ? "No guesses yet" : `${them} hasn't guessed yet`}</T> : null}
       </View>
     </View>
-  ) : null;
+  );
 
   // Picking: as soon as five letters are in, ask the server whether it's a fair word.
   useEffect(() => {
@@ -202,13 +188,20 @@ export function WordRoom({ g, me, busy, name, onMove, onCheck, onRematch }: { g:
   const face = (id: string, label: string) => {
     const p = person(id);
     const turn = s.turn === id;
-    return (
-      <View style={{ flex: 1, alignItems: "center", gap: 5 }}>
-        <View style={{ borderRadius: 999, padding: 3, backgroundColor: turn ? GREEN : "transparent" }}>{p ? <Avatar p={p} size={54} /> : null}</View>
+    const pr = progressOf(id), n = pr.found.filter(Boolean).length;
+    const playing = g.phase === "open" && !done;
+    const body = (
+      <>
+        {/* A ring as round as the face (a huge radius draws square on some Android phones). */}
+        <View style={{ width: 60, height: 60, borderRadius: 30, alignItems: "center", justifyContent: "center", backgroundColor: turn ? GREEN : "transparent" }}>{p ? <Avatar p={p} size={54} /> : null}</View>
         <T style={{ fontSize: 14, fontWeight: "600" }}>{label}</T>
         <T style={{ fontSize: 12, color: C.soft }}>{g.phase === "setup" ? (s.locked.includes(id) ? "🔒 Locked in" : "Picking…") : s.winner === id ? "🏆 Winner" : turn ? "Guessing…" : `${tries(id)} ${tries(id) === 1 ? "guess" : "guesses"}`}</T>
-      </View>
+        {playing ? <T style={{ fontSize: 12.5, fontWeight: "600", color: DEEP }}>{n} of 5 found{pr.extra ? <T style={{ fontSize: 12.5, fontWeight: "500", color: "#a07a10" }}> · +{pr.extra} 🟨</T> : null}</T> : null}
+      </>
     );
+    // Tapping a face shows that person's guesses.
+    return g.phase === "setup" ? <View style={{ flex: 1, alignItems: "center", gap: 4 }}>{body}</View>
+      : <Press accessibilityLabel={id === me.id ? "Show your guesses" : `Show ${label}'s guesses`} onPress={() => show(id === me.id ? "me" : "them")} scale={0.97} style={{ flex: 1, alignItems: "center", gap: 4 }}>{body}</Press>;
   };
   const box = { borderRadius: 18, backgroundColor: "#fff", borderWidth: 1, borderColor: C.line } as const;
   const chip = { borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 } as const;
@@ -290,21 +283,19 @@ export function WordRoom({ g, me, busy, name, onMove, onCheck, onRematch }: { g:
           <T style={{ marginTop: 4, fontSize: 13.5, color: C.soft }}>Waiting for {them} to lock theirs…</T>
         </View>
       ) : (
-        <View style={{ marginTop: 16 }}>
-          <View style={{ flexDirection: "row", gap: 8 }}>
-            <Score label={`You → ${them}'s word`} found={progressOf(me.id).found} letters={myLetters} extra={progressOf(me.id).extra} turn={myTurn} />
-            <Score label={`${them} → your word`} found={progressOf(other).found} extra={progressOf(other).extra} turn={s.turn === other} />
-          </View>
+        <View>
           {board}
           <T style={{ marginTop: 12, textAlign: "center", fontSize: myTurn ? 15 : 13, fontWeight: myTurn ? "600" : "400", color: myTurn ? C.ink : C.soft }}>
             {myTurn ? `Your turn: guess ${them}'s word` : pending !== null ? (slow ? "Still sending. Weak connection…" : "Checking…") : `${them} is guessing your word (${s.mySecret})…`}
           </T>
-          {myTurn && pending === null ? <Entry val={val} onChange={type} onSubmit={submit} button="Guess" ready={val.length === 5} busy={busy} /> : null}
-          <Letters states={states} />
+          {myTurn && pending === null ? (view === "me"
+            ? <Entry val={val} onChange={type} onSubmit={submit} button="Guess" ready={val.length === 5} busy={busy} />
+            : <Button title="Back to your guesses" onPress={() => show("me")} color={DEEP} style={{ marginTop: 12 }} />) : null}
+          {view === "me" ? <Letters states={states} /> : null}
         </View>
       )}
 
-      {done ? board : null}
+      {done && s.guesses.length > 0 ? board : null}
     </View>
   );
 }
