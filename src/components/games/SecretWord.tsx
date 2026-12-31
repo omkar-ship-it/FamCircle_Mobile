@@ -5,7 +5,7 @@
  * their letters, until it's over. Mirrors the website's components/games/SecretWord.tsx.
  */
 import { useEffect, useState } from "react";
-import { View } from "react-native";
+import { Platform, TextInput, View } from "react-native";
 import Animated, { Easing, ZoomIn, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from "react-native-reanimated";
 import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
@@ -64,26 +64,36 @@ function Tiles({ word, clue, size = 50, faded }: { word: string; clue?: string; 
   );
 }
 
-const ROWS = ["QWERTYUIOP", "ASDFGHJKL", "+ZXCVBNM-"];
-
-/** On-screen keyboard; letters coloured by what my guesses found. "+" is Enter, "-" is delete. */
-function Keys({ states, onKey, enter }: { states: Record<string, string>; onKey: (k: string) => void; enter: string }) {
+/** Typing with the phone's own keyboard: one box for five letters, and the button beside it. */
+function Entry({ val, onChange, onSubmit, button, ready, busy, autoFocus }: { val: string; onChange: (v: string) => void; onSubmit: () => void; button: string; ready: boolean; busy: boolean; autoFocus?: boolean }) {
   return (
-    <View style={{ marginTop: 16, gap: 6 }}>
-      {ROWS.map((r, ri) => (
-        <View key={ri} style={{ flexDirection: "row", justifyContent: "center", gap: 4 }}>
-          {[...r].map((k) => {
-            const wide = k === "+" || k === "-";
-            const bg = tone(states[k.toLowerCase()]);
-            return (
-              <Press key={k} accessibilityLabel={k === "+" ? enter : k === "-" ? "Delete letter" : k} onPress={() => onKey(k)} scale={0.92}
-                style={{ flex: wide ? 1.6 : 1, maxWidth: wide ? 64 : 40, height: 50, borderRadius: 8, backgroundColor: bg ?? C.sunk, alignItems: "center", justifyContent: "center" }}>
-                <T allowFontScaling={false} style={{ fontSize: k === "+" ? 11.5 : 16, fontWeight: "700", color: bg ? "#fff" : C.ink }}>{k === "+" ? enter : k === "-" ? "⌫" : k}</T>
-              </Press>
-            );
-          })}
-        </View>
-      ))}
+    <View style={{ marginTop: 12, flexDirection: "row", gap: 8 }}>
+      <TextInput value={val} onChangeText={(t) => onChange(t.toUpperCase().replace(/[^A-Z]/g, "").slice(0, 5))} autoFocus={autoFocus}
+        autoCapitalize="characters" autoCorrect={false} spellCheck={false} autoComplete="off"
+        // Android: no word suggestions or autocorrect getting in the way.
+        keyboardType={Platform.OS === "android" ? "visible-password" : "default"}
+        returnKeyType="go" onSubmitEditing={onSubmit} blurOnSubmit={false} placeholder="5 letters" placeholderTextColor={C.faint} accessibilityLabel="Your word"
+        style={{ flex: 1, minWidth: 0, height: 56, borderRadius: 16, backgroundColor: "#fff", borderWidth: 1.5, borderColor: C.line, textAlign: "center", fontSize: val ? 26 : 17, fontWeight: val ? "800" : "500", letterSpacing: val ? 6 : 0, color: C.ink }} />
+      <Button title={button} onPress={onSubmit} busy={busy} disabled={!ready} color={DEEP} style={{ minHeight: 56, minWidth: 104, paddingHorizontal: 20 }} />
+    </View>
+  );
+}
+
+/** The letters my guesses have tried, coloured by what they found (just to look at, not to tap). */
+function Letters({ states }: { states: Record<string, string> }) {
+  const rank: Record<string, number> = { g: 0, y: 1, ".": 2 };
+  const tried = Object.keys(states).sort((a, b) => rank[states[a]] - rank[states[b]] || a.localeCompare(b));
+  if (!tried.length) return null;
+  return (
+    <View style={{ marginTop: 16, alignItems: "center" }}>
+      <T style={{ marginBottom: 6, fontSize: 12, color: C.faint }}>Letters you&apos;ve tried</T>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 4 }}>
+        {tried.map((l) => (
+          <View key={l} style={{ width: 24, height: 24, borderRadius: 5, backgroundColor: tone(states[l])!, alignItems: "center", justifyContent: "center" }}>
+            <T allowFontScaling={false} style={{ fontSize: 12, fontWeight: "700", color: "#fff" }}>{l}</T>
+          </View>
+        ))}
+      </View>
     </View>
   );
 }
@@ -109,7 +119,6 @@ export function WordRoom({ g, me, busy, name, onMove, onCheck, onRematch }: { g:
   const done = Boolean(s.winner) || g.phase === "done";
   const myTurn = s.turn === me.id;
   const picking = !done && s.mySecret === null;
-  const typing = picking || (myTurn && pending === null);
   const tries = (id: string) => s.guesses.filter((x) => x.by === id).length;
   const won = Boolean(s.winner) && s.winner === me.id;
   const mine = s.guesses.filter((x) => x.by === me.id);
@@ -140,14 +149,7 @@ export function WordRoom({ g, me, busy, name, onMove, onCheck, onRematch }: { g:
     setPending(null);
     if (!ok) setVal(w);
   };
-  const key = (k: string) => {
-    if (!typing || busy) return;
-    Haptics.selectionAsync().catch(() => {});
-    setSure(false);
-    if (k === "+") { submit(); return; }
-    if (k === "-") { setVal((v) => v.slice(0, -1)); return; }
-    setVal((v) => (v.length < 5 ? v + k : v));
-  };
+  const type = (v: string) => { setVal(v); setSure(false); };
 
   const face = (id: string, label: string) => {
     const p = person(id);
@@ -208,10 +210,10 @@ export function WordRoom({ g, me, busy, name, onMove, onCheck, onRematch }: { g:
         <View style={{ marginTop: 20 }}>
           <T style={{ fontSize: 17, fontWeight: "600" }}>Pick your secret word</T>
           <T style={{ fontSize: 13.5, color: C.soft }}>5 letters. {them} will try to guess it, so make it a tricky one.</T>
-          <View style={{ marginTop: 16 }}><Tiles word={val} /></View>
           <T style={{ marginTop: 8, height: 20, textAlign: "center", fontSize: 13.5, fontWeight: "500", color: verdict?.error ? RED : GREEN }}>
             {val.length < 5 ? "" : !verdict ? "Checking…" : verdict.error ?? "✓ Good word"}
           </T>
+          {!sure ? <Entry val={val} onChange={type} onSubmit={submit} button="Lock 🔒" ready={Boolean(verdict && !verdict.error)} busy={busy} /> : null}
           {sure ? (
             <View style={{ marginTop: 8, borderRadius: 18, backgroundColor: "#eef7f0", paddingHorizontal: 16, paddingVertical: 14, alignItems: "center" }}>
               <T style={{ fontSize: 15, fontWeight: "600", textAlign: "center" }}>Lock {val}? {them} has to guess this.</T>
@@ -232,7 +234,6 @@ export function WordRoom({ g, me, busy, name, onMove, onCheck, onRematch }: { g:
               ))}
             </View>
           )}
-          {!sure ? <Keys states={{}} onKey={key} enter="LOCK" /> : null}
         </View>
       ) : g.phase === "setup" ? (
         <View style={[box, { marginTop: 20, paddingHorizontal: 16, paddingVertical: 16, alignItems: "center" }]}>
@@ -247,9 +248,10 @@ export function WordRoom({ g, me, busy, name, onMove, onCheck, onRematch }: { g:
           </T>
           <View style={{ gap: 6 }}>
             {mine.map((x, i) => <Tiles key={i} word={x.w ?? ""} clue={x.clue} size={46} />)}
-            {pending !== null ? <Tiles word={pending} size={46} faded /> : myTurn ? <Tiles word={val} size={46} /> : null}
+            {pending !== null ? <Tiles word={pending} size={46} faded /> : null}
           </View>
-          {myTurn && pending === null ? <Keys states={states} onKey={key} enter="GUESS" /> : null}
+          {myTurn && pending === null ? <Entry val={val} onChange={type} onSubmit={submit} button="Guess" ready={val.length === 5} busy={busy} /> : null}
+          <Letters states={states} />
           {theirs.length > 0 ? (
             <View style={[box, { marginTop: 16, paddingHorizontal: 16, paddingVertical: 12 }]}>
               <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 8 }}>
