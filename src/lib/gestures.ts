@@ -34,7 +34,9 @@ export type Gesture = {
   tone: Tone;
   /** Falling or rising bits for rain/rise. */
   bits?: string[];
-  group: "top" | "fun" | "celebrate" | "care" | "family" | "reply";
+  group: "top" | "fun" | "celebrate" | "care" | "family" | "reply" | "seasonal";
+  /** Seasonal: offered in the picker only between these dates ("MM-DD", may run over New Year). Received any time. */
+  season?: { from: string; to: string };
   /** Web push vibration (Android browsers). */
   vibrate: number[];
 };
@@ -66,6 +68,8 @@ export const GESTURES: Gesture[] = [
   { id: "proud", emoji: "🏅", label: "Proud of you", title: (w) => `🏅 ${w} is proud of you`, body: "Really proud.", line: (w) => `${w} is proud of you`, inbox: "is proud of you 🏅", reply: { id: "thanks", label: "Say thanks 🙏" }, motion: "rain", bits: ["🏅", "⭐", "✨"], tone: "celebrate", group: "celebrate", vibrate: SPARKLE },
   { id: "flowers", emoji: "💐", label: "Flowers", title: (w) => `💐 ${w} sent you flowers`, body: "For you 🌸", line: (w) => `${w} sent you flowers`, inbox: "sent you flowers 💐", reply: { id: "thanks", label: "Say thanks 🙏" }, motion: "rain", bits: ["🌸", "🌷", "🌼", "🌹"], tone: "love", group: "celebrate", vibrate: SOFT },
 
+  { id: "newyear", emoji: "🥂", label: "Happy New Year", title: (w) => `🥂 ${w} wishes you a Happy New Year!`, body: "Wishing you a wonderful year ahead ✨", line: (w) => `${w} wishes you a Happy New Year!`, inbox: "wished you a Happy New Year 🥂", reply: { id: "newyear", label: "Wish back 🥂" }, motion: "burst", bits: ["✨", "🎉", "⭐", "🎊", "🥳"], tone: "night", group: "seasonal", season: { from: "12-28", to: "01-10" }, vibrate: SPARKLE },
+
   { id: "eaten", emoji: "🍛", label: "Have you eaten?", title: (w) => `🍛 ${w} is asking: have you eaten?`, body: "Don't skip your meal!", line: (w) => `${w} asks: have you eaten?`, inbox: "asked if you've eaten 🍛", reply: { id: "ate", label: "Yes, I've eaten 😋" }, motion: "beat", tone: "sun", group: "care", vibrate: SOFT },
   { id: "call", emoji: "📞", label: "Call me", title: (w) => `📞 ${w} wants to talk`, body: "Call when you're free. No rush.", line: (w) => `${w} wants to talk`, inbox: "wants you to call 📞", reply: { id: "ok", label: "Okay, will call 👍" }, motion: "beat", tone: "care", group: "care", vibrate: [200, 150, 200, 150, 200] },
   { id: "drive", emoji: "🚗", label: "Drive safe", title: (w) => `🚗 ${w} says drive safe`, body: "Message when you reach.", line: (w) => `${w} says drive safe`, inbox: "says drive safe 🚗", reply: { id: "ok", label: "Will do 👍" }, motion: "beat", tone: "care", group: "care", vibrate: SOFT },
@@ -93,6 +97,11 @@ export const gesture = (id: string | null | undefined) => BY_ID.get(id ?? "") ??
 export const faceInside = (g: Gesture) => g.motion === "beat" || g.motion === "squeeze";
 export const fromEmoji = (emoji: string | null | undefined) => gesture(OLD_EMOJI[emoji ?? ""] ?? "love");
 export const TOP = GESTURES.filter((g) => g.group === "top");
+/** Seasonal gestures offered right now (e.g. Happy New Year from 28 Dec to 10 Jan), shown big above the rest. */
+export function seasonal(now = new Date()) {
+  const md = `${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  return GESTURES.filter((g) => g.season && (g.season.from <= g.season.to ? md >= g.season.from && md <= g.season.to : md >= g.season.from || md <= g.season.to));
+}
 export const MORE: { name: string; items: Gesture[] }[] = [
   { name: "Fun", items: GESTURES.filter((g) => g.group === "fun") },
   { name: "Celebrate", items: GESTURES.filter((g) => g.group === "celebrate") },

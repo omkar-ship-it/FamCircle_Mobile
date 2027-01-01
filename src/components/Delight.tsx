@@ -9,7 +9,7 @@ import { first, type Member, type Person, type Post } from "../lib/api";
 import { feel } from "../lib/feel";
 import { C, WRAP, face, num, shadow } from "../lib/theme";
 import { Avatar, Press, SPRING, Sheet, T, Input } from "./ui";
-import { MORE, TONES, TOP, faceInside, gesture } from "../lib/gestures";
+import { MORE, TONES, TOP, faceInside, gesture, seasonal } from "../lib/gestures";
 
 /* ------------------------------------------------------------------ time */
 
@@ -415,6 +415,16 @@ export function LoveSheet({ to, onClose, onSend }: { to: Person | null; onClose:
               <T numberOfLines={1} style={{ fontSize: 13, color: C.soft }}>{g.label} · {g.body}</T>
             </View>
           </View>
+          {/* In season (e.g. New Year): one big button first. */}
+          {seasonal().map((x) => (
+            <Press key={x.id} scale={0.97} accessibilityLabel={x.label} accessibilityState={{ selected: pick === x.id }} onPress={() => choose(x.id)} style={{ marginTop: 16, borderRadius: 20, overflow: "hidden", borderWidth: 3, borderColor: pick === x.id ? "#ffd36b" : "transparent" }}>
+              <LinearGradient colors={[TONES[x.tone].bg[1], TONES[x.tone].bg[2]]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ paddingVertical: 14, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 12 }}>
+                <T allowFontScaling={false} style={{ fontSize: 30, lineHeight: 36 }}>{x.emoji}</T>
+                <T style={{ fontSize: 17, fontWeight: "700", color: "#fff" }}>{x.label}</T>
+                <T allowFontScaling={false} style={{ fontSize: 22, lineHeight: 28 }}>✨</T>
+              </LinearGradient>
+            </Press>
+          ))}
           <View style={{ marginTop: 16, flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
             {TOP.map((x) => {
               const on = pick === x.id;
