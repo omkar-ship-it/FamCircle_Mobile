@@ -37,6 +37,8 @@ export type Gesture = {
   group: "top" | "fun" | "celebrate" | "care" | "family" | "reply" | "seasonal";
   /** Seasonal: offered in the picker only between these dates ("MM-DD", may run over New Year). Received any time. */
   season?: { from: string; to: string };
+  /** A confetti burst (twice) when it lands. */
+  confetti?: boolean;
   /** Web push vibration (Android browsers). */
   vibrate: number[];
 };
@@ -68,7 +70,7 @@ export const GESTURES: Gesture[] = [
   { id: "proud", emoji: "🏅", label: "Proud of you", title: (w) => `🏅 ${w} is proud of you`, body: "Really proud.", line: (w) => `${w} is proud of you`, inbox: "is proud of you 🏅", reply: { id: "thanks", label: "Say thanks 🙏" }, motion: "rain", bits: ["🏅", "⭐", "✨"], tone: "celebrate", group: "celebrate", vibrate: SPARKLE },
   { id: "flowers", emoji: "💐", label: "Flowers", title: (w) => `💐 ${w} sent you flowers`, body: "For you 🌸", line: (w) => `${w} sent you flowers`, inbox: "sent you flowers 💐", reply: { id: "thanks", label: "Say thanks 🙏" }, motion: "rain", bits: ["🌸", "🌷", "🌼", "🌹"], tone: "love", group: "celebrate", vibrate: SOFT },
 
-  { id: "newyear", emoji: "🥂", label: "Happy New Year", title: (w) => `🥂 ${w} wishes you a Happy New Year!`, body: "Wishing you a wonderful year ahead ✨", line: (w) => `${w} wishes you a Happy New Year!`, inbox: "wished you a Happy New Year 🥂", reply: { id: "newyear", label: "Wish back 🥂" }, motion: "burst", bits: ["✨", "🎉", "⭐", "🎊", "🥳"], tone: "night", group: "seasonal", season: { from: "12-28", to: "01-10" }, vibrate: SPARKLE },
+  { id: "newyear", emoji: "🥂", label: "Happy New Year", title: (w) => `🥂 ${w} wishes you a Happy New Year!`, body: "Wishing you a wonderful year ahead ✨", line: (w) => `${w} wishes you a Happy New Year!`, inbox: "wished you a Happy New Year 🥂", reply: { id: "newyear", label: "Wish back 🥂" }, motion: "burst", bits: ["✨", "🎉", "⭐", "🎊", "🥳"], tone: "night", group: "seasonal", season: { from: "12-28", to: "01-10" }, confetti: true, vibrate: SPARKLE },
 
   { id: "eaten", emoji: "🍛", label: "Have you eaten?", title: (w) => `🍛 ${w} is asking: have you eaten?`, body: "Don't skip your meal!", line: (w) => `${w} asks: have you eaten?`, inbox: "asked if you've eaten 🍛", reply: { id: "ate", label: "Yes, I've eaten 😋" }, motion: "beat", tone: "sun", group: "care", vibrate: SOFT },
   { id: "call", emoji: "📞", label: "Call me", title: (w) => `📞 ${w} wants to talk`, body: "Call when you're free. No rush.", line: (w) => `${w} wants to talk`, inbox: "wants you to call 📞", reply: { id: "ok", label: "Okay, will call 👍" }, motion: "beat", tone: "care", group: "care", vibrate: [200, 150, 200, 150, 200] },

@@ -10,6 +10,7 @@ import { feel } from "../lib/feel";
 import { C, WRAP, face, num, shadow } from "../lib/theme";
 import { Avatar, Press, SPRING, Sheet, T, Input } from "./ui";
 import { MORE, TONES, TOP, faceInside, gesture, seasonal } from "../lib/gestures";
+import { Confetti } from "./Confetti";
 
 /* ------------------------------------------------------------------ time */
 
@@ -303,6 +304,13 @@ function Splash({ bits }: { bits: string[] }) {
 }
 
 /** What arrives: the gesture, moving the way it feels (a heartbeat, a squeeze, a punch, flowers falling), their words, and a reply in one tap. */
+/** Confetti from the middle of the moment, then once more a moment later. */
+function Bursts() {
+  const [n, setN] = useState(0);
+  useEffect(() => { const t = setTimeout(() => setN(1), 2300); return () => clearTimeout(t); }, []);
+  return <Confetti key={n} top={112} />;
+}
+
 export function BuzzOverlay({ from, gesture: gid, text, onClose, onBack, onNote }: { from: Person | null; gesture?: string; text?: string | null; onClose: () => void; onBack: (reply: string) => void; onNote: () => void }) {
   const [back, setBack] = useState(false);
   const g = gesture(gid);
@@ -362,6 +370,7 @@ export function BuzzOverlay({ from, gesture: gid, text, onClose, onBack, onNote 
             {g.motion === "burst" && g.bits ? <Splash bits={g.bits} /> : null}
             <Animated.View style={[{ flex: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 32 }, shaken]}>
               <View style={{ width: 224, height: 224, alignItems: "center", justifyContent: "center" }}>
+                {g.confetti ? <Bursts /> : null}
                 {ripples ? [0, 700, 1400].map((d) => <Ripple key={d} delay={d} />) : null}
                 {g.motion === "clap" ? <Animated.View style={[{ position: "absolute", width: 200, height: 200, borderRadius: 100, borderWidth: 5, borderColor: "rgba(255,255,255,.8)" }, burstRing]} /> : null}
                 <Animated.Text allowFontScaling={false} style={[{ position: "absolute", fontSize: 170, lineHeight: 200 }, big]}>{g.emoji}</Animated.Text>
