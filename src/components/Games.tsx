@@ -19,7 +19,7 @@ import { SecretArt, SecretMark, SecretRoom } from "./games/Secret100";
 import { MorrisArt, MorrisMark, MorrisRoom, SoundToggle } from "./games/Morris";
 import { PuliArt, PuliMark, PuliRoom } from "./games/Puli";
 import { WordArt, WordMark, WordRoom } from "./games/SecretWord";
-import { CardsBanner, CardsRoom, CardsStart } from "./games/PlayCards";
+import { CardsArt, CardsRoom, CardsStart } from "./games/PlayCards";
 
 type Draft = { text: string; options: string[]; answer: number | null };
 const GOAT_ICON = require("../../assets/puli/goat.png");
@@ -131,15 +131,16 @@ export function GamesTab({ state, me, bell, focusGame, onFocused }: { state: Cir
           ))}
         </View>
         <Label style={{ marginTop: 24, marginBottom: 10, paddingHorizontal: 6 }}>GAMES</Label>
-        {/* PlayCards gets the wide spot; the rest two by two, so every picture is big and every name fits. */}
-        <CardsBanner onPress={() => setFlow({ t: "cards" })} />
-        <View style={{ flexDirection: "row", gap: 12, marginTop: 16 }}>
+        {/* Three to a row: smaller tiles, so the whole shelf fits on one screen. */}
+        <View style={{ flexDirection: "row", gap: 10 }}>
+          <GameTile art={(w) => <CardsArt w={w} />} name="PlayCards" sub="Live cards" onPress={() => setFlow({ t: "cards" })} />
           <GameTile art={(w) => <SecretArt size={w} />} name="Secret100" sub="Guess the number" onPress={() => secret100(false)} />
           <GameTile art={(w) => <WordArt size={w} />} name="Secret Word" sub="Guess the word" onPress={secretWord} />
         </View>
-        <View style={{ flexDirection: "row", gap: 12, marginTop: 16 }}>
-          <GameTile art={(w) => <MorrisArt size={w} />} name="9 Men's Morris" sub="Daadi · strategy" onPress={morris} />
-          <GameTile art={(w) => <PuliArt size={w} />} name="Tigers vs Goats" sub="Puli Meka · strategy" onPress={puli} />
+        <View style={{ flexDirection: "row", gap: 10, marginTop: 14 }}>
+          <GameTile art={(w) => <MorrisArt size={w} />} name="9 Men's Morris" sub="Daadi" onPress={morris} />
+          <GameTile art={(w) => <PuliArt size={w} />} name="Tigers vs Goats" sub="Puli Meka" onPress={puli} />
+          <View style={{ flex: 1 }} />
         </View>
         {recent.length > 0 ? (
           <Press onPress={() => setPast(true)} style={{ marginTop: 22, flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 6, paddingVertical: 8 }}>
@@ -181,9 +182,9 @@ function GameTile({ art, name, sub, onPress }: { art: (w: number) => React.React
   const [w, setW] = useState(0);
   return (
     <Press onPress={onPress} haptic scale={0.96} accessibilityRole="button" accessibilityLabel={`${name}, ${sub}`} style={{ flex: 1, minWidth: 0 }}>
-      <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" onLayout={(e) => setW(Math.round(e.nativeEvent.layout.width))} style={{ aspectRatio: 1, borderRadius: 24, overflow: "hidden", backgroundColor: C.sunk }}>{w > 0 ? art(w) : null}</View>
-      <T numberOfLines={1} style={{ marginTop: 8, paddingHorizontal: 2, fontSize: 14.5, fontWeight: "700", letterSpacing: -0.2 }}>{name}</T>
-      <T numberOfLines={1} style={{ paddingHorizontal: 2, fontSize: 12, color: C.soft }}>{sub}</T>
+      <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" onLayout={(e) => setW(Math.round(e.nativeEvent.layout.width))} style={{ aspectRatio: 1, borderRadius: 20, overflow: "hidden", backgroundColor: C.sunk }}>{w > 0 ? art(w) : null}</View>
+      <T numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={{ marginTop: 6, paddingHorizontal: 2, fontSize: 13, fontWeight: "700", letterSpacing: -0.2 }}>{name}</T>
+      <T numberOfLines={1} style={{ paddingHorizontal: 2, fontSize: 11, color: C.soft }}>{sub}</T>
     </Press>
   );
 }
@@ -634,7 +635,7 @@ function GameSheet({ id, me, onClose, onSwitch }: { id: string | null; me: Perso
   };
   const next = async () => { if (!g) return; setBusy(true); await api<Played>(`/api/games/${g.id}/next`, { body: {} }).then(take).catch((e) => say((e as Error).message)); setBusy(false); };
   return (
-    <Sheet open={Boolean(id)} onClose={close} title={g ? (g.kind === "secret" || g.kind === "word" || g.kind === "morris" || g.kind === "puli" ? g.title : `${g.emoji} ${g.title}`) : "Game"} tall full={g?.kind === "morris" || g?.kind === "puli"} action={g?.kind === "morris" || g?.kind === "puli" ? <SoundToggle /> : undefined}>
+    <Sheet open={Boolean(id)} onClose={close} title={g ? (g.kind === "secret" || g.kind === "word" || g.kind === "morris" || g.kind === "puli" || g.kind === "cards" ? g.title : `${g.emoji} ${g.title}`) : "Game"} tall full={g?.kind === "morris" || g?.kind === "puli"} action={g?.kind === "morris" || g?.kind === "puli" ? <SoundToggle /> : undefined}>
       {!g ? (
         <View style={{ height: 160, alignItems: "center", justifyContent: "center", gap: 10 }}>
           <ActivityIndicator color={C.ink} />
