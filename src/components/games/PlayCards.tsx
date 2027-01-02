@@ -23,14 +23,14 @@ const FACE: Record<PlayCard["type"], { bg: [string, string]; label: string; icon
 };
 
 /** The Games tile: a little fan of cards, gently floating. `w` wide, `h` tall. */
-export function CardsArt({ w, h = w }: { w: number; h?: number }) {
+export function CardsArt({ w, h = w, transparent = false }: { w: number; h?: number; transparent?: boolean }) {
   const t = useSharedValue(0);
   useEffect(() => { t.set(withRepeat(withTiming(1, { duration: 1800, easing: Easing.inOut(Easing.quad) }), -1, true)); }, [t]);
   const float = useAnimatedStyle(() => ({ transform: [{ translateY: -t.value * h * 0.04 }] }));
   const cw = Math.min(w, h) * 0.36, ch = cw * 1.36;
   const cards: [string, [string, string], number, number][] = [["💬", FACE.talk.bg, -16, -0.5], ["✨", FACE.wild.bg, 0, 0], ["🎬", FACE.do.bg, 16, 0.5]];
   return (
-    <LinearGradient colors={["#6d4bd1", INK, "#1d1240"]} start={{ x: 0.2, y: 0 }} end={{ x: 0.8, y: 1 }} style={{ width: w, height: h, alignItems: "center", justifyContent: "center" }}>
+    <LinearGradient colors={transparent ? ["transparent", "transparent"] : ["#6d4bd1", INK, "#1d1240"]} start={{ x: 0.2, y: 0 }} end={{ x: 0.8, y: 1 }} style={{ width: w, height: h, alignItems: "center", justifyContent: "center" }}>
       <Animated.View style={[{ width: cw * 2.4, height: ch, alignItems: "center", justifyContent: "center" }, float]}>
         {cards.map(([e, bg, r, x], i) => (
           <LinearGradient key={i} colors={bg} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ position: "absolute", width: cw, height: ch, borderRadius: cw * 0.15, alignItems: "center", justifyContent: "center", borderWidth: cw * 0.03, borderColor: "rgba(255,255,255,.4)", transform: [{ translateX: x * cw * 0.9 }, { rotate: `${r}deg` }] }}>
@@ -39,6 +39,22 @@ export function CardsArt({ w, h = w }: { w: number; h?: number }) {
         ))}
       </Animated.View>
     </LinearGradient>
+  );
+}
+
+/** The Games tab banner: compact, card fan on the left, the name inside. */
+export function CardsBanner({ onPress }: { onPress: () => void }) {
+  return (
+    <Press onPress={onPress} haptic scale={0.97} accessibilityRole="button" accessibilityLabel="PlayCards, live card game">
+      <LinearGradient colors={["#6d4bd1", INK, "#1d1240"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ height: 104, borderRadius: 22, flexDirection: "row", alignItems: "center", overflow: "hidden" }}>
+        <View style={{ width: 118, height: 104 }}><CardsArt w={118} h={104} transparent /></View>
+        <View style={{ flex: 1, paddingRight: 14 }}>
+          <T style={{ color: "#fff", fontSize: 18, fontWeight: "800", letterSpacing: -0.3 }}>PlayCards</T>
+          <T numberOfLines={2} style={{ color: "rgba(255,255,255,.8)", fontSize: 12.5, lineHeight: 17 }}>Live card game for the family · couples too</T>
+        </View>
+        <View style={{ marginRight: 14, borderRadius: 999, backgroundColor: "#fff", paddingHorizontal: 12, paddingVertical: 7 }}><T style={{ color: INK, fontSize: 13, fontWeight: "700" }}>Play ⚡</T></View>
+      </LinearGradient>
+    </Press>
   );
 }
 

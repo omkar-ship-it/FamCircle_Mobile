@@ -19,7 +19,7 @@ import { SecretArt, SecretMark, SecretRoom } from "./games/Secret100";
 import { MorrisArt, MorrisMark, MorrisRoom, SoundToggle } from "./games/Morris";
 import { PuliArt, PuliMark, PuliRoom } from "./games/Puli";
 import { WordArt, WordMark, WordRoom } from "./games/SecretWord";
-import { CardsArt, CardsRoom, CardsStart } from "./games/PlayCards";
+import { CardsBanner, CardsRoom, CardsStart } from "./games/PlayCards";
 
 type Draft = { text: string; options: string[]; answer: number | null };
 const GOAT_ICON = require("../../assets/puli/goat.png");
@@ -132,7 +132,7 @@ export function GamesTab({ state, me, bell, focusGame, onFocused }: { state: Cir
         </View>
         <Label style={{ marginTop: 24, marginBottom: 10, paddingHorizontal: 6 }}>GAMES</Label>
         {/* PlayCards gets the wide spot; the rest two by two, so every picture is big and every name fits. */}
-        <WideTile art={(w, h) => <CardsArt w={w} h={h} />} name="PlayCards" sub="Live card game for the family · couples too" onPress={() => setFlow({ t: "cards" })} />
+        <CardsBanner onPress={() => setFlow({ t: "cards" })} />
         <View style={{ flexDirection: "row", gap: 12, marginTop: 16 }}>
           <GameTile art={(w) => <SecretArt size={w} />} name="Secret100" sub="Guess the number" onPress={() => secret100(false)} />
           <GameTile art={(w) => <WordArt size={w} />} name="Secret Word" sub="Guess the word" onPress={secretWord} />
@@ -177,19 +177,6 @@ export function GamesTab({ state, me, bell, focusGame, onFocused }: { state: Cir
 }
 
 /** A game in the Games grid: its picture, its name underneath. */
-/** A game that gets a whole row: wide picture, name underneath. */
-function WideTile({ art, name, sub, onPress }: { art: (w: number, h: number) => React.ReactNode; name: string; sub: string; onPress: () => void }) {
-  const [w, setW] = useState(0);
-  const h = Math.round(w / 2.1);
-  return (
-    <Press onPress={onPress} haptic scale={0.97} accessibilityRole="button" accessibilityLabel={`${name}, ${sub}`}>
-      <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" onLayout={(e) => setW(Math.round(e.nativeEvent.layout.width))} style={{ height: h || 150, borderRadius: 24, overflow: "hidden", backgroundColor: C.sunk }}>{w > 0 ? art(w, h) : null}</View>
-      <T numberOfLines={1} style={{ marginTop: 8, paddingHorizontal: 2, fontSize: 14.5, fontWeight: "700", letterSpacing: -0.2 }}>{name}</T>
-      <T numberOfLines={1} style={{ paddingHorizontal: 2, fontSize: 12, color: C.soft }}>{sub}</T>
-    </Press>
-  );
-}
-
 function GameTile({ art, name, sub, onPress }: { art: (w: number) => React.ReactNode; name: string; sub: string; onPress: () => void }) {
   const [w, setW] = useState(0);
   return (
