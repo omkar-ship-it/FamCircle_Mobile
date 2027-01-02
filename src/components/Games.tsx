@@ -19,13 +19,14 @@ import { SecretArt, SecretMark, SecretRoom } from "./games/Secret100";
 import { MorrisArt, MorrisMark, MorrisRoom, SoundToggle } from "./games/Morris";
 import { PuliArt, PuliMark, PuliRoom } from "./games/Puli";
 import { WordArt, WordMark, WordRoom } from "./games/SecretWord";
+import { CardsArt, CardsRoom, CardsStart } from "./games/PlayCards";
 
 type Draft = { text: string; options: string[]; answer: number | null };
 const GOAT_ICON = require("../../assets/puli/goat.png");
 const TIGER_ICON = require("../../assets/puli/tiger.png");
 const MY_TURN = 4_000;
 type Start = { kind: "quiz" | "pack" | "trivia" | "secret" | "word" | "morris" | "puli"; pack?: string; title?: string; emoji?: string; questions?: Draft[]; live: boolean };
-type Flow = null | { t: "quiz"; live: boolean } | { t: "trivia"; live: boolean } | { t: "live" } | { t: "start"; start: Start };
+type Flow = null | { t: "cards" } | { t: "quiz"; live: boolean } | { t: "trivia"; live: boolean } | { t: "live" } | { t: "start"; start: Start };
 
 const STATUS: Record<GameRow["status"], { label: string; tone: string }> = {
   "your-turn": { label: "Your turn", tone: C.brand },
@@ -58,7 +59,7 @@ export function GamesTab({ state, me, bell, focusGame, onFocused }: { state: Cir
   const triviaReady = (hub?.trivia.calendar ?? 0) + (hub?.trivia.facts ?? 0);
   const quizzes = [
     { e: "✍️", t: "Make a quiz", sub: "Pick questions about you", bg: ["#fff1e0", "#ffd9b0"] as const, go: () => setFlow({ t: "quiz", live: false }) },
-    { e: "🧠", t: "Family trivia", sub: triviaReady ? `${triviaReady} questions ready` : "About your family", bg: ["#ffe8f0", "#ffc4d8"] as const, go: () => setFlow({ t: "trivia", live: false }) },
+    { e: "🧠", t: "Family trivia", sub: triviaReady ? `${triviaReady} ${triviaReady === 1 ? "question" : "questions"} ready` : "About your family", bg: ["#ffe8f0", "#ffc4d8"] as const, go: () => setFlow({ t: "trivia", live: false }) },
   ];
   const secret100 = (live: boolean) => setFlow({ t: "start", start: { kind: "secret", title: "Secret100", emoji: "❓", live } });
   const secretWord = () => setFlow({ t: "start", start: { kind: "word", title: "Secret Word", emoji: "🔤", live: false } });
@@ -130,8 +131,9 @@ export function GamesTab({ state, me, bell, focusGame, onFocused }: { state: Cir
           ))}
         </View>
         <Label style={{ marginTop: 24, marginBottom: 10, paddingHorizontal: 6 }}>GAMES</Label>
-        {/* Two by two, so every picture is big and every name fits. */}
-        <View style={{ flexDirection: "row", gap: 12 }}>
+        {/* PlayCards gets the wide spot; the rest two by two, so every picture is big and every name fits. */}
+        <WideTile art={(w, h) => <CardsArt w={w} h={h} />} name="PlayCards" sub="Live card game for the family · couples too" onPress={() => setFlow({ t: "cards" })} />
+        <View style={{ flexDirection: "row", gap: 12, marginTop: 16 }}>
           <GameTile art={(w) => <SecretArt size={w} />} name="Secret100" sub="Guess the number" onPress={() => secret100(false)} />
           <GameTile art={(w) => <WordArt size={w} />} name="Secret Word" sub="Guess the word" onPress={secretWord} />
         </View>
@@ -167,6 +169,7 @@ export function GamesTab({ state, me, bell, focusGame, onFocused }: { state: Cir
           ))}
         </View>
       </Sheet>
+      <CardsStart open={flow?.t === "cards"} onClose={() => setFlow(null)} circleId={state.circle.id} others={state.members.filter((m) => m.id !== me.id)} hub={hub} onStarted={(id) => { setFlow(null); refresh(); setOpen(id); }} />
       <StartSheet open={flow?.t === "start"} start={flow?.t === "start" ? flow.start : null} onClose={() => setFlow(null)} state={state} me={me} onStarted={(id) => { setFlow(null); refresh(); setOpen(id); }} />
       <GameSheet id={open} me={me} onClose={() => { setOpen(null); refresh(); }} onSwitch={(id) => { refresh(); setOpen(id); }} />
     </View>
@@ -174,6 +177,19 @@ export function GamesTab({ state, me, bell, focusGame, onFocused }: { state: Cir
 }
 
 /** A game in the Games grid: its picture, its name underneath. */
+/** A game that gets a whole row: wide picture, name underneath. */
+function WideTile({ art, name, sub, onPress }: { art: (w: number, h: number) => React.ReactNode; name: string; sub: string; onPress: () => void }) {
+  const [w, setW] = useState(0);
+  const h = Math.round(w / 2.1);
+  return (
+    <Press onPress={onPress} haptic scale={0.97} accessibilityRole="button" accessibilityLabel={`${name}, ${sub}`}>
+      <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" onLayout={(e) => setW(Math.round(e.nativeEvent.layout.width))} style={{ height: h || 150, borderRadius: 24, overflow: "hidden", backgroundColor: C.sunk }}>{w > 0 ? art(w, h) : null}</View>
+      <T numberOfLines={1} style={{ marginTop: 8, paddingHorizontal: 2, fontSize: 14.5, fontWeight: "700", letterSpacing: -0.2 }}>{name}</T>
+      <T numberOfLines={1} style={{ paddingHorizontal: 2, fontSize: 12, color: C.soft }}>{sub}</T>
+    </Press>
+  );
+}
+
 function GameTile({ art, name, sub, onPress }: { art: (w: number) => React.ReactNode; name: string; sub: string; onPress: () => void }) {
   const [w, setW] = useState(0);
   return (
@@ -530,7 +546,7 @@ function GameSheet({ id, me, onClose, onSwitch }: { id: string | null; me: Perso
   // Check often while the other person moves. On my own turn nothing changes, but a light check
   // every 4 s keeps the connection alive: some networks (Jio) silently drop one left idle, and a
   // move sent over a dropped connection hangs.
-  const every = !g || g.phase === "done" ? 0 : g.kind === "secret" ? (g.secret?.turn === me.id ? MY_TURN : 1000) : g.kind === "word" ? (g.word?.turn === me.id ? MY_TURN : 1000) : g.kind === "morris" ? (g.morris?.turn === me.id ? MY_TURN : 800) : g.kind === "puli" ? (g.puli?.turn === me.id ? MY_TURN : 800) : g.live ? 1500 : 5000;
+  const every = !g || g.phase === "done" ? 0 : g.kind === "secret" ? (g.secret?.turn === me.id ? MY_TURN : 1000) : g.kind === "word" ? (g.word?.turn === me.id ? MY_TURN : 1000) : g.kind === "morris" ? (g.morris?.turn === me.id ? MY_TURN : 800) : g.kind === "puli" ? (g.puli?.turn === me.id ? MY_TURN : 800) : g.kind === "cards" ? 1000 : g.live ? 1500 : 5000;
   useEffect(() => {
     if (!every) return;
     const t = setInterval(() => load(), every);
@@ -614,6 +630,21 @@ function GameSheet({ id, me, onClose, onSwitch }: { id: string | null; me: Perso
     try { const r = await api<{ id: string }>(`/api/circles/${g.circleId}/games`, { body: { kind: g.kind === "morris" || g.kind === "puli" || g.kind === "word" ? g.kind : "secret", players: g.players.filter((p) => p !== me.id), live: g.live, stake: g.stake ?? undefined, ...(side ? { side } : {}) }, retry: true }); say(g.kind === "morris" || g.kind === "puli" ? "Rematch! Fresh board." : g.kind === "word" ? "Rematch sent! Lock in a new word." : "Rematch sent! Lock in a new number."); onSwitch(r.id); } catch (e) { say((e as Error).message); }
     setBusy(false);
   };
+  /** PlayCards: one action on the card in play (or a star). Safe to resend: tied to the moment it was for. */
+  const cardsAct = async (b: { card: string; to?: string; turn?: number }) => {
+    if (!g?.cards) return false;
+    setBusy(true);
+    let ok = false;
+    try { const r = await api<{ game: Played }>(`/api/games/${g.id}/answer`, { body: { ...b, at: g.cards.current?.step }, retry: true, quick: true }); take(r.game); ok = true; Haptics.impactAsync(b.card === "done" || b.card === "star" ? Haptics.ImpactFeedbackStyle.Medium : Haptics.ImpactFeedbackStyle.Light).catch(() => {}); } catch (e) { say((e as Error).message); load(true); }
+    setBusy(false);
+    return ok;
+  };
+  const cardsAgain = async () => {
+    if (!g?.cards) return;
+    setBusy(true);
+    try { const r = await api<{ id: string }>(`/api/circles/${g.circleId}/games`, { body: { kind: "cards", players: g.players.filter((p) => p !== me.id), cats: g.cards.cats.map((x) => x.id), rounds: g.cards.rounds } }); say("New table ready. Deal when everyone's in."); onSwitch(r.id); } catch (e) { say((e as Error).message); }
+    setBusy(false);
+  };
   const next = async () => { if (!g) return; setBusy(true); await api<Played>(`/api/games/${g.id}/next`, { body: {} }).then(take).catch((e) => say((e as Error).message)); setBusy(false); };
   return (
     <Sheet open={Boolean(id)} onClose={close} title={g ? (g.kind === "secret" || g.kind === "word" || g.kind === "morris" || g.kind === "puli" ? g.title : `${g.emoji} ${g.title}`) : "Game"} tall full={g?.kind === "morris" || g?.kind === "puli"} action={g?.kind === "morris" || g?.kind === "puli" ? <SoundToggle /> : undefined}>
@@ -630,6 +661,8 @@ function GameSheet({ id, me, onClose, onSwitch }: { id: string | null; me: Perso
         <PuliRoom key={g.id} g={g} me={me} busy={busy} name={name} onMove={morrisMove} onRematch={rematch} />
       ) : g.kind === "morris" && g.morris ? (
         <MorrisRoom key={g.id} g={g} me={me} busy={busy} name={name} onMove={morrisMove} onRematch={() => rematch()} />
+      ) : g.kind === "cards" && g.cards ? (
+        <CardsRoom key={g.id} g={g} me={me} busy={busy} name={name} offset={offset} onAct={cardsAct} onStart={next} onAgain={cardsAgain} />
       ) : g.live ? (
         <LiveRoom g={g} me={me} host={host} player={player} busy={busy} offset={offset} name={name} onAnswer={sendOne} onNext={next} />
       ) : g.phase === "done" ? (

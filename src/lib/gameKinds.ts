@@ -97,7 +97,7 @@ export type PuliView = {
 };
 
 export type Played = {
-  id: string; circleId: string; kind: "quiz" | "pack" | "trivia" | "secret" | "word" | "morris" | "puli"; title: string; emoji: string; createdBy: string; live: boolean;
+  id: string; circleId: string; kind: "quiz" | "pack" | "trivia" | "secret" | "word" | "morris" | "puli" | "cards"; title: string; emoji: string; createdBy: string; live: boolean;
   /** Own time: "open" | "done". Live: "lobby" | "question" | "reveal" | "done". */
   phase: string; step: number; stepAt: string | null; serverNow: string; liveSecs: number;
   people: { id: string; name: string | null; photoUrl: string | null; hue: number }[];
@@ -114,10 +114,34 @@ export type Played = {
   morris?: MorrisView | null;
   /** Puli Meka (missing from older servers). */
   puli?: PuliView | null;
+  cards?: CardsView | null;
   /** Secret100: optional bet/reward the loser owes the winner (missing from older servers). */
   stake?: string | null;
 };
 export type GameRow = { id: string; kind: Played["kind"]; title: string; emoji: string; createdBy: string; live: boolean; status: "your-turn" | "waiting" | "results" | "lobby" | "live"; players: number; finished: number; createdAt: string;
   /** Secret100 / Secret Word still waiting for both secrets (missing from older servers). */
   waitingForSecrets?: boolean };
-export type GamesHub = { games: GameRow[]; packs: { id: string; title: string; emoji: string; blurb: string; count: number }[]; trivia: { calendar: number; facts: number } };
+export type GamesHub = { games: GameRow[]; packs: { id: string; title: string; emoji: string; blurb: string; count: number }[]; trivia: { calendar: number; facts: number };
+  /** PlayCards categories for this circle (missing from older servers). */
+  cards?: { deck: "couple" | "family"; cats: CardCat[]; rounds: number[]; maxPlayers: number } };
+
+/** PlayCards (lib/playCards/game.ts on the server). */
+export type CardCat = { id: string; title: string; emoji: string; blurb: string; count: number };
+export type PlayCard = { id: string; text: string; type: "talk" | "do" | "wild"; level: number; fx: string | null; cat: { title: string; emoji: string } };
+export type CardsView = {
+  deck: "couple" | "family"; rounds: number; cats: { id: string; title: string; emoji: string }[];
+  /** Turn order (who's playing). */
+  order: string[]; total: number; played: number; round: number; started: boolean; over: boolean;
+  decideMs: number; idleSkipMs: number;
+  current: null | {
+    turn: number; step: number; drawer: string; holder: string; passedFrom: string | null;
+    drawnAt: string; decideUntil: string; flippedAt: string | null;
+    /** Only once flipped, or to whoever holds it. */
+    card: PlayCard | null; stars: string[]; canSwap: boolean;
+  };
+  tokens: Record<string, { swap: number; pass: number }>;
+  stars: Record<string, number>;
+  /** Newest first. */
+  history: { turn: number; drawer: string; holder: string; passedFrom: string | null; skipped: boolean; card: PlayCard | null; stars: string[] }[];
+  winners: string[]; lastAt: string;
+};
