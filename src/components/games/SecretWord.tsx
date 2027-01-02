@@ -15,6 +15,7 @@ import { wordIdeas } from "../../lib/wordIdeas";
 import { C } from "../../lib/theme";
 import { Avatar, Button, Press, T } from "../ui";
 import { Confetti } from "../Confetti";
+import { WinParty } from "./WinParty";
 
 const GREEN = "#3f9a5e", DEEP = "#2f8653", YELLOW = "#d9a823", GREY = "#8f969c", RED = "#c2413b";
 const tone = (c: string | undefined) => (c === "g" ? GREEN : c === "y" ? YELLOW : c === "." ? GREY : null);
@@ -223,6 +224,7 @@ export function WordRoom({ g, me, busy, name, onMove, onCheck, onRematch }: { g:
 
       {done ? (
         <View style={{ marginTop: 16, alignItems: "center" }}>
+          <WinParty gameId={g.id} won={won} colors={["#4cb877", "#2f8653"]} line={`You cracked ${them}'s word in ${tries(me.id)} ${tries(me.id) === 1 ? "guess" : "guesses"}`} stake={g.stake ? `${them} owes you: ${g.stake}` : null} again={{ label: "Play again 🔁", onPress: onRematch }} busy={busy} />
           {won ? (
             <Animated.View entering={ZoomIn.springify().damping(12)} style={{ alignSelf: "stretch" }}>
               <LinearGradient colors={[DEEP, "#c79a1c"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: 24, paddingHorizontal: 20, paddingVertical: 24, alignItems: "center" }}>

@@ -16,6 +16,7 @@ import { BOX, LINES, POINTS, applyMove, parseMove } from "../../lib/puliBoard";
 import { C } from "../../lib/theme";
 import { Avatar, Button, T } from "../ui";
 import { Confetti } from "../Confetti";
+import { WinParty } from "./WinParty";
 import { useSounds } from "./Morris";
 
 const PIECE = [require("../../../assets/puli/goat.png"), require("../../../assets/puli/tiger.png")];
@@ -174,6 +175,7 @@ export function PuliRoom({ g, me, busy, name, onMove, onRematch }: Props) {
 
       {done ? (
         <View style={{ marginTop: 12 }}>
+          <WinParty gameId={g.id} won={won} emoji={mySide === 1 ? "🐯" : "🐐"} colors={["#f59e42", "#d9457f"]} line={reason} stake={g.stake ? `${themName} owes you: ${g.stake}` : null} again={{ label: mySide === 0 ? "Rematch as the tigers 🐯" : "Rematch as the goats 🐐", onPress: () => onRematch(mySide === 0 ? "tigers" : "goats") }} busy={busy} />
           {won ? (
             <Animated.View entering={ZoomIn.springify().damping(12)}>
               <LinearGradient colors={["#f59e42", "#e2508a"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: 24, paddingHorizontal: 20, paddingVertical: 20, alignItems: "center" }}>

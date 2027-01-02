@@ -19,6 +19,7 @@ import { pref } from "../../lib/prefs";
 import { C } from "../../lib/theme";
 import { Avatar, Button, Press, T } from "../ui";
 import { Confetti } from "../Confetti";
+import { WinParty } from "./WinParty";
 
 /** White and orange pieces, round and smooth, drawn once as pictures: light to show, same on every phone. */
 const COIN = [require("../../../assets/morris/white.png"), require("../../../assets/morris/orange.png")];
@@ -285,6 +286,7 @@ export function MorrisRoom({ g, me, busy, name, onMove, onRematch }: Props) {
 
       {done ? (
         <View style={{ marginTop: 12 }}>
+          <WinParty gameId={g.id} won={won} colors={["#f59e42", "#d9457f"]} line={reason} stake={g.stake ? `${themName} owes you: ${g.stake}` : null} again={{ label: "Play again 🔁", onPress: onRematch }} busy={busy} />
           {won ? (
             <Animated.View entering={ZoomIn.springify().damping(12)}>
               <LinearGradient colors={["#f59e42", "#e2508a"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: 24, paddingHorizontal: 20, paddingVertical: 20, alignItems: "center" }}>
