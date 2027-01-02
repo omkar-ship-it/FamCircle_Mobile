@@ -630,7 +630,7 @@ function GameSheet({ id, me, onClose, onSwitch }: { id: string | null; me: Perso
   const cardsAgain = async () => {
     if (!g?.cards) return;
     setBusy(true);
-    try { const r = await api<{ id: string }>(`/api/circles/${g.circleId}/games`, { body: { kind: "cards", players: g.players.filter((p) => p !== me.id), cats: g.cards.cats.map((x) => x.id), rounds: g.cards.rounds } }); say("New table ready. Deal when everyone's in."); onSwitch(r.id); } catch (e) { say((e as Error).message); }
+    try { const r = await api<{ id: string }>(`/api/circles/${g.circleId}/games`, { body: { kind: "cards", players: g.players.filter((p) => p !== me.id), cats: g.cards.cats.map((x) => x.id), ...(g.cards.total ? { rounds: g.cards.rounds } : {}) } }); say("New table ready. Deal when everyone's in."); onSwitch(r.id); } catch (e) { say((e as Error).message); }
     setBusy(false);
   };
   const next = async () => { if (!g) return; setBusy(true); await api<Played>(`/api/games/${g.id}/next`, { body: {} }).then(take).catch((e) => say((e as Error).message)); setBusy(false); };

@@ -131,7 +131,8 @@ export type PlayCard = { id: string; text: string; type: "talk" | "do" | "wild";
 export type CardsView = {
   deck: "couple" | "family"; rounds: number; cats: { id: string; title: string; emoji: string }[];
   /** Turn order (who's playing). */
-  order: string[]; total: number; played: number; round: number; started: boolean; over: boolean;
+  /** total: turns in the game, or null when it runs until someone taps Finish. left: cards still in the deck. */
+  order: string[]; total: number | null; left?: number; played: number; round: number; started: boolean; over: boolean;
   decideMs: number; idleSkipMs: number;
   current: null | {
     turn: number; step: number; drawer: string; holder: string; passedFrom: string | null;

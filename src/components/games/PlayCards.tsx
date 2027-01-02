@@ -49,7 +49,6 @@ export function CardsStart({ open, onClose, circleId, others, hub, onStarted }: 
   const info = hub?.cards;
   const [picked, setPicked] = useState<string[] | null>(null);
   const [cats, setCats] = useState<string[] | null>(null);
-  const [rounds, setRounds] = useState(5);
   const [busy, setBusy] = useState(false);
   const max = (info?.maxPlayers ?? 8) - 1;
   const chosen = picked ?? others.slice(0, max).map((m) => m.id);
@@ -58,7 +57,7 @@ export function CardsStart({ open, onClose, circleId, others, hub, onStarted }: 
   const go = async () => {
     setBusy(true);
     try {
-      const r = await api<{ id: string }>(`/api/circles/${circleId}/games`, { body: { kind: "cards", players: chosen, cats: kinds, rounds } });
+      const r = await api<{ id: string }>(`/api/circles/${circleId}/games`, { body: { kind: "cards", players: chosen, cats: kinds } });
       say("PlayCards is ready. Start when everyone's in.");
       setPicked(null); setCats(null);
       onStarted(r.id);
@@ -68,7 +67,7 @@ export function CardsStart({ open, onClose, circleId, others, hub, onStarted }: 
   const label = { fontSize: 12, fontWeight: "600" as const, letterSpacing: 1, color: C.faint, marginTop: 20 };
   return (
     <Sheet open={open} onClose={onClose} title="🃏 PlayCards" tall>
-      <T style={{ fontSize: 14, lineHeight: 20, color: C.soft }}>A live card game for {info?.deck === "couple" ? "the two of you" : "the family"}. Take turns drawing from one deck. You get 10 seconds to swap or pass a card before everyone sees it. 2 swaps and 2 passes each. Give ⭐ to the best moments.</T>
+      <T style={{ fontSize: 14, lineHeight: 20, color: C.soft }}>A live card game for {info?.deck === "couple" ? "the two of you" : "the family"}. Take turns drawing from one deck, for as long as you like. You get 10 seconds to swap or pass a card before everyone sees it. 2 swaps and 2 passes each. Give ⭐ to the best moments.</T>
       {!info ? <T style={{ marginTop: 16, color: C.soft }}>Loading…</T> : <>
         <T style={label}>WHO PLAYS</T>
         <View style={{ flexDirection: "row", flexWrap: "wrap", marginTop: 8 }}>
@@ -98,15 +97,7 @@ export function CardsStart({ open, onClose, circleId, others, hub, onStarted }: 
             );
           })}
         </View>
-        <T style={label}>ROUNDS</T>
-        <View style={{ flexDirection: "row", gap: 8, marginTop: 8 }}>
-          {info.rounds.map((n) => (
-            <Press key={n} haptic onPress={() => setRounds(n)} accessibilityRole="radio" accessibilityState={{ selected: rounds === n }} style={{ flex: 1, height: 48, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: rounds === n ? INK : "#fff", borderWidth: rounds === n ? 0 : 1, borderColor: C.line }}>
-              <T style={{ fontSize: 16, fontWeight: "700", color: rounds === n ? "#fff" : C.ink }}>{n}</T>
-            </Press>
-          ))}
-        </View>
-        <T style={{ marginTop: 6, fontSize: 12.5, color: C.faint }}>{rounds} rounds × {chosen.length + 1} players = {rounds * (chosen.length + 1)} cards</T>
+        <T style={{ marginTop: 16, fontSize: 12.5, color: C.faint }}>Play as long as you like. Anyone can tap Finish to wrap it up.</T>
         <Button title={busy ? "Starting…" : !chosen.length ? "Pick someone to play with" : !kinds.length ? "Pick some cards" : "Open the table"} onPress={go} disabled={busy || !chosen.length || !kinds.length} color={INK} style={{ marginTop: 20, marginBottom: 8 }} />
       </>}
     </Sheet>
@@ -215,7 +206,7 @@ export function CardsRoom({ g, me, busy, name, offset, onAct, onStart, onAgain }
     return (
       <View style={{ alignItems: "center", paddingTop: 8 }}>
         <View style={{ width: 112, height: 112, borderRadius: 24, overflow: "hidden" }}><CardsArt w={112} /></View>
-        <T style={{ marginTop: 12, fontSize: 15, color: C.soft, textAlign: "center" }}>{c.rounds} rounds · {c.cats.map((x) => `${x.emoji} ${x.title}`).join(" · ")}</T>
+        <T style={{ marginTop: 12, fontSize: 15, color: C.soft, textAlign: "center" }}>{c.total ? `${c.rounds} rounds · ` : ""}{c.cats.map((x) => `${x.emoji} ${x.title}`).join(" · ")}</T>
         <T style={[label, { marginTop: 20 }]}>AT THE TABLE · {inRoom.length} OF {g.players.length}</T>
         <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 12, marginTop: 12 }}>
           {g.players.map((p) => { const who = person(p); return who ? <View key={p} style={{ alignItems: "center", opacity: g.joined.includes(p) ? 1 : 0.35 }}><Avatar p={who} size={46} /><T style={{ marginTop: 4, fontSize: 12 }}>{name(p)}</T></View> : null; })}
@@ -262,14 +253,14 @@ export function CardsRoom({ g, me, busy, name, offset, onAct, onStart, onAgain }
   const idle = cur.flippedAt ? now + offset - Math.max(Date.parse(cur.flippedAt), Date.parse(c.lastAt)) > c.idleSkipMs : false;
   // Only once the card has flipped: never while someone is still deciding.
   const canSkip = Boolean(cur.flippedAt) && !mine && (host || (idle && c.order.includes(me.id)));
-  const endGame = () => Alert.alert("End PlayCards?", "It ends for everyone.", [{ text: "Keep playing", style: "cancel" }, { text: "End", style: "destructive", onPress: () => onAct({ card: "end" }) }]);
+  const endGame = () => Alert.alert("Finish PlayCards?", "It ends for everyone, and you'll all see the results.", [{ text: "Keep playing", style: "cancel" }, { text: "Finish", onPress: () => onAct({ card: "end" }) }]);
   const bigBtn = { flex: 1, height: 64, borderRadius: 18, alignItems: "center" as const, justifyContent: "center" as const };
 
   return (
     <View>
       <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-        <T style={{ fontSize: 13, fontWeight: "600", color: C.soft }}>Round {c.round} of {c.rounds}</T>
-        <T style={{ fontSize: 13, fontWeight: "600", color: C.soft }}>{c.played} of {c.total} cards</T>
+        <T style={{ fontSize: 13, fontWeight: "600", color: C.soft }}>Round {c.round}{c.total ? ` of ${c.rounds}` : ""}</T>
+        <T style={{ fontSize: 13, fontWeight: "600", color: C.soft }}>{c.total ? `${c.played} of ${c.total} cards` : `${c.played} played${c.left !== undefined ? ` · ${c.left} left` : ""}`}</T>
       </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 8 }}>
         {c.order.map((u) => { const who = person(u); const on = u === cur.holder; const t = c.tokens[u]; return who ? (
@@ -335,7 +326,7 @@ export function CardsRoom({ g, me, busy, name, offset, onAct, onStart, onAgain }
         </Animated.View>
       ) : null}
       {canSkip ? <Press disabled={busy} onPress={() => onAct({ card: "skip" })} style={{ alignSelf: "center", marginTop: 12, padding: 6 }}><T style={{ fontSize: 13, fontWeight: "600", color: C.soft, textDecorationLine: "underline" }}>Skip {name(cur.holder)}&apos;s card</T></Press> : null}
-      {host ? <Press disabled={busy} onPress={endGame} style={{ alignSelf: "center", marginTop: 6, padding: 6 }}><T style={{ fontSize: 13, fontWeight: "500", color: C.faint }}>End the game</T></Press> : null}
+      {host || c.order.includes(me.id) ? <Press haptic disabled={busy} onPress={endGame} accessibilityRole="button" style={{ alignSelf: "center", marginTop: 14, borderRadius: 999, borderWidth: 1, borderColor: C.line, paddingHorizontal: 16, paddingVertical: 8 }}><T style={{ fontSize: 14, fontWeight: "600", color: INK }}>🏁 Finish the game</T></Press> : null}
       <History c={c} name={name} />
     </View>
   );
