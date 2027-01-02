@@ -21,7 +21,6 @@ import { fromEmoji, gesture } from "../lib/gestures";
 import { useInbox } from "./Inbox";
 import { MapTab } from "./MapTab";
 import { Space, pickPhoto } from "./Space";
-import { gameWaiting, useGame } from "./Game";
 import { GamesTab } from "./Games";
 import { Avatar, Button, Card, Chip, Field, Label, Press, Sheet, Spinner, T, useToast, Input } from "./ui";
 
@@ -456,8 +455,6 @@ export function Main({ me, circles, reload, onAddCircle, onSignOut, onDeleteAcco
 
   const unreadElsewhere = circles.filter((c) => c.id !== current.id).reduce((n, c) => n + c.unread, 0);
   const unreadHere = tab === "space" ? 0 : current.unread;
-  const { data: game } = useGame(current.id);
-  const gameDot = tab !== "games" && gameWaiting(game) ? 1 : 0;
 
   const sos = async () => {
     setFiring(true);
@@ -521,7 +518,7 @@ export function Main({ me, circles, reload, onAddCircle, onSignOut, onDeleteAcco
       </View>
 
       <View style={{ display: typing ? "none" : "flex", flexDirection: "row", borderTopWidth: 1, borderColor: C.line, backgroundColor: C.bg, paddingHorizontal: 8, paddingTop: 6, paddingBottom: Math.max(insets.bottom, 8) }}>
-        {([["map", "Map", MapIcon, 0], ["space", "Space", Sparkles, unreadHere], ["games", "Games", Gamepad2, gameDot], ["calendar", "Calendar", CalendarDays, 0], ["circle", "Circle", Users, 0]] as const).map(([t, label, Icon, n]) => {
+        {([["map", "Map", MapIcon, 0], ["space", "Space", Sparkles, unreadHere], ["games", "Games", Gamepad2, 0], ["calendar", "Calendar", CalendarDays, 0], ["circle", "Circle", Users, 0]] as const).map(([t, label, Icon, n]) => {
           const on = tab === t;
           return (
             <Pressable key={t} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={n ? `${label}, ${n} new` : label} onPress={() => { if (!on) feel.tap(); setTab(t); if (t === "space") reload(); if (t === "calendar") refreshPlans(); }} style={{ flex: 1, minHeight: 54, alignItems: "center", justifyContent: "center", gap: 2 }}>

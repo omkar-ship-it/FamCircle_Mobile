@@ -14,7 +14,7 @@ import { api, ApiError, first, holdPolls, usePoll, type CircleState, type Person
 import { type GameRow, type GamesHub, type Played } from "../lib/gameKinds";
 import { C, num } from "../lib/theme";
 import { Avatar, Button, Field, Press, Sheet, T, useToast } from "./ui";
-import { Ask, GameCard, Reveal, Stepper } from "./Game";
+import { Ask, Reveal, Stepper } from "./Game";
 import { SecretArt, SecretMark, SecretRoom } from "./games/Secret100";
 import { MorrisArt, MorrisMark, MorrisRoom, SoundToggle } from "./games/Morris";
 import { PuliArt, PuliMark, PuliRoom } from "./games/Puli";
@@ -56,10 +56,8 @@ export function GamesTab({ state, me, bell, focusGame, onFocused }: { state: Cir
     setOpen(focusGame);
     onFocused?.();
   }, [focusGame, onFocused]);
-  const triviaReady = (hub?.trivia.calendar ?? 0) + (hub?.trivia.facts ?? 0);
   const quizzes = [
     { e: "✍️", t: "Make a quiz", sub: "Pick questions about you", bg: ["#fff1e0", "#ffd9b0"] as const, go: () => setFlow({ t: "quiz", live: false }) },
-    { e: "🧠", t: "Family trivia", sub: triviaReady ? `${triviaReady} ${triviaReady === 1 ? "question" : "questions"} ready` : "About your family", bg: ["#ffe8f0", "#ffc4d8"] as const, go: () => setFlow({ t: "trivia", live: false }) },
   ];
   const secret100 = (live: boolean) => setFlow({ t: "start", start: { kind: "secret", title: "Secret100", emoji: "❓", live } });
   const secretWord = () => setFlow({ t: "start", start: { kind: "word", title: "Secret Word", emoji: "🔤", live: false } });
@@ -106,7 +104,6 @@ export function GamesTab({ state, me, bell, focusGame, onFocused }: { state: Cir
         {bell}
       </View>
       <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 32 }}>
-        <GameCard state={state} me={me} />
         {playing.length > 0 ? (
           <>
             <Label style={{ marginTop: 22, marginBottom: 10, paddingHorizontal: 6 }}>PLAYING NOW</Label>
@@ -156,12 +153,11 @@ export function GamesTab({ state, me, bell, focusGame, onFocused }: { state: Cir
         <View style={{ paddingBottom: 12 }}>{recent.length ? list(recent) : <T style={{ fontSize: 14, color: C.soft }}>Nothing here yet.</T>}</View>
       </Sheet>
       <QuizSheet circleId={state.circle.id} open={flow?.t === "quiz"} onClose={() => setFlow(null)} onNext={(title, questions) => setFlow({ t: "start", start: { kind: "quiz", title, emoji: "✍️", questions, live: flow?.t === "quiz" && flow.live } })} />
-      <TriviaSheet open={flow?.t === "trivia"} onClose={() => setFlow(null)} circleId={state.circle.id} hub={hub} onChanged={refresh} onNext={() => setFlow({ t: "start", start: { kind: "trivia", title: "Family trivia", emoji: "🧠", live: flow?.t === "trivia" && flow.live } })} />
       <Sheet open={flow?.t === "live"} onClose={() => setFlow(null)} title="Play live">
         <T style={{ paddingBottom: 12, fontSize: 14, lineHeight: 19, color: C.soft }}>Everyone plays at the same time on their own phone, 20 seconds a question, scores after each one. What shall we play?</T>
         <View style={{ gap: 8, paddingBottom: 8 }}>
           {[
-            { e: "🧠", t: "Family trivia", go: () => setFlow({ t: "trivia", live: true }) },
+            { e: "🃏", t: "PlayCards", go: () => setFlow({ t: "cards" }) },
             { e: "✍️", t: "Make a quiz first", go: () => setFlow({ t: "quiz", live: true }) },
           ].map((x) => (
             <Press key={x.t} onPress={x.go} style={{ flexDirection: "row", alignItems: "center", gap: 12, borderRadius: 18, backgroundColor: "#fff", borderWidth: 1, borderColor: C.line, paddingHorizontal: 16, paddingVertical: 14 }}>
@@ -170,7 +166,7 @@ export function GamesTab({ state, me, bell, focusGame, onFocused }: { state: Cir
           ))}
         </View>
       </Sheet>
-      <CardsStart open={flow?.t === "cards"} onClose={() => setFlow(null)} circleId={state.circle.id} others={state.members.filter((m) => m.id !== me.id)} hub={hub} onStarted={(id) => { setFlow(null); refresh(); setOpen(id); }} />
+      <CardsStart open={flow?.t === "cards"} onClose={() => setFlow(null)} circleId={state.circle.id} others={state.members.filter((m) => m.id !== me.id)} hub={hub} onChanged={refresh} onStarted={(id) => { setFlow(null); refresh(); setOpen(id); }} />
       <StartSheet open={flow?.t === "start"} start={flow?.t === "start" ? flow.start : null} onClose={() => setFlow(null)} state={state} me={me} onStarted={(id) => { setFlow(null); refresh(); setOpen(id); }} />
       <GameSheet id={open} me={me} onClose={() => { setOpen(null); refresh(); }} onSwitch={(id) => { refresh(); setOpen(id); }} />
     </View>
@@ -329,58 +325,6 @@ function QuizSheet({ open, onClose, onNext, circleId }: { open: boolean; onClose
   );
 }
 
-type Fact = { id: string; question: string; mine: boolean; answer?: string };
-
-/** Family trivia: what's ready, the facts, and adding one. */
-function TriviaSheet({ open, onClose, circleId, hub, onChanged, onNext }: { open: boolean; onClose: () => void; circleId: string; hub: GamesHub | null; onChanged: () => void; onNext: () => void }) {
-  const say = useToast();
-  const [facts, setFacts] = useState<Fact[] | null>(null);
-  const [adding, setAdding] = useState(false);
-  const [q, setQ] = useState(""), [a, setA] = useState(""), [w, setW] = useState(["", "", ""]);
-  const load = useCallback(() => api<{ facts: Fact[] }>(`/api/circles/${circleId}/facts`).then((d) => setFacts(d.facts)).catch(() => {}), [circleId]);
-  useEffect(() => { if (open) load(); }, [open, load]);
-  const add = async () => {
-    try {
-      await api(`/api/circles/${circleId}/facts`, { body: { question: q, answer: a, wrong: w } });
-      say("Fact added"); setQ(""); setA(""); setW(["", "", ""]); setAdding(false); load(); onChanged();
-    } catch (e) { say((e as Error).message); }
-  };
-  const remove = async (id: string) => { await api(`/api/circles/${circleId}/facts/${id}`, { method: "DELETE" }).catch(() => {}); load(); onChanged(); };
-  const ready = (hub?.trivia.calendar ?? 0) + (facts?.length ?? hub?.trivia.facts ?? 0);
-  return (
-    <Sheet open={open} onClose={onClose} title="Family trivia" tall>
-      <T style={{ fontSize: 14, lineHeight: 19, color: C.soft }}>Questions about your own family: birthdays and anniversaries from your calendar, and facts anyone adds. <T style={{ fontWeight: "700", color: C.ink }}>{ready} ready.</T></T>
-      {adding ? (
-        <View style={{ marginTop: 12, gap: 8, borderRadius: 20, backgroundColor: "#fff", borderWidth: 1, borderColor: C.line, padding: 14 }}>
-          <Field autoFocus value={q} onChangeText={setQ} maxLength={140} placeholder="Question, e.g. What was Nanna's first job?" />
-          <Field value={a} onChangeText={setA} maxLength={60} placeholder="The right answer" style={{ borderColor: "#2e9e6e", borderWidth: 1.5 }} />
-          {w.map((x, i) => <Field key={i} value={x} onChangeText={(v) => setW(w.map((y, k) => (k === i ? v : y)))} maxLength={60} placeholder={i ? "Another wrong answer (optional)" : "A wrong answer"} />)}
-          <View style={{ flexDirection: "row", gap: 8, paddingTop: 4 }}>
-            <Button title="Cancel" kind="ghost" onPress={() => setAdding(false)} style={{ flex: 1 }} />
-            <Button title="Add fact" onPress={add} disabled={!q.trim() || !a.trim() || !w.some((x) => x.trim())} style={{ flex: 1 }} />
-          </View>
-        </View>
-      ) : (
-        <Press onPress={() => setAdding(true)} style={{ marginTop: 12, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, borderRadius: 16, backgroundColor: C.brandSoft, paddingVertical: 12 }}><Plus size={16} color={C.brandInk} /><T style={{ fontSize: 14.5, fontWeight: "600", color: C.brandInk }}>Add a family fact</T></Press>
-      )}
-      {facts && facts.length ? (
-        <View style={{ marginTop: 12, borderRadius: 18, backgroundColor: "#fff", borderWidth: 1, borderColor: C.line, overflow: "hidden" }}>
-          {facts.map((f, i) => (
-            <View key={f.id} style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 14, paddingVertical: 10, borderTopWidth: i ? 1 : 0, borderColor: C.line }}>
-              <View style={{ flex: 1 }}>
-                <T style={{ fontSize: 14, lineHeight: 19 }}>{f.question}</T>
-                {f.mine && f.answer ? <T style={{ fontSize: 12, color: C.faint }}>Answer: {f.answer}</T> : null}
-              </View>
-              {f.mine ? <Press accessibilityLabel="Remove fact" onPress={() => remove(f.id)}><Trash2 size={15} color={C.faint} /></Press> : null}
-            </View>
-          ))}
-        </View>
-      ) : null}
-      <T style={{ marginTop: 8, fontSize: 12.5, lineHeight: 17, color: C.faint }}>Answers to facts stay hidden from everyone except whoever added them, so nobody&apos;s spoilt.</T>
-      <Button title={ready < 3 ? `Add ${3 - ready} more to play` : "Next: choose who plays"} disabled={ready < 3} onPress={onNext} style={{ marginTop: 12, marginBottom: 8 }} />
-    </Sheet>
-  );
-}
 
 /** Secret100 bets: the loser owes the winner one of these (or something of their own). */
 const STAKES = ["🍦 Ice cream", "☕ Chai", "🍫 Chocolate", "🍽️ Dishes duty"];

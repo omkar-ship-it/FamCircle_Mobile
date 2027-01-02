@@ -44,7 +44,7 @@ export function CardsArt({ w, h = w }: { w: number; h?: number }) {
 }
 
 /** Start: who plays, which kinds of cards, how many rounds. */
-export function CardsStart({ open, onClose, circleId, others, hub, onStarted }: { open: boolean; onClose: () => void; circleId: string; others: Person[]; hub: GamesHub | null | undefined; onStarted: (id: string) => void }) {
+export function CardsStart({ open, onClose, circleId, others, hub, onChanged, onStarted }: { open: boolean; onClose: () => void; circleId: string; others: Person[]; hub: GamesHub | null | undefined; onChanged?: () => void; onStarted: (id: string) => void }) {
   const say = useToast();
   const info = hub?.cards;
   const [picked, setPicked] = useState<string[] | null>(null);
@@ -53,6 +53,11 @@ export function CardsStart({ open, onClose, circleId, others, hub, onStarted }: 
   const max = (info?.maxPlayers ?? 8) - 1;
   const chosen = picked ?? others.slice(0, max).map((m) => m.id);
   const kinds = cats ?? (info?.cats.slice(0, 3).map((c) => c.id) ?? []);
+  // Family or couple cards: a setting on the circle (the same one the couple quiz library uses).
+  const setDeck = async (deck: "family" | "couple") => {
+    if (deck === info?.deck) return;
+    try { await api(`/api/circles/${circleId}`, { method: "PATCH", body: { gameType: deck } }); setCats(null); onChanged?.(); } catch (e) { say((e as Error).message); }
+  };
   const toggle = (list: string[], id: string) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
   const go = async () => {
     setBusy(true);
@@ -69,6 +74,13 @@ export function CardsStart({ open, onClose, circleId, others, hub, onStarted }: 
     <Sheet open={open} onClose={onClose} title="🃏 PlayCards" tall>
       <T style={{ fontSize: 14, lineHeight: 20, color: C.soft }}>A live card game for {info?.deck === "couple" ? "the two of you" : "the family"}. Take turns drawing from one deck, for as long as you like. You get 10 seconds to swap or pass a card before everyone sees it. 2 swaps and 2 passes each. Give ⭐ to the best moments.</T>
       {!info ? <T style={{ marginTop: 16, color: C.soft }}>Loading…</T> : <>
+        <View accessibilityRole="radiogroup" style={{ marginTop: 16, flexDirection: "row", gap: 4, borderRadius: 16, backgroundColor: C.sunk, padding: 4 }}>
+          {([["family", "👨‍👩‍👧 Family"], ["couple", "💞 Couple"]] as const).map(([d, t]) => (
+            <Press key={d} haptic onPress={() => setDeck(d)} accessibilityRole="radio" accessibilityState={{ selected: info.deck === d }} style={{ flex: 1, height: 40, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: info.deck === d ? "#fff" : "transparent" }}>
+              <T style={{ fontSize: 14, fontWeight: "600", color: info.deck === d ? INK : C.soft }}>{t}</T>
+            </Press>
+          ))}
+        </View>
         <T style={label}>WHO PLAYS</T>
         <View style={{ flexDirection: "row", flexWrap: "wrap", marginTop: 8 }}>
           {others.map((m) => {
