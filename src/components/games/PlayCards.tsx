@@ -5,10 +5,10 @@
  */
 import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
-import { Check, Repeat, Send, Star } from "lucide-react-native";
-import Svg, { Circle, Line } from "react-native-svg";
+import { Check, Repeat, Send } from "lucide-react-native";
+import Svg, { Circle, Defs, Pattern, Rect } from "react-native-svg";
 import { useEffect, useRef, useState } from "react";
-import { Alert, ScrollView, View } from "react-native";
+import { Alert, View } from "react-native";
 import Animated, { Easing, FadeIn, FadeInDown, FlipInYRight, LinearTransition, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming } from "react-native-reanimated";
 import { api, first, type Person } from "../../lib/api";
 import type { CardsView, GamesHub, Played, PlayCard } from "../../lib/gameKinds";
@@ -17,11 +17,15 @@ import { Avatar, Button, Press, Sheet, T, useToast } from "../ui";
 import { WinParty } from "./WinParty";
 
 const INK = "#3b2a6b";
-const FACE: Record<PlayCard["type"], { bg: [string, string]; label: string; icon: string }> = {
-  talk: { bg: ["#ff9a76", "#f0567a"], label: "Talk", icon: "💬" },
-  do: { bg: ["#3cc9a5", "#1f8fa8"], label: "Do", icon: "🎬" },
-  wild: { bg: ["#8b5cf6", "#d4a017"], label: "Wild", icon: "✨" },
+/** Card faces, in soft pastels with dark ink: talk peach, do mint, wild lavender. */
+const FACE: Record<PlayCard["type"], { bg: [string, string]; ink: string; tint: string; label: string; icon: string }> = {
+  talk: { bg: ["#ffeadf", "#ffd8e2"], ink: "#5b2437", tint: "#e08aa0", label: "Talk", icon: "💬" },
+  do: { bg: ["#e0f7ee", "#d4ecf8"], ink: "#1d4e4a", tint: "#5cb3a2", label: "Do", icon: "🎬" },
+  wild: { bg: ["#eee8ff", "#fff2d2"], ink: "#44307a", tint: "#a08ae2", label: "Wild", icon: "✨" },
 };
+/** Buttons on the table: a soft violet that sits well with the pastel cards. */
+const ACCENT = "#7c5ce0";
+const CARD_SHADOW = { shadowColor: "#32206a", shadowOpacity: 0.16, shadowRadius: 14, shadowOffset: { width: 0, height: 8 }, elevation: 3 } as const;
 
 /** The Games tile: a little fan of cards, gently floating. `w` wide, `h` tall. */
 export function CardsArt({ w, h = w }: { w: number; h?: number }) {
@@ -31,10 +35,10 @@ export function CardsArt({ w, h = w }: { w: number; h?: number }) {
   const cw = Math.min(w, h) * 0.36, ch = cw * 1.36;
   const cards: [string, [string, string], number, number][] = [["💬", FACE.talk.bg, -16, -0.5], ["✨", FACE.wild.bg, 0, 0], ["🎬", FACE.do.bg, 16, 0.5]];
   return (
-    <LinearGradient colors={["#6d4bd1", INK, "#1d1240"]} start={{ x: 0.2, y: 0 }} end={{ x: 0.8, y: 1 }} style={{ width: w, height: h, alignItems: "center", justifyContent: "center" }}>
+    <LinearGradient colors={["#f3eeff", "#dcd1ff"]} start={{ x: 0.2, y: 0 }} end={{ x: 0.8, y: 1 }} style={{ width: w, height: h, alignItems: "center", justifyContent: "center" }}>
       <Animated.View style={[{ width: cw * 2.4, height: ch, alignItems: "center", justifyContent: "center" }, float]}>
         {cards.map(([e, bg, r, x], i) => (
-          <LinearGradient key={i} colors={bg} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ position: "absolute", width: cw, height: ch, borderRadius: cw * 0.15, alignItems: "center", justifyContent: "center", borderWidth: cw * 0.03, borderColor: "rgba(255,255,255,.4)", transform: [{ translateX: x * cw * 0.9 }, { rotate: `${r}deg` }] }}>
+          <LinearGradient key={i} colors={bg} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ position: "absolute", width: cw, height: ch, borderRadius: cw * 0.15, alignItems: "center", justifyContent: "center", borderWidth: cw * 0.025, borderColor: "rgba(255,255,255,.85)", transform: [{ translateX: x * cw * 0.9 }, { rotate: `${r}deg` }] }}>
             <T allowFontScaling={false} style={{ fontSize: cw * 0.42, lineHeight: cw * 0.52 }}>{e}</T>
           </LinearGradient>
         ))}
@@ -110,7 +114,7 @@ export function CardsStart({ open, onClose, circleId, others, hub, onChanged, on
           })}
         </View>
         <T style={{ marginTop: 16, fontSize: 12.5, color: C.faint }}>Play as long as you like. Anyone can tap Finish to wrap it up.</T>
-        <Button title={busy ? "Starting…" : !chosen.length ? "Pick someone to play with" : !kinds.length ? "Pick some cards" : "Open the table"} onPress={go} disabled={busy || !chosen.length || !kinds.length} color={INK} style={{ marginTop: 20, marginBottom: 8 }} />
+        <Button title={busy ? "Starting…" : !chosen.length ? "Pick someone to play with" : !kinds.length ? "Pick some cards" : "Open the table"} onPress={go} disabled={busy || !chosen.length || !kinds.length} color={ACCENT} style={{ marginTop: 20, marginBottom: 8 }} />
       </>}
     </Sheet>
   );
@@ -119,71 +123,65 @@ export function CardsStart({ open, onClose, circleId, others, hub, onChanged, on
 function Face({ card }: { card: PlayCard }) {
   const f = FACE[card.type];
   return (
-    <LinearGradient colors={f.bg} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flex: 1, borderRadius: 26, padding: 18, overflow: "hidden" }}>
-      {/* A printed-card feel: inner frame, a soft shine, the type as a big faint watermark. */}
-      <View pointerEvents="none" style={{ position: "absolute", top: 9, left: 9, right: 9, bottom: 9, borderRadius: 19, borderWidth: 1, borderColor: "rgba(255,255,255,.4)" }} />
-      <View pointerEvents="none" style={{ position: "absolute", top: -60, left: -40, width: "150%", height: "45%", backgroundColor: "rgba(255,255,255,.1)", transform: [{ rotate: "-12deg" }] }} />
-      <T pointerEvents="none" style={{ position: "absolute", right: -8, bottom: -14, fontSize: 120, lineHeight: 140, opacity: 0.14 }}>{f.icon}</T>
-      <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-        <View style={{ borderRadius: 999, backgroundColor: "rgba(255,255,255,.22)", paddingHorizontal: 10, paddingVertical: 4 }}><T style={{ color: "#fff", fontSize: 12, fontWeight: "600" }}>{card.cat.emoji} {card.cat.title}</T></View>
-        <View style={{ borderRadius: 999, backgroundColor: "rgba(0,0,0,.15)", paddingHorizontal: 10, paddingVertical: 4 }}><T style={{ color: "#fff", fontSize: 12, fontWeight: "600" }}>{f.label}</T></View>
-      </View>
-      <View style={{ flex: 1, justifyContent: "center", paddingHorizontal: 4 }}>
-        <T style={{ color: "#fff", fontSize: 23, lineHeight: 31, fontWeight: "700", textAlign: "center", letterSpacing: -0.2, textShadowColor: "rgba(0,0,0,.12)", textShadowRadius: 8 }}>{card.text}</T>
-      </View>
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-        {card.type === "wild"
-          ? <T style={{ color: "rgba(255,255,255,.75)", fontSize: 10.5, fontWeight: "600", letterSpacing: 2.5 }}>WILD CARD</T>
-          : <View accessibilityLabel={`Depth ${card.level} of 3`} style={{ flexDirection: "row", gap: 4 }}>{[1, 2, 3].map((i) => <View key={i} style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: i <= card.level ? "#fff" : "rgba(255,255,255,.35)" }} />)}</View>}
-        <T style={{ color: "rgba(255,255,255,.75)", fontSize: 10.5, fontWeight: "600", letterSpacing: 2.5 }}>PLAYCARDS</T>
-      </View>
-    </LinearGradient>
+    <View style={[{ flex: 1, borderRadius: 24 }, CARD_SHADOW]}>
+      <LinearGradient colors={f.bg} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flex: 1, borderRadius: 24, padding: 18, borderWidth: 1, borderColor: "rgba(255,255,255,.8)" }}>
+        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+          <T numberOfLines={1} style={{ flex: 1, color: f.ink, fontSize: 12.5, fontWeight: "600" }}>{card.cat.emoji} {card.cat.title}</T>
+          <View style={{ borderRadius: 999, backgroundColor: "rgba(255,255,255,.7)", paddingHorizontal: 8, paddingVertical: 2 }}><T style={{ color: f.ink, fontSize: 10.5, fontWeight: "600", letterSpacing: 1.4 }}>{f.label.toUpperCase()}</T></View>
+        </View>
+        <View style={{ flex: 1, justifyContent: "center", paddingHorizontal: 4 }}>
+          <T style={{ color: f.ink, fontSize: 21, lineHeight: 29, fontWeight: "600", textAlign: "center", letterSpacing: -0.2 }}>{card.text}</T>
+        </View>
+        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+          {card.type === "wild"
+            ? <T style={{ color: f.tint, fontSize: 10, fontWeight: "600", letterSpacing: 2.2 }}>WILD CARD</T>
+            : <View accessibilityLabel={`Depth ${card.level} of 3`} style={{ flexDirection: "row", gap: 4 }}>{[1, 2, 3].map((i) => <View key={i} style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: f.tint, opacity: i <= card.level ? 1 : 0.3 }} />)}</View>}
+          <T style={{ color: f.tint, fontSize: 10, fontWeight: "600", letterSpacing: 2.2 }}>PLAYCARDS</T>
+        </View>
+      </LinearGradient>
+    </View>
   );
 }
 
-/** The back of the card while someone decides: lattice, gold frame, their face in the middle. */
+/** The back of the card while someone decides: soft lavender, a dot pattern, their face. */
 function Back({ who, label }: { who?: { name: string | null; photoUrl: string | null; hue: number }; label: string }) {
   const [box, setBox] = useState({ w: 0, h: 0 });
   const pulse = useSharedValue(1);
-  useEffect(() => { pulse.set(withRepeat(withSequence(withTiming(1.05, { duration: 800 }), withTiming(1, { duration: 800 })), -1)); }, [pulse]);
+  useEffect(() => { pulse.set(withRepeat(withSequence(withTiming(1.05, { duration: 900 }), withTiming(1, { duration: 900 })), -1)); }, [pulse]);
   const beat = useAnimatedStyle(() => ({ transform: [{ scale: pulse.value }] }));
-  const step = 20, n = Math.ceil((box.w + box.h) / step);
-  const gold = "rgba(243,201,105,.85)";
+  const step = 14;
   return (
-    <LinearGradient colors={["#5a43a0", INK, "#211543"]} start={{ x: 0.3, y: 0 }} end={{ x: 0.7, y: 1 }} onLayout={(e) => setBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })} style={{ flex: 1, borderRadius: 26, alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
-      {box.w ? (
-        <Svg pointerEvents="none" width={box.w} height={box.h} style={{ position: "absolute" }}>
-          {Array.from({ length: n }, (_, i) => <Line key={`a${i}`} x1={i * step - box.h} y1={0} x2={i * step} y2={box.h} stroke="rgba(255,255,255,.07)" strokeWidth={1} />)}
-          {Array.from({ length: n }, (_, i) => <Line key={`b${i}`} x1={i * step} y1={0} x2={i * step - box.h} y2={box.h} stroke="rgba(255,255,255,.07)" strokeWidth={1} />)}
-        </Svg>
-      ) : null}
-      <View pointerEvents="none" style={{ position: "absolute", top: 10, left: 10, right: 10, bottom: 10, borderRadius: 18, borderWidth: 1, borderColor: "rgba(243,201,105,.55)" }} />
-      <T style={{ position: "absolute", top: 16, left: 20, color: gold, fontSize: 13 }}>✦</T>
-      <T style={{ position: "absolute", top: 16, right: 20, color: gold, fontSize: 13 }}>✦</T>
-      <T style={{ position: "absolute", bottom: 16, left: 20, color: gold, fontSize: 13 }}>✦</T>
-      <T style={{ position: "absolute", bottom: 16, right: 20, color: gold, fontSize: 13 }}>✦</T>
-      <Animated.View style={[{ width: 108, height: 108, borderRadius: 54, padding: 3, shadowColor: "#f3c969", shadowOpacity: 0.5, shadowRadius: 18, elevation: 8 }, beat]}>
-        <LinearGradient colors={["#f3c969", "#fff3c4", "#d4a017"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flex: 1, borderRadius: 54, padding: 3 }}>
-          <View style={{ flex: 1, borderRadius: 51, backgroundColor: INK, alignItems: "center", justifyContent: "center" }}>{who ? <Avatar p={who} size={86} /> : <T style={{ fontSize: 40, color: "#f3c969" }}>✦</T>}</View>
-        </LinearGradient>
-      </Animated.View>
-      <T style={{ marginTop: 16, color: "#fff", fontSize: 17, fontWeight: "700", textAlign: "center", paddingHorizontal: 16 }}>{label}</T>
-      <T style={{ marginTop: 4, color: "rgba(255,255,255,.65)", fontSize: 12.5, fontWeight: "500", letterSpacing: 0.5 }}>Keep · Swap · Pass</T>
-    </LinearGradient>
+    <View style={[{ flex: 1, borderRadius: 24 }, CARD_SHADOW]}>
+      <LinearGradient colors={["#f5f1ff", "#e9e2ff"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} onLayout={(e) => setBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })} style={{ flex: 1, borderRadius: 24, alignItems: "center", justifyContent: "center", overflow: "hidden", borderWidth: 1, borderColor: "rgba(255,255,255,.8)" }}>
+        {box.w ? (
+          <Svg pointerEvents="none" width={box.w} height={box.h} style={{ position: "absolute" }}>
+            {/* One repeating tile, not hundreds of dots: cheap to draw. */}
+            <Defs><Pattern id="pc-dots" width={step} height={step} patternUnits="userSpaceOnUse"><Circle cx={step / 2} cy={step / 2} r={1.2} fill="rgba(124,92,224,.16)" /></Pattern></Defs>
+            <Rect width={box.w} height={box.h} fill="url(#pc-dots)" />
+          </Svg>
+        ) : null}
+        <View pointerEvents="none" style={{ position: "absolute", top: 10, left: 10, right: 10, bottom: 10, borderRadius: 18, borderWidth: 1, borderColor: "#d6ccf6" }} />
+        <Animated.View style={[{ borderRadius: 40, padding: 3, backgroundColor: "#fff", borderWidth: 2, borderColor: "#c4b4f4" }, beat]}>
+          {who ? <Avatar p={who} size={60} /> : <T style={{ fontSize: 26, width: 60, height: 60, textAlign: "center", lineHeight: 60 }}>✦</T>}
+        </Animated.View>
+        <T style={{ marginTop: 12, color: "#44307a", fontSize: 15.5, fontWeight: "600", textAlign: "center", paddingHorizontal: 16 }}>{label}</T>
+        <T style={{ marginTop: 2, color: "#8e80bf", fontSize: 12, fontWeight: "500" }}>Keep · Swap · Pass</T>
+      </LinearGradient>
+    </View>
   );
 }
 
-/** The 10-second clock: a ring that drains, the seconds in the middle. */
+/** The 10-second clock: a slim ring that drains, the seconds in the middle. */
 function Clock({ ms, total }: { ms: number; total: number }) {
-  const r = 21, len = 2 * Math.PI * r, frac = Math.max(0, Math.min(1, ms / total)), secs = Math.ceil(ms / 1000);
-  const col = secs <= 3 ? "#e0453f" : INK;
+  const r = 17, len = 2 * Math.PI * r, frac = Math.max(0, Math.min(1, ms / total)), secs = Math.ceil(ms / 1000);
+  const col = secs <= 3 ? "#e0605a" : ACCENT;
   return (
-    <View accessibilityLabel={`${secs} seconds left`} style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: "#fff", alignItems: "center", justifyContent: "center", shadowColor: "#1e0a3c", shadowOpacity: 0.2, shadowRadius: 8, shadowOffset: { width: 0, height: 4 }, elevation: 4 }}>
-      <Svg width={52} height={52} style={{ position: "absolute", transform: [{ rotate: "-90deg" }] }}>
-        <Circle cx={26} cy={26} r={r} fill="none" stroke="#ece7f7" strokeWidth={4} />
-        <Circle cx={26} cy={26} r={r} fill="none" stroke={col} strokeWidth={4} strokeLinecap="round" strokeDasharray={`${len}`} strokeDashoffset={len * (1 - frac)} />
+    <View accessibilityLabel={`${secs} seconds left`} style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: "#fff", alignItems: "center", justifyContent: "center", shadowColor: "#32206a", shadowOpacity: 0.15, shadowRadius: 6, shadowOffset: { width: 0, height: 3 }, elevation: 2 }}>
+      <Svg width={42} height={42} style={{ position: "absolute", transform: [{ rotate: "-90deg" }] }}>
+        <Circle cx={21} cy={21} r={r} fill="none" stroke="#efeafb" strokeWidth={3} />
+        <Circle cx={21} cy={21} r={r} fill="none" stroke={col} strokeWidth={3} strokeLinecap="round" strokeDasharray={`${len}`} strokeDashoffset={len * (1 - frac)} />
       </Svg>
-      <T style={{ fontSize: 18, fontWeight: "900", color: col, fontVariant: ["tabular-nums"] }}>{secs}</T>
+      <T style={{ fontSize: 15, fontWeight: "700", color: col, fontVariant: ["tabular-nums"] }}>{secs}</T>
     </View>
   );
 }
@@ -224,7 +222,7 @@ export function CardsRoom({ g, me, busy, name, offset, onAct, onStart, onAgain }
           {g.players.map((p) => { const who = person(p); return who ? <View key={p} style={{ alignItems: "center", opacity: g.joined.includes(p) ? 1 : 0.35 }}><Avatar p={who} size={46} /><T style={{ marginTop: 4, fontSize: 12 }}>{name(p)}</T></View> : null; })}
         </View>
         {host
-          ? <Button title={inRoom.length < 2 ? "Waiting for someone to join…" : `Deal the cards (${inRoom.length} players)`} onPress={onStart} disabled={busy || inRoom.length < 2} color={INK} style={{ marginTop: 24, alignSelf: "stretch" }} />
+          ? <Button title={inRoom.length < 2 ? "Waiting for someone to join…" : `Deal the cards (${inRoom.length} players)`} onPress={onStart} disabled={busy || inRoom.length < 2} color={ACCENT} style={{ marginTop: 24, alignSelf: "stretch" }} />
           : <T style={{ marginTop: 24, fontSize: 14.5, color: C.soft }}>Waiting for {name(g.createdBy)} to deal…</T>}
       </View>
     );
@@ -237,10 +235,10 @@ export function CardsRoom({ g, me, busy, name, offset, onAct, onStart, onAgain }
     return (
       <View>
         <WinParty gameId={g.id} won={won} emoji="⭐" colors={["#7c5ce0", INK]} line={c.winners.length > 1 ? `Tied for Star of the night with ${c.stars[me.id]} ⭐` : `Star of the night with ${c.stars[me.id] ?? 0} ⭐`} again={{ label: "Play again 🔁", onPress: onAgain }} busy={busy} />
-        <LinearGradient colors={["#7c5ce0", INK]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: 24, paddingHorizontal: 20, paddingVertical: 24, alignItems: "center" }}>
+        <LinearGradient colors={["#f3eeff", "#e2d8ff"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: 24, paddingHorizontal: 20, paddingVertical: 24, alignItems: "center" }}>
           <T style={{ fontSize: 48, lineHeight: 58 }}>{c.winners.length ? "⭐" : "🎉"}</T>
-          <T style={{ marginTop: 6, fontSize: 24, fontWeight: "800", color: "#fff", textAlign: "center" }}>{c.winners.length ? (won && c.winners.length === 1 ? "You are the star of the night!" : `${stars} ${c.winners.length > 1 ? "are the stars" : "is the star"} of the night!`) : "That's a wrap!"}</T>
-          <T style={{ marginTop: 4, fontSize: 14, color: "rgba(255,255,255,.85)" }}>{c.played} {c.played === 1 ? "card" : "cards"} played</T>
+          <T style={{ marginTop: 6, fontSize: 24, fontWeight: "800", color: INK, textAlign: "center" }}>{c.winners.length ? (won && c.winners.length === 1 ? "You are the star of the night!" : `${stars} ${c.winners.length > 1 ? "are the stars" : "is the star"} of the night!`) : "That's a wrap!"}</T>
+          <T style={{ marginTop: 4, fontSize: 14, color: "#7a6aa8" }}>{c.played} {c.played === 1 ? "card" : "cards"} played</T>
         </LinearGradient>
         <View style={{ marginTop: 12, borderRadius: 18, backgroundColor: "#fff", borderWidth: 1, borderColor: C.line, overflow: "hidden" }}>
           {ranked.map((u, i) => { const who = person(u); return (
@@ -251,7 +249,7 @@ export function CardsRoom({ g, me, busy, name, offset, onAct, onStart, onAgain }
             </View>
           ); })}
         </View>
-        <Button title="Play again 🔁" onPress={onAgain} busy={busy} color={INK} style={{ marginTop: 16 }} />
+        <Button title="Play again 🔁" onPress={onAgain} busy={busy} color={ACCENT} style={{ marginTop: 16 }} />
         <History c={c} name={name} />
       </View>
     );
@@ -270,31 +268,27 @@ export function CardsRoom({ g, me, busy, name, offset, onAct, onStart, onAgain }
 
   return (
     <View>
-      <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-        <T style={{ fontSize: 13, fontWeight: "600", color: C.soft }}>Round {c.round}{c.total ? ` of ${c.rounds}` : ""}</T>
-        <T style={{ fontSize: 13, fontWeight: "600", color: C.soft }}>{c.total ? `${c.played} of ${c.total} cards` : `${c.played} played${c.left !== undefined ? ` · ${c.left} left` : ""}`}</T>
-      </View>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 8 }}>
-        {c.order.map((u) => { const who = person(u); const on = u === cur.holder; const t = c.tokens[u]; return who ? (
-          <View key={u} style={{ minWidth: 74, alignItems: "center", borderRadius: 18, paddingHorizontal: 8, paddingVertical: 8, backgroundColor: on ? "#f1ecff" : "transparent" }}>
-            <View style={{ padding: 3, borderRadius: 26, borderWidth: 2.5, borderColor: on ? INK : "transparent" }}><Avatar p={who} size={38} /></View>
-            <T numberOfLines={1} style={{ maxWidth: 70, marginTop: 3, fontSize: 12, fontWeight: "600" }}>{name(u)}</T>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 7, marginTop: 2 }}>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 2 }}><Repeat size={11} color={C.soft} strokeWidth={2.5} /><T style={{ fontSize: 11, fontWeight: "600", color: C.soft }}>{t?.swap ?? 0}</T></View>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 2 }}><Send size={11} color={C.soft} strokeWidth={2.5} /><T style={{ fontSize: 11, fontWeight: "600", color: C.soft }}>{t?.pass ?? 0}</T></View>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 2 }}><Star size={11} color="#c98a00" fill="#c98a00" strokeWidth={0} /><T style={{ fontSize: 11, fontWeight: "600", color: "#c98a00" }}>{c.stars[u] ?? 0}</T></View>
+      <T style={{ textAlign: "center", fontSize: 12.5, fontWeight: "500", color: C.faint }}>Round {c.round}{c.total ? ` of ${c.rounds}` : ""} · {c.total ? `${c.played} of ${c.total} cards` : `${c.played} played${c.left !== undefined ? ` · ${c.left} left` : ""}`}</T>
+      {/* Who's at the table: just faces. A ring on whoever holds the card; a little ★ once they have stars. */}
+      <View style={{ marginTop: 12, flexDirection: "row", flexWrap: "wrap", justifyContent: "center", columnGap: 16, rowGap: 8 }}>
+        {c.order.map((u) => { const who = person(u); const on = u === cur.holder; const n = c.stars[u] ?? 0; return who ? (
+          <View key={u} style={{ alignItems: "center", opacity: on ? 1 : 0.7 }}>
+            <View style={{ padding: 2, borderRadius: 24, borderWidth: 2, borderColor: on ? "#9b82ea" : "transparent" }}>
+              <Avatar p={who} size={34} />
+              {n > 0 ? <View style={{ position: "absolute", right: -8, top: -6, borderRadius: 999, backgroundColor: "#fff3d6", paddingHorizontal: 5, borderWidth: 2, borderColor: C.bg }}><T style={{ fontSize: 10, lineHeight: 14, fontWeight: "700", color: "#b57a00" }}>★{n}</T></View> : null}
             </View>
+            <T numberOfLines={1} style={{ maxWidth: 72, marginTop: 3, fontSize: 11.5, fontWeight: on ? "600" : "500", color: on ? C.ink : C.soft }}>{name(u)}</T>
           </View>
         ) : null; })}
-      </ScrollView>
+      </View>
 
       <T style={{ marginTop: 6, fontSize: 15, fontWeight: "600", textAlign: "center" }}>
         {drawing ? "Your card! Keep it, swap it or pass it." : !cur.flippedAt ? `${name(cur.drawer)} is deciding…` : cur.passedFrom ? (mine ? `${name(cur.passedFrom)} passed you this one 😈` : `${name(cur.passedFrom)} passed it to ${name(cur.holder)} 😈`) : mine ? "Your turn: do it!" : `${name(cur.holder)}'s card`}
       </T>
-      <View style={{ height: 60, alignItems: "center", justifyContent: "center", marginTop: 2 }}>
+      <View style={{ height: 50, alignItems: "center", justifyContent: "center", marginTop: 4 }}>
         {!cur.flippedAt ? <Clock ms={leftMs} total={c.decideMs} /> : null}
       </View>
-      <View style={{ alignSelf: "center", width: "100%", maxWidth: 300, aspectRatio: 3 / 4 }}>
+      <View style={{ alignSelf: "center", width: "100%", maxWidth: 280, aspectRatio: 4 / 5 }}>
         <Animated.View key={turnKey + (cur.card ? "f" : "b")} entering={FlipInYRight.duration(380)} style={{ flex: 1 }}>
           {cur.card ? <Face card={cur.card} /> : <Back who={person(cur.drawer)} label={`${name(cur.drawer)} is choosing…`} />}
         </Animated.View>
@@ -321,14 +315,14 @@ export function CardsRoom({ g, me, busy, name, offset, onAct, onStart, onAgain }
             <Press haptic disabled={busy || !tokens?.pass} onPress={() => setPassing(!passing)} accessibilityRole="button" accessibilityLabel={`Pass, ${tokens?.pass ?? 0} left`} style={[bigBtn, { backgroundColor: "#fff", borderWidth: passing ? 2 : 1, borderColor: passing ? INK : C.line, opacity: busy || !tokens?.pass ? 0.4 : 1 }]}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}><Send size={16} color={C.ink} strokeWidth={2.5} /><T style={{ fontSize: 15, fontWeight: "700" }}>Pass</T></View><T style={{ fontSize: 11.5, color: C.soft }}>{tokens?.pass ?? 0} left</T>
             </Press>
-            <Press haptic disabled={busy} onPress={() => onAct({ card: "keep" })} accessibilityRole="button" accessibilityLabel="Do it, show everyone" style={[bigBtn, { backgroundColor: INK }]}>
+            <Press haptic disabled={busy} onPress={() => onAct({ card: "keep" })} accessibilityRole="button" accessibilityLabel="Do it, show everyone" style={[bigBtn, { backgroundColor: ACCENT }]}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}><Check size={17} color="#fff" strokeWidth={3} /><T style={{ fontSize: 15, fontWeight: "700", color: "#fff" }}>Do it</T></View><T style={{ fontSize: 11.5, color: "rgba(255,255,255,.75)" }}>show everyone</T>
             </Press>
           </View>
         </View>
       ) : null}
 
-      {cur.flippedAt && mine ? <Button title="Done ✓" onPress={() => onAct({ card: "done" })} busy={busy} color={INK} style={{ marginTop: 16 }} /> : null}
+      {cur.flippedAt && mine ? <Button title="Done ✓" onPress={() => onAct({ card: "done" })} busy={busy} color={ACCENT} style={{ marginTop: 16 }} /> : null}
       {cur.flippedAt && !mine ? (
         <Animated.View entering={FadeIn} style={{ marginTop: 16, alignItems: "center", gap: 8 }}>
           <Press haptic disabled={busy || starred} onPress={() => onAct({ card: "star", turn: cur.turn })} accessibilityRole="button" style={{ height: 54, flexDirection: "row", alignItems: "center", borderRadius: 999, paddingHorizontal: 24, backgroundColor: starred ? "#fff3d6" : "#fff", borderWidth: 2, borderColor: starred ? "#e0a526" : C.line }}>
